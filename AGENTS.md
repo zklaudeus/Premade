@@ -2,167 +2,461 @@
 
 ## Project Overview
 **Premade Producción** — Sistema de gestión de producción, KPIs y facturación para empresas de prefabricados.
-UI ultra-minimalista estilo Notion × Apple. Principio core: si el usuario tiene que pensar, fallamos.
+UI ultra-minimalista estilo **Notion × Apple**. Solo tema claro. Solo SF Pro.
+**Principio #1: si el usuario tiene que pensar, fallamos. Todo obvio, cero fricción.**
 
 ## Project Structure & Module Organization
-Este repo es un pnpm monorepo con Turborepo. La app principal vive en `apps/web` (Next.js 15 con App Router). El backend Firebase vive en `apps/firebase`. Los tipos compartidos están en `packages/types`, los componentes UI (shadcn) en `packages/ui`, y las configs de TS en `packages/typescript-config`.
+pnpm monorepo con Turborepo.
 
 ```
-apps/web/src/         → Dashboard Next.js
-apps/firebase/src/    → Cloud Functions
-packages/types/src/   → Tipos compartidos
-packages/ui/src/      → Componentes UI (shadcn + Radix)
+apps/web/src/       → Dashboard (Next.js 15, App Router, Turbopack)
+apps/firebase/src/  → Cloud Functions (Firebase Admin)
+packages/types/src/ → Tipos compartidos (misma estructura que firebase)
+packages/ui/src/    → Componentes shadcn/ui (Radix + Tailwind 4)
+packages/typescript-config/ → Configs TS compartidas
 ```
 
 ## Build, Test, and Development Commands
-- `pnpm install` — instala dependencias (enforced via `only-allow`)
-- `pnpm dev` — corre ambas apps en paralelo
-- `pnpm --filter @premade/web dev` — solo el dashboard
-- `pnpm --filter @premade/firebase dev` — solo Firebase emulators
+- `pnpm install` — instala dependencias
+- `pnpm dev` — corre dashboard + firebase emulators
+- `pnpm --filter @premade/web dev` — solo dashboard
+- `pnpm --filter @premade/firebase dev` — solo emulators
 
 ## Coding Style & Naming Conventions
-Biome enforces two-space, space-indented TypeScript/JS con ES5 trailing commas y sorted imports. Usar componentes funcionales con hooks. Variables y funciones en camelCase. Componentes en PascalCase. Archivos de componentes en PascalCase, utilidades en kebab-case.
+Biome: two-space indent, ES5 trailing commas, sorted imports.
+Componentes funcionales con hooks. `camelCase` para variables/funciones, `PascalCase` para componentes/tipos.
+Archivos de componentes en `PascalCase.tsx`, utilidades en `kebab-case.ts`.
 
 ---
 
-## UI Design System
+## UI Design System — REGLAS ESTRICTAS
 
-### ⚠️ PRINCIPIO #1: CERO FRICCIÓN
-Si una persona con bajo conocimiento técnico tiene que detenerse a pensar cómo usar algo, **es un bug de diseño**. Todo debe ser obvio, con labels claros, acciones prominentes, y feedback inmediato.
+### ⚠️ PRINCIPIO CORE
+Usuarios con bajo conocimiento técnico. Si algo requiere instrucciones, está mal diseñado.
+- Labels clarísimos en español
+- Botones con texto descriptivo (nunca solo íconos sin tooltip)
+- Feedback inmediato (toasts, loading states)
+- Confirmación antes de destruir data
 
-### Tipografía
-**SF Pro** como font principal (local font files).
-```
-Títulos de página:    text-2xl font-semibold tracking-tight
-Títulos de card:      text-xl font-semibold
-Descripciones:        text-sm font-semibold text-gray-500
-Body texto:           text-sm
-Labels de input:      text-xs font-medium
-Badge:                text-xs font-medium
-KPI valor:            text-2xl font-semibold (o text-3xl para énfasis)
-KPI label:            text-sm font-semibold text-gray-500
-```
-
-### Paleta de Colores
-```css
---background: #f5f5f7     /* Apple light grey — fondo global */
---card: #ffffff            /* Cards, sidebar, modals */
---foreground: #1a1a1a      /* Texto principal */
---muted-foreground: #666   /* Texto secundario */
---border: #e5e7eb          /* Bordes sutiles */
---gris: #f4f4f4            /* Input variant gris, hover states */
---gris-suave: #666666      /* Texto terciario */
-```
-
-Solo se usa tema claro. **NO dark mode.**
-
-### Spacing & Layout
-```
-Gap entre cards:      gap-4
-Padding de página:    px-6 py-6
-Padding de card:      px-4 py-4 o px-6 py-4
-Padding de tabla:     p-2 (celdas)
-Border radius:        rounded-2xl (cards), rounded-xl (tablas header), rounded-lg (inputs), rounded-full (badges, botón gris)
-```
-
-### Sidebar
-- `w-64 bg-white rounded-2xl shadow-sm border` fijo a la izquierda
-- Items con `Button variant="ghost"` + iconos Lucide
-- Active state: `bg-accent font-semibold`
-- Logo arriba, usuario abajo
-- Hidden en mobile, visible desde `md:`
-
-### Cards (KPI)
+### Tipografía — SF Pro
+Font: SF Pro Display (local files en `public/fonts/`).
 ```tsx
-<Card>
-  <CardContent className="pt-4">
-    <p className="text-sm font-semibold text-gray-500">Label del KPI</p>
-    <p className="text-2xl font-semibold">42</p>
-  </CardContent>
-</Card>
+// Root layout
+import localFont from "next/font/local";
+const sfPro = localFont({
+  src: [
+    { path: "../public/fonts/SF-Pro-Display-Regular.woff2", weight: "400" },
+    { path: "../public/fonts/SF-Pro-Display-Medium.woff2", weight: "500" },
+    { path: "../public/fonts/SF-Pro-Display-Semibold.woff2", weight: "600" },
+    { path: "../public/fonts/SF-Pro-Display-Bold.woff2", weight: "700" },
+  ],
+  variable: "--font-sf-pro",
+});
 ```
-Grid: `grid grid-cols-2 md:grid-cols-4 gap-4`
 
-### Tablas
-Usar `@tanstack/react-table` con componentes shadcn `Table`.
-- Header: `bg-gris rounded-xl` con `text-foreground font-medium`
-- Rows: `hover:bg-muted/50 border-b`
-- Celdas: `p-2 whitespace-nowrap text-sm`
-- Siempre incluir búsqueda y filtros relevantes arriba
+### ⚠️ font-semibold SIEMPRE, font-medium NUNCA
+```
+✅ font-semibold  — para TODO: labels, valores, celdas de tabla, botones, sidebar items
+❌ font-medium    — NO USAR, se ve débil
+❌ font-normal    — Solo para body text largo (párrafos de descripción)
+```
+
+### Escala tipográfica (copiar exacto)
+```
+Títulos de página:     text-2xl font-semibold tracking-tight
+Títulos de sección:    text-xl font-semibold
+Labels de KPI:         text-sm font-semibold text-gray-500
+Valores de KPI:        text-2xl font-semibold (o text-3xl para destacar)
+Labels de formulario:  text-xs font-semibold text-gray-600
+Texto de tabla header: text-sm font-semibold text-gray-600
+Texto de tabla celda:  text-sm font-semibold
+Texto de badge:        text-xs font-semibold
+Descripción/hint:      text-xs text-gray-500
+Placeholder input:     text-sm text-gray-400 font-semibold (via variant="gris")
+Sidebar items:         text-sm font-semibold
+```
+
+### Colores — Paleta Gris Dominante
+```css
+/* globals.css ya define estas variables */
+--gris: #f4f4f4         → bg-gris (inputs, hover, tags)
+--gris-suave: #666666   → text-gris-suave (texto terciario)
+--gris-oscurito: #333333 → text-gris-oscurito (select values)
+```
+
+**Uso de grises en Tailwind:**
+```
+Texto principal:       text-gray-900 o text-foreground
+Texto labels KPI:      text-gray-500 font-semibold
+Texto labels form:     text-gray-600 font-semibold
+Texto secundario:      text-gray-500
+Texto terciario:       text-gray-400
+Íconos:                text-gray-500 size-5
+Íconos hover:          text-gray-700
+Bordes:                border-gray-200 o border-gray-200/50
+Dividers:              bg-gray-200 o bg-black/10
+Fondo global:          bg-zinc-50/70 (dashboard layout)
+Fondo auth:            bg-[#f5f5f7]
+Fondo cards:           bg-white
+Fondo inputs:          bg-gris o bg-gray-50
+Fondo hover fila:      hover:bg-gray-100/50
+Fondo hover item:      hover:bg-accent
+Fondo tabla header:    bg-gris rounded-xl
+```
+
+### Layout Principal
+```tsx
+// DashboardLayout.tsx — COPIAR ESTE PATRÓN EXACTO
+<div className="min-h-screen bg-zinc-50/70">
+  <div className="flex flex-row items-start">
+    {/* Sidebar — sticky, hidden mobile */}
+    <div className="hidden md:block h-screen p-6 sticky top-0">
+      <Sidebar />
+    </div>
+    {/* Content — centrado con ancho máximo */}
+    <div className="flex p-2 w-full max-md:px-6">
+      <div className="m-auto w-full max-w-[76rem] py-6">
+        {children}
+      </div>
+    </div>
+  </div>
+</div>
+```
+
+### Sidebar — COPIAR ESTE PATRÓN EXACTO
+```tsx
+<aside className="w-70 h-full bg-white rounded-2xl shadow-sm border border-gray-200/50 pt-4 pb-2 overflow-y-auto hide-scrollbar flex flex-col">
+  {/* Header — logo */}
+  <div className="px-4 mb-4">
+    <h1 className="text-lg font-semibold">Premade</h1>
+  </div>
+
+  {/* Nav items */}
+  <nav className="flex-1 px-2 space-y-1">
+    <Button
+      variant="ghost"
+      className={cn(
+        "w-full justify-start gap-3 text-sm font-semibold h-9",
+        isActive && "bg-accent"
+      )}
+    >
+      <Icon className="size-5 text-gray-500" />
+      <span>Proyectos</span>
+    </Button>
+    {/* más items... */}
+  </nav>
+
+  {/* Footer — separador + usuario */}
+  <div className="mt-auto flex flex-col gap-1 px-4">
+    <Separator className="bg-black/10" />
+    <NavUser />
+  </div>
+</aside>
+```
+
+### Cards KPI — COPIAR ESTE PATRÓN EXACTO
+```tsx
+{/* Grid de KPIs */}
+<div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+  <Card>
+    <CardContent className="pt-4">
+      <p className="text-sm text-gray-500 font-semibold">Total producido</p>
+      <div className="flex items-center gap-2 mt-1">
+        <span className="text-2xl font-semibold">42</span>
+      </div>
+    </CardContent>
+  </Card>
+</div>
+```
+
+**Con ícono y divider:**
+```tsx
+<div className="px-4 py-3">
+  <p className="text-sm text-gray-500 font-semibold">Total órdenes</p>
+  <div className="flex items-center gap-3 mt-1">
+    <span className="text-2xl font-semibold">{total}</span>
+    <div className="w-[2px] h-5 bg-gray-300" />
+    <span className="flex items-center gap-1 text-2xl font-semibold">
+      <IconCheck className="size-5 text-gray-500" />
+      {completed}
+    </span>
+  </div>
+</div>
+```
+
+### Tablas — DOS PATRONES
+
+**Patrón A: Tabla simple (sin tanstack) — para CRUD básico**
+```tsx
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@premade/ui/components/table";
+
+<Table>
+  <TableHeader>
+    <TableRow className="bg-gris rounded-xl">
+      <TableHead>Nombre</TableHead>
+      <TableHead>Código</TableHead>
+      <TableHead>Estado</TableHead>
+      <TableHead className="text-right">Acciones</TableHead>
+    </TableRow>
+  </TableHeader>
+  <TableBody>
+    {items.map((item) => (
+      <TableRow key={item.id} className="bg-white hover:bg-gray-100/50">
+        <TableCell className="font-semibold">{item.name}</TableCell>
+        <TableCell className="font-semibold text-gray-600">{item.code}</TableCell>
+        <TableCell>
+          <Badge variant={item.status === "active" ? "default" : "secondary"}>
+            {STATUS_LABELS[item.status]}
+          </Badge>
+        </TableCell>
+        <TableCell className="text-right">
+          <DropdownMenu>...</DropdownMenu>
+        </TableCell>
+      </TableRow>
+    ))}
+  </TableBody>
+</Table>
+```
+
+**Patrón B: Tabla con @tanstack/react-table — para tablas con filtros, sort, search**
+```tsx
+import { flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable } from "@tanstack/react-table";
+
+// ⚠️ Row model functions FUERA del componente (evita re-renders infinitos)
+const coreRowModel = getCoreRowModel();
+const filteredRowModel = getFilteredRowModel();
+const sortedRowModel = getSortedRowModel();
+
+function DataTable({ data, columns }) {
+  const table = useReactTable({
+    data,
+    columns,
+    getCoreRowModel: coreRowModel,
+    getFilteredRowModel: filteredRowModel,
+    getSortedRowModel: sortedRowModel,
+  });
+
+  return (
+    <Table>
+      <TableHeader>
+        {table.getHeaderGroups().map((hg) => (
+          <TableRow key={hg.id} className="bg-gris rounded-xl">
+            {hg.headers.map((h) => (
+              <TableHead key={h.id}>
+                {flexRender(h.column.columnDef.header, h.getContext())}
+              </TableHead>
+            ))}
+          </TableRow>
+        ))}
+      </TableHeader>
+      <TableBody>
+        {table.getRowModel().rows.map((row) => (
+          <TableRow key={row.id} className="bg-white hover:bg-gray-100/50">
+            {row.getVisibleCells().map((cell) => (
+              <TableCell key={cell.id} className="py-3 font-semibold">
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+```
+
+### Badges de Estado
+```tsx
+const STATUS_CONFIG = {
+  active:    { label: "Activo",     variant: "default" as const },
+  completed: { label: "Completado", variant: "secondary" as const },
+  pending:   { label: "Pendiente",  variant: "outline" as const },
+  paused:    { label: "Pausado",    variant: "outline" as const },
+};
+
+// Badges con color custom
+const CUSTOM_BADGES = {
+  production: { label: "Producción", className: "bg-blue-50 text-blue-700 border-blue-200" },
+  dispatch:   { label: "Despacho",   className: "bg-amber-50 text-amber-700 border-amber-200" },
+  paid:       { label: "Pagado",     className: "bg-green-50 text-green-700 border-green-200" },
+};
+```
+
+### Inputs — variant="gris" SIEMPRE en formularios
+```tsx
+<div className="space-y-1.5">
+  <Label className="text-xs font-semibold text-gray-600">Nombre del proyecto</Label>
+  <Input
+    variant="gris"
+    placeholder="Ej: Casas Valparaíso"
+    value={name}
+    onChange={(e) => setName(e.target.value)}
+  />
+</div>
+```
+
+Input variant="gris" produce: `bg-gris border-0 text-gray-600 rounded-lg h-auto py-2.5 px-2.5 text-sm font-semibold`
+
+### Select — variant="gris" SIEMPRE
+```tsx
+<div className="space-y-1.5">
+  <Label className="text-xs font-semibold text-gray-600">Cuadrilla</Label>
+  <Select value={crewId} onValueChange={setCrewId}>
+    <SelectTrigger variant="gris">
+      <SelectValue placeholder="Seleccionar cuadrilla" />
+    </SelectTrigger>
+    <SelectContent>
+      {crews.map((c) => (
+        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+</div>
+```
+
+### Drawers — Para ingreso de datos
+```tsx
+<Drawer direction="right">
+  <DrawerTrigger asChild>
+    <Button>+ Producción</Button>
+  </DrawerTrigger>
+  <DrawerContent className="h-full w-full max-w-[28rem] ml-auto">
+    <DrawerHeader>
+      <DrawerTitle className="text-lg font-semibold">Registrar producción</DrawerTitle>
+      <DrawerDescription className="text-sm text-gray-500">
+        Ingresa los datos de producción del día
+      </DrawerDescription>
+    </DrawerHeader>
+    <div className="px-4 space-y-4 overflow-y-auto hide-scrollbar">
+      {/* Formulario aquí */}
+    </div>
+    <DrawerFooter>
+      <Button className="w-full">Guardar</Button>
+    </DrawerFooter>
+  </DrawerContent>
+</Drawer>
+```
+
+### Dialogs — Para confirmaciones y CRUD ligero
+```tsx
+<Dialog>
+  <DialogContent className="max-w-[28rem]">
+    <DialogHeader>
+      <DialogTitle className="text-lg font-semibold">Crear cuadrilla</DialogTitle>
+      <DialogDescription className="text-sm text-gray-500">
+        Agrega una nueva cuadrilla de trabajo
+      </DialogDescription>
+    </DialogHeader>
+    <div className="space-y-4">
+      {/* Campos */}
+    </div>
+    <DialogFooter>
+      <Button variant="outline">Cancelar</Button>
+      <Button>Crear</Button>
+    </DialogFooter>
+  </DialogContent>
+</Dialog>
+```
 
 ### Botones
 | Variante | Uso |
 |----------|-----|
 | `default` (negro) | Acción principal ("Guardar", "Crear") |
-| `outline` | Acción secundaria ("Cancelar", "Configurar") |
+| `outline` | Secundaria, hover se pone negro ("Cancelar", "Configurar") |
 | `ghost` | Sidebar items, acciones terciarias |
-| `gris` | Filtros, tags, acciones contextuales |
-| `destructive` | Eliminar (siempre con confirmación) |
+| `gris` | bg-gris rounded-full, para filtros y tags |
+| `destructive` | Rojo, eliminar (SIEMPRE con Dialog de confirmación) |
 
-### Inputs
-Preferir `variant="gris"` para formularios dentro de cards/drawers:
+### Progress Bar
 ```tsx
-<Input variant="gris" placeholder="Nombre del proyecto" />
+<div className="space-y-1">
+  <div className="flex justify-between text-xs">
+    <span className="font-semibold text-gray-600">Progreso</span>
+    <span className="font-semibold text-gray-500">72%</span>
+  </div>
+  <Progress value={72} className="h-2" />
+</div>
 ```
-
-### Toasts
-Sonner. Mensajes cortos en español:
-```typescript
-toast.success("Producción registrada");
-toast.error("Error al guardar");
-```
-
-### Loading States
-- `<Skeleton>` para cards y tablas durante carga
-- `disabled` + spinner en botones durante submit
-- Nunca dejar la pantalla en blanco
 
 ### Empty States
 ```tsx
-<Empty>
-  <EmptyHeader>
-    <EmptyIcon><IconPlus /></EmptyIcon>
-    <EmptyTitle>Sin proyectos</EmptyTitle>
-    <EmptyDescription>Crea tu primer proyecto para comenzar</EmptyDescription>
-  </EmptyHeader>
-  <EmptyActions>
-    <Button>Crear proyecto</Button>
-  </EmptyActions>
-</Empty>
+<div className="flex flex-col items-center justify-center py-16 text-center">
+  <div className="rounded-full bg-gris p-4 mb-4">
+    <IconFolderPlus className="size-8 text-gray-400" />
+  </div>
+  <h3 className="text-lg font-semibold mb-1">Sin proyectos</h3>
+  <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">
+    Crea tu primer proyecto para comenzar a registrar producción
+  </p>
+  <Button>Crear proyecto</Button>
+</div>
 ```
 
-### Drawers (Ingreso de datos)
-Usar `<Drawer>` (vaul) para ingresos de producción y despacho.
-Siempre abre desde la derecha. Ancho máximo `max-w-[28rem]`.
-Botón de guardar al fondo. Botón cerrar (✕) arriba a la derecha.
+### Toasts — Sonner, español, cortos
+```typescript
+toast.success("Producción registrada");
+toast.success("Proyecto creado");
+toast.error("Error al guardar. Intenta de nuevo.");
+toast.error("No se pudo eliminar la cuadrilla");
+```
 
-### Dialogs
-Usar `<Dialog>` para confirmaciones y CRUD simples (crear cuadrilla, editar nombre).
-Siempre con título, descripción, y botones "Cancelar" / "Confirmar".
+### Loading States
+```tsx
+// Skeleton para cards KPI
+<div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+  {Array.from({ length: 4 }).map((_, i) => (
+    <Card key={i}>
+      <CardContent className="pt-4 space-y-2">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-8 w-16" />
+      </CardContent>
+    </Card>
+  ))}
+</div>
+
+// Spinner en botón
+<Button disabled={isSubmitting}>
+  {isSubmitting ? (
+    <><Loader2 className="size-4 animate-spin" /> Guardando...</>
+  ) : "Guardar"}
+</Button>
+```
 
 ---
 
 ## Auth System
 
 ### ⚠️ NO hay registro público
-Los usuarios se crean **manualmente** en Firebase Auth (consola o script CLI).
-La app solo tiene pantalla de login (email + contraseña).
+Usuarios se crean **manualmente** en Firebase Console → Authentication → Add user.
+La app SOLO tiene login (email + contraseña). Nada más.
+
+### Login Page
+```tsx
+// Fondo: bg-[#f5f5f7]
+// Card: max-w-[24rem] rounded-xl bg-white p-6 shadow-sm
+// Inputs: h-9 rounded-lg border-gray-200 bg-gray-50 text-sm
+// Botón: w-full h-9 rounded-lg bg-black text-sm text-white
+// Labels: text-xs font-semibold text-gray-600
+```
 
 ### AuthContext
-```typescript
+```tsx
 interface AuthContextType {
-  user: User | null;     // Firebase User object
-  loading: boolean;      // true mientras verifica auth
+  user: User | null;
+  loading: boolean;
 }
 ```
 
-### AuthGuard
-Cualquier ruta bajo `/dash/*` está protegida. Si no hay user → redirect `/login`.
-
-### Login
-- Email + contraseña. Sin Google, sin signup, sin "olvidé contraseña".
-- Card blanca centrada en fondo `bg-[#f5f5f7]`.
-- Error: toast con "Email o contraseña incorrectos".
+### Firebase Client
+```tsx
+// apps/web/src/lib/firebase/client.ts
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const functions = getFunctions(app, "us-central1");
+// Auto-connect emulators en development
+export { auth, db, functions };
+```
 
 ---
 
@@ -170,221 +464,113 @@ Cualquier ruta bajo `/dash/*` está protegida. Si no hay user → redirect `/log
 
 ### Firestore Collections
 ```
-projects/{projectId}                              → Metadata del proyecto
-projects/{projectId}/products/{productId}         → Productos/casas del proyecto
-projects/{projectId}/products/{productId}/variables/{variableId}  → Variables/paneles
-productionEntries/{entryId}                       → Registros de producción diaria
-dispatchEntries/{entryId}                         → Registros de despacho
-crews/{crewId}                                    → Cuadrillas de trabajo
-billingEntries/{entryId}                          → Facturación/pagos
+projects/{projectId}
+projects/{projectId}/products/{productId}
+projects/{projectId}/products/{productId}/variables/{variableId}
+productionEntries/{entryId}        → indexed by projectId + date
+dispatchEntries/{entryId}          → indexed by projectId + date
+crews/{crewId}
+billingEntries/{entryId}           → indexed by projectId + crewId + date
 ```
 
-### API Pattern
+### FunctionResponse — SIEMPRE
 ```typescript
-// Dashboard → Firebase (httpsCallable)
-import { functions } from "@/lib/firebase/client";
-import { httpsCallable } from "firebase/functions";
+type FunctionResponse<T> = { data: T | null; error: string | null };
 
-const createProject = httpsCallable(functions, "createProject");
-const result = await createProject({ name, code, startDate, deliveryDate });
-```
-
-### FunctionResponse Pattern
-```typescript
-// Firebase SIEMPRE retorna FunctionResponse<T>
-type FunctionResponse<T> = {
-  data: T | null;
-  error: string | null;
-};
-
-// Dashboard accede a .data.data
-const result = await createProject(payload);
-const response = result.data; // FunctionResponse wrapper
-if (response.error) {
-  toast.error(response.error);
-  return;
-}
+// Dashboard accede a result.data (el wrapper) → result.data.data (la data)
+const result = await httpsCallable(functions, "createProject")(payload);
+const response = result.data as FunctionResponse<Project>;
+if (response.error) { toast.error(response.error); return; }
 const project = response.data;
 ```
 
 ---
 
-## State Management (Zustand)
+## State Management — Zustand
 
-### Project Store
 ```typescript
-interface ProjectStore {
-  // Data
-  projects: Project[];
-  selectedProject: Project | null;
-  products: Product[];
-  productionEntries: ProductionEntry[];
-  dispatchEntries: DispatchEntry[];
-
-  // Loading
-  loading: boolean;
-
-  // Actions
-  fetchProjects: () => Promise<void>;
-  selectProject: (projectId: string) => void;
-  fetchProjectData: (projectId: string) => Promise<void>;
-  addProductionEntry: (entry: Omit<ProductionEntry, "id">) => Promise<void>;
-  addDispatchEntry: (entry: Omit<DispatchEntry, "id">) => Promise<void>;
-}
+// Un store simple, devtools activado
+export const useProjectStore = create<ProjectStore>()(
+  devtools((set, get) => ({
+    projects: [],
+    selectedProject: null,
+    loading: false,
+    fetchProjects: async () => { /* ... */ },
+    setSelectedProject: (id) => {
+      set({ selectedProject: get().projects.find((p) => p.id === id) || null });
+    },
+  }))
+);
 ```
 
 ---
 
 ## KPI Calculations
 
-### Casas Equivalentes
-Un "casa equivalente" = todos los paneles requeridos para una casa completa.
-```
-casasEquivalentes = min(panelProducido / panelRequerido) para cada panel
-```
-
-### Producción por Período
-```typescript
-// Filtrar productionEntries por rango de fecha
-const hoy = entries.filter(e => e.date === today);
-const semanaActual = entries.filter(e => isThisWeek(e.date));
-const mesActual = entries.filter(e => isThisMonth(e.date));
-const semanaAnterior = entries.filter(e => isLastWeek(e.date));
-const mesAnterior = entries.filter(e => isLastMonth(e.date));
-```
-
-### Stock
-```
-stockPorPanel = totalProducido - totalDespachado
-```
-
-### Porcentaje Completado
-```
-porcentaje = (totalProducido / (requeridoPorCasa × cantidadCasas)) × 100
-```
-
-### Valor Producido
-```
-valorPrefabricado = Σ (costoUnitario × cantidadProducida) por panel
-```
+| KPI | Fórmula |
+|-----|---------|
+| Casas equivalentes | `totalProducido[panel] / requeridoPorCasa[panel]` |
+| Stock | `producido[panel] - despachado[panel]` |
+| % Completado | `(Σ producido / Σ requerido) × 100` |
+| Valor prefabricado | `Σ (costoUnitario × cantidadProducida)` |
+| Producción hoy | `entries.filter(e => e.date === today)` |
 
 ---
 
-## Firebase Cloud Functions
-
-### Structure
-```
-apps/firebase/src/functions/
-├── projects/     → CRUD proyectos
-├── production/   → Registrar producción, consultar
-├── dispatch/     → Registrar despachos
-├── crews/        → CRUD cuadrillas
-└── billing/      → CRUD facturación, cálculos
-```
-
-### Function Naming
-```typescript
-// src/index.ts
-export { createProject, getProjects, updateProject, deleteProject } from "./functions/projects/index.js";
-export { addProductionEntry, getProductionEntries } from "./functions/production/index.js";
-export { addDispatchEntry, getDispatchEntries } from "./functions/dispatch/index.js";
-export { createCrew, getCrews, updateCrew } from "./functions/crews/index.js";
-export { createBillingEntry, getBillingEntries, updateBillingEntry } from "./functions/billing/index.js";
-```
-
-### Config
-```typescript
-// src/lib/config.ts
-export const isEmulator = process.env.FUNCTIONS_EMULATOR === "true";
-export const REGION = "us-central1";
-```
-
----
-
-## Currency Format
-
-### Solo CLP (Pesos Chilenos)
+## Currency — Solo CLP
 ```typescript
 export function formatCLP(amount: number): string {
   if (amount === 0) return "$0";
   return `$${amount.toLocaleString("es-CL")}`;
 }
-
-// Uso:
-formatCLP(67317)   // → "$67.317"
-formatCLP(2380496) // → "$2.380.496"
 ```
 
----
-
-## Date Handling
-
-### Formato de display
+## Dates — date-fns + es locale
 ```typescript
-// Fechas se almacenan como ISO strings "2026-01-05"
-// Se muestran como "05/01/2026" o "05 ene 2026"
-
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-
-format(parseISO("2026-01-05"), "dd/MM/yyyy")           // → "05/01/2026"
-format(parseISO("2026-01-05"), "dd MMM yyyy", { locale: es }) // → "05 ene 2026"
+format(parseISO("2026-01-05"), "dd/MM/yyyy")   // "05/01/2026"
 ```
 
 ---
 
 ## Commit & Branch Guidelines
-
-Commit messages: lower-case, present-tense summaries.
-Prefijos Conventional Commits cuando el scope es claro:
 ```
 feat(projects): add production entry drawer
 fix(kpis): correct stock calculation
-refactor(ui): extract stat card component
 ```
-
-Branch names: `{type}/{scope}/{description}`
-```
-feat/projects/create-form
-feat/production/daily-entry
-fix/kpis/stock-calc
-```
+Branch: `feat/projects/create-form`
 
 ---
 
-## Testing (Pendiente)
-No hay test suite aún. Cuando se introduzca:
-- Vitest para unit tests
-- Testing Library para componentes
-- Archivos `*.test.ts(x)` al lado del código
-- Script `test` en turbo.json
+## NUNCA
 
----
-
-## Key Patterns & Rules
-
-### ⚠️ NO complicar
-- Si una feature se puede hacer con 50 líneas, NO hacerla con 200
-- Preferir soluciones simples sobre arquitecturas elaboradas
-- Si dudas entre "flexible/complejo" vs "simple/hardcoded", elegir simple
-
-### Español en UI, Inglés en código
-- Labels, tooltips, toasts, placeholders → **Español**
-- Variables, funciones, tipos, comentarios de código → **Inglés**
-
-### NUNCA
-- ❌ `max-w-sm`, `max-w-md`, `max-w-lg` → usar valores numéricos (`max-w-96`, `max-w-[40rem]`)
-- ❌ Breakpoints default de Tailwind (`sm:`, `md:`, `lg:`) → usar `md:` solo para sidebar responsivo
-- ❌ Dark mode (no existe en este proyecto)
+- ❌ `font-medium` → usar `font-semibold`
+- ❌ `font-normal` en labels/valores → `font-semibold`
+- ❌ `text-base`, `text-lg` para body → mantener `text-sm` o `text-xs`
+- ❌ `max-w-sm`, `max-w-md`, `max-w-lg` → usar `max-w-[28rem]`, `max-w-96`
+- ❌ Breakpoints `sm:`, `lg:`, `xl:` → solo `md:` para sidebar
+- ❌ Dark mode
 - ❌ Google Auth, signup, forgot password
 - ❌ Nested component definitions (Biome error)
-- ❌ `any` sin necesidad (Biome warn)
-- ❌ Unused imports/variables (Biome error)
+- ❌ Colores fuertes sueltos — solo grises + badges con significado semántico
+- ❌ Padding excesivo (`p-6`, `p-8`) → mantener compacto (`p-2`, `p-3`, `px-4`)
 
-### SIEMPRE
-- ✅ `cursor-pointer` en elementos clickeables
-- ✅ Loading states (Skeleton) mientras carga data
+## SIEMPRE
+
+- ✅ `font-semibold` en TODO lo visible
+- ✅ `text-gray-500 font-semibold` para labels de KPIs
+- ✅ `text-gray-600 font-semibold` para labels de formularios
+- ✅ `text-gray-600 font-semibold` para texto de celdas secundarias
+- ✅ `bg-gris` para inputs, select, tags, hover states
+- ✅ `bg-zinc-50/70` para fondo del dashboard
+- ✅ `bg-white rounded-2xl shadow-sm border border-gray-200/50` para sidebar y cards principales
+- ✅ `bg-gris rounded-xl` para header de tablas
+- ✅ `hover:bg-gray-100/50` para filas de tabla
+- ✅ `cursor-pointer` en todo clickeable
+- ✅ `transition-colors` en hovers
+- ✅ Loading (Skeleton / Spinner) mientras carga
 - ✅ Empty states cuando no hay data
-- ✅ Toast de feedback después de acciones (crear, eliminar, error)
-- ✅ Confirmación antes de eliminar (Dialog)
-- ✅ `transition-colors` o `transition-all duration-300` en hover states
+- ✅ Toast después de acciones
+- ✅ Dialog antes de eliminar
+- ✅ Español para UI, Inglés para código
