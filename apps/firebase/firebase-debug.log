@@ -1,0 +1,67 @@
+[debug] [2026-02-19T23:07:00.331Z] ----------------------------------------------------------------------
+[debug] [2026-02-19T23:07:00.333Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\emily\Documents\premade-produccion\apps\firebase\node_modules\firebase-tools\lib\bin\firebase.js emulators:start --only auth,firestore,functions --import=./data --export-on-exit
+[debug] [2026-02-19T23:07:00.333Z] CLI Version:   13.35.1
+[debug] [2026-02-19T23:07:00.333Z] Platform:      win32
+[debug] [2026-02-19T23:07:00.333Z] Node Version:  v24.11.1
+[debug] [2026-02-19T23:07:00.333Z] Time:          Thu Feb 19 2026 18:07:00 GMT-0500 (Eastern Standard Time)
+[debug] [2026-02-19T23:07:00.333Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-02-19T23:07:00.335Z] >>> [apiv2][query] GET https://firebase-public.firebaseio.com/cli.json [none]
+[debug] [2026-02-19T23:07:00.472Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-19T23:07:00.472Z] > authorizing via signed-in user (vickx2000@gmail.com)
+[debug] [2026-02-19T23:07:00.540Z] openjdk version "21.0.9" 2025-10-21 LTS
+OpenJDK Runtime Environment Microsoft-12574459 (build 21.0.9+10-LTS)
+OpenJDK 64-Bit Server VM Microsoft-12574459 (build 21.0.9+10-LTS, mixed mode, sharing)
+
+[debug] [2026-02-19T23:07:00.581Z] Parsed Java major version: 21
+[info] i  emulators: Starting emulators: auth, functions, firestore {"metadata":{"emulator":{"name":"hub"},"message":"Starting emulators: auth, functions, firestore"}}
+[debug] [2026-02-19T23:07:00.589Z] [logging] Logging Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-02-19T23:07:00.589Z] [auth] Authentication Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-02-19T23:07:00.589Z] [firestore] Firestore Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-02-19T23:07:00.590Z] [firestore.websocket] websocket server for firestore only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-02-19T23:07:00.590Z] assigned listening specs for emulators {"user":{"hub":[{"address":"127.0.0.1","family":"IPv4","port":4400},{"address":"::1","family":"IPv6","port":4400}],"ui":[{"address":"127.0.0.1","family":"IPv4","port":4000},{"address":"::1","family":"IPv6","port":4000}],"logging":[{"address":"127.0.0.1","family":"IPv4","port":4500}],"auth":[{"address":"127.0.0.1","family":"IPv4","port":9099}],"firestore":[{"address":"127.0.0.1","family":"IPv4","port":8080}],"firestore.websocket":[{"address":"127.0.0.1","family":"IPv4","port":9151}]},"metadata":{"message":"assigned listening specs for emulators"}}
+[debug] [2026-02-19T23:07:00.593Z] [hub] writing locator at C:\Users\emily\AppData\Local\Temp\hub-premad-e743b.json
+[debug] [2026-02-19T23:07:00.606Z] [functions] Functions Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-02-19T23:07:00.606Z] [eventarc] Eventarc Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-02-19T23:07:00.606Z] [tasks] Cloud Tasks Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-02-19T23:07:00.606Z] late-assigned ports for functions and eventarc emulators {"user":{"hub":[{"address":"127.0.0.1","family":"IPv4","port":4400},{"address":"::1","family":"IPv6","port":4400}],"ui":[{"address":"127.0.0.1","family":"IPv4","port":4000},{"address":"::1","family":"IPv6","port":4000}],"logging":[{"address":"127.0.0.1","family":"IPv4","port":4500}],"auth":[{"address":"127.0.0.1","family":"IPv4","port":9099}],"firestore":[{"address":"127.0.0.1","family":"IPv4","port":8080}],"firestore.websocket":[{"address":"127.0.0.1","family":"IPv4","port":9151}],"functions":[{"address":"127.0.0.1","family":"IPv4","port":5001}],"eventarc":[{"address":"127.0.0.1","family":"IPv4","port":9299}],"tasks":[{"address":"127.0.0.1","family":"IPv4","port":9499}]},"metadata":{"message":"late-assigned ports for functions and eventarc emulators"}}
+[warn] !  functions: The following emulators are not running, calls to these services from the Functions emulator will affect production: apphosting, database, hosting, pubsub, storage, dataconnect {"metadata":{"emulator":{"name":"functions"},"message":"The following emulators are not running, calls to these services from the Functions emulator will affect production: \u001b[1mapphosting, database, hosting, pubsub, storage, dataconnect\u001b[22m"}}
+[debug] [2026-02-19T23:07:00.617Z] <<< [apiv2][status] GET https://firebase-public.firebaseio.com/cli.json 200
+[debug] [2026-02-19T23:07:00.617Z] <<< [apiv2][body] GET https://firebase-public.firebaseio.com/cli.json {"cloudBuildErrorAfter":1594252800000,"cloudBuildWarnAfter":1590019200000,"defaultNode10After":1594252800000,"minVersion":"3.0.5","node8DeploysDisabledAfter":1613390400000,"node8RuntimeDisabledAfter":1615809600000,"node8WarnAfter":1600128000000}
+[debug] [2026-02-19T23:07:00.632Z] defaultcredentials: writing to file C:\Users\emily\AppData\Roaming\firebase\vickx2000_gmail_com_application_default_credentials.json
+[debug] [2026-02-19T23:07:00.634Z] Setting GAC to C:\Users\emily\AppData\Roaming\firebase\vickx2000_gmail_com_application_default_credentials.json {"metadata":{"emulator":{"name":"functions"},"message":"Setting GAC to C:\\Users\\emily\\AppData\\Roaming\\firebase\\vickx2000_gmail_com_application_default_credentials.json"}}
+[debug] [2026-02-19T23:07:00.634Z] Checked if tokens are valid: false, expires at: 1771431392717
+[debug] [2026-02-19T23:07:00.634Z] Checked if tokens are valid: false, expires at: 1771431392717
+[debug] [2026-02-19T23:07:00.635Z] > refreshing access token with scopes: []
+[debug] [2026-02-19T23:07:00.635Z] >>> [apiv2][query] POST https://www.googleapis.com/oauth2/v3/token [none]
+[debug] [2026-02-19T23:07:00.635Z] >>> [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-02-19T23:07:00.774Z] <<< [apiv2][status] POST https://www.googleapis.com/oauth2/v3/token 200
+[debug] [2026-02-19T23:07:00.774Z] <<< [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-02-19T23:07:00.780Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/premad-e743b/adminSdkConfig [none]
+[debug] [2026-02-19T23:07:01.067Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/premad-e743b/adminSdkConfig 200
+[debug] [2026-02-19T23:07:01.067Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/premad-e743b/adminSdkConfig {"projectId":"premad-e743b","storageBucket":"premad-e743b.firebasestorage.app"}
+[info] i  firestore: downloading cloud-firestore-emulator-v1.19.8.jar... {"metadata":{"emulator":{"name":"firestore"},"message":"downloading cloud-firestore-emulator-v1.19.8.jar..."}}
+[debug] [2026-02-19T23:07:01.084Z] >>> [apiv2][query] GET https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar 
+[debug] [2026-02-19T23:07:01.252Z] <<< [apiv2][status] GET https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar 200
+[debug] [2026-02-19T23:07:01.252Z] <<< [apiv2][body] GET https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar [stream]
+[info] i  firestore: Removing outdated emulator files: cloud-firestore-emulator-v1.20.2.jar {"metadata":{"emulator":{"name":"firestore"},"message":"Removing outdated emulator files: cloud-firestore-emulator-v1.20.2.jar"}}
+[debug] [2026-02-19T23:07:05.485Z] Could not find VSCode notification endpoint: FetchError: request to http://localhost:40001/vscode/notify failed, reason: . If you are not running the Firebase Data Connect VSCode extension, this is expected and not an issue.
+[info] i  emulators: Shutting down emulators. {"metadata":{"emulator":{"name":"hub"},"message":"Shutting down emulators."}}
+[info] i  functions: Stopping Functions Emulator {"metadata":{"emulator":{"name":"functions"},"message":"Stopping Functions Emulator"}}
+[info] i  firestore: Stopping Firestore Emulator {"metadata":{"emulator":{"name":"firestore"},"message":"Stopping Firestore Emulator"}}
+[info] i  eventarc: Stopping Eventarc Emulator {"metadata":{"emulator":{"name":"eventarc"},"message":"Stopping Eventarc Emulator"}}
+[info] i  tasks: Stopping Cloud Tasks Emulator {"metadata":{"emulator":{"name":"tasks"},"message":"Stopping Cloud Tasks Emulator"}}
+[info] i  hub: Stopping emulator hub {"metadata":{"emulator":{"name":"hub"},"message":"Stopping emulator hub"}}
+[debug] [2026-02-19T23:07:05.497Z] Could not find VSCode notification endpoint: FetchError: request to http://localhost:40001/vscode/notify failed, reason: . If you are not running the Firebase Data Connect VSCode extension, this is expected and not an issue.
+[debug] [2026-02-19T23:07:05.536Z] Error: EPERM, Permission denied: \\?\C:\Users\emily\.cache\firebase\emulators\cloud-firestore-emulator-v1.20.2.jar '\\?\C:\Users\emily\.cache\firebase\emulators\cloud-firestore-emulator-v1.20.2.jar'
+    at Object.rmSync (node:fs:1236:18)
+    at Object.removeSync (C:\Users\emily\Documents\premade-produccion\node_modules\.pnpm\fs-extra@10.1.0\node_modules\fs-extra\lib\remove\index.js:15:28)
+    at removeOldFiles (C:\Users\emily\Documents\premade-produccion\node_modules\.pnpm\firebase-tools@13.35.1_@types+node@22.19.11_encoding@0.1.13\node_modules\firebase-tools\lib\emulator\download.js:68:16)
+    at downloadEmulator (C:\Users\emily\Documents\premade-produccion\node_modules\.pnpm\firebase-tools@13.35.1_@types+node@22.19.11_encoding@0.1.13\node_modules\firebase-tools\lib\emulator\download.js:36:5)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Object.start (C:\Users\emily\Documents\premade-produccion\node_modules\.pnpm\firebase-tools@13.35.1_@types+node@22.19.11_encoding@0.1.13\node_modules\firebase-tools\lib\emulator\downloadableEmulators.js:464:13)
+    at async EmulatorRegistry.start (C:\Users\emily\Documents\premade-produccion\node_modules\.pnpm\firebase-tools@13.35.1_@types+node@22.19.11_encoding@0.1.13\node_modules\firebase-tools\lib\emulator\registry.js:19:9)
+    at async Object.startAll (C:\Users\emily\Documents\premade-produccion\node_modules\.pnpm\firebase-tools@13.35.1_@types+node@22.19.11_encoding@0.1.13\node_modules\firebase-tools\lib\emulator\controller.js:468:9)
+    at async C:\Users\emily\Documents\premade-produccion\node_modules\.pnpm\firebase-tools@13.35.1_@types+node@22.19.11_encoding@0.1.13\node_modules\firebase-tools\lib\commands\emulators-start.js:34:43
+[error] 
+[error] Error: An unexpected error has occurred.

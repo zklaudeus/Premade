@@ -1,0 +1,23 @@
+{
+  "name": "@premade/firebase",
+  "version": "0.0.0",
+  "private": true,
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "firebase emulators:start --only auth,firestore,functions --import=./data --export-on-exit",
+    "build": "tsc",
+    "deploy": "firebase deploy --only functions",
+    "lint": "biome check ."
+  },
+  "dependencies": {
+    "@premade/types": "workspace:*",
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.1.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@premade/typescript-config": "workspace:*",
+    "firebase-tools": "^13.29.0",
+    "typescript": "^5.7.0"
+  }
+}
