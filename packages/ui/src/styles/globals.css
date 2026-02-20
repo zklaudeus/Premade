@@ -1,9 +1,9 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
 @source "../../../../apps/**/*.{ts,tsx}";
 @source "../../../types/**/*.{ts,tsx}";
 @source "../**/*.{ts,tsx}";
-
-@import "tw-animate-css";
 
 :root {
   /* Custom colors */

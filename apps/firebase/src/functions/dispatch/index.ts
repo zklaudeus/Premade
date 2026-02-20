@@ -1,4 +1,4 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { createDispatchEntry, getDispatchEntries } from "./handlers.ts";
 
 export const createDispatchEntryFn = onCall({ region: "us-central1" }, async (request) => {

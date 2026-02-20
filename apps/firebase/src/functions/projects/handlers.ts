@@ -1,5 +1,5 @@
-import { FieldValue } from "firebase-admin/firestore";
 import type { FunctionResponse } from "@premade/types";
+import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import { createProjectSchema, updateProjectSchema } from "./schemas.ts";
 
@@ -7,11 +7,11 @@ const COLLECTION = "projects";
 
 export async function createProject(
   data: unknown,
-  userId: string
+  _userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = createProjectSchema.safeParse(data);
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   try {
@@ -34,10 +34,7 @@ export async function createProject(
 
 export async function getProjects(): Promise<FunctionResponse<any[]>> {
   try {
-    const snapshot = await db
-      .collection(COLLECTION)
-      .orderBy("createdAt", "desc")
-      .get();
+    const snapshot = await db.collection(COLLECTION).orderBy("createdAt", "desc").get();
 
     const projects = snapshot.docs.map((doc) => ({
       ...doc.data(),
@@ -57,7 +54,7 @@ export async function updateProject(
 ): Promise<FunctionResponse<any>> {
   const parsed = updateProjectSchema.safeParse(data);
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   const { id, ...updates } = parsed.data;

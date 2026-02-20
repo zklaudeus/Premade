@@ -43,6 +43,7 @@ export function VariableDrawer({
 
   const isEditing = variable !== null;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: open triggers form reset
   useEffect(() => {
     if (variable) {
       setName(variable.name);

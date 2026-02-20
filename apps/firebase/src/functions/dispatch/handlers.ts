@@ -1,5 +1,5 @@
-import { FieldValue } from "firebase-admin/firestore";
 import type { FunctionResponse } from "@premade/types";
+import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import { createDispatchEntrySchema, getDispatchEntriesSchema } from "./schemas.ts";
 
@@ -7,11 +7,11 @@ const COLLECTION = "dispatchEntries";
 
 export async function createDispatchEntry(
   data: unknown,
-  userId: string,
+  userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = createDispatchEntrySchema.safeParse(data);
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   try {
@@ -30,12 +30,10 @@ export async function createDispatchEntry(
   }
 }
 
-export async function getDispatchEntries(
-  data: unknown,
-): Promise<FunctionResponse<any[]>> {
+export async function getDispatchEntries(data: unknown): Promise<FunctionResponse<any[]>> {
   const parsed = getDispatchEntriesSchema.safeParse(data ?? {});
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   const { projectId, startDate, endDate } = parsed.data;

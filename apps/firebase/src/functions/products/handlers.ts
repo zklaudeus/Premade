@@ -1,12 +1,12 @@
-import { FieldValue } from "firebase-admin/firestore";
 import type { FunctionResponse } from "@premade/types";
+import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import {
   createProductSchema,
-  updateProductSchema,
   createVariableSchema,
-  updateVariableSchema,
   deleteVariableSchema,
+  updateProductSchema,
+  updateVariableSchema,
 } from "./schemas.ts";
 
 function productsCollection(projectId: string) {
@@ -26,13 +26,13 @@ function variablesCollection(projectId: string, productId: string) {
 
 export async function createProduct(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = createProductSchema.safeParse(data);
   if (!parsed.success) {
     return {
       data: null,
-      error: parsed.error.errors[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
     };
   }
 
@@ -58,9 +58,7 @@ export async function createProduct(
   }
 }
 
-export async function getProductsByProject(
-  data: unknown,
-): Promise<FunctionResponse<any[]>> {
+export async function getProductsByProject(data: unknown): Promise<FunctionResponse<any[]>> {
   const projectId =
     typeof data === "object" && data !== null && "projectId" in data
       ? (data as { projectId: string }).projectId
@@ -71,9 +69,7 @@ export async function getProductsByProject(
   }
 
   try {
-    const snapshot = await productsCollection(projectId)
-      .orderBy("createdAt", "desc")
-      .get();
+    const snapshot = await productsCollection(projectId).orderBy("createdAt", "desc").get();
 
     const products = snapshot.docs.map((doc) => ({
       ...doc.data(),
@@ -89,13 +85,13 @@ export async function getProductsByProject(
 
 export async function updateProduct(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = updateProductSchema.safeParse(data);
   if (!parsed.success) {
     return {
       data: null,
-      error: parsed.error.errors[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
     };
   }
 
@@ -122,13 +118,13 @@ export async function updateProduct(
 
 export async function createVariable(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = createVariableSchema.safeParse(data);
   if (!parsed.success) {
     return {
       data: null,
-      error: parsed.error.errors[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
     };
   }
 
@@ -153,9 +149,7 @@ export async function createVariable(
   }
 }
 
-export async function getVariablesByProduct(
-  data: unknown,
-): Promise<FunctionResponse<any[]>> {
+export async function getVariablesByProduct(data: unknown): Promise<FunctionResponse<any[]>> {
   const obj = typeof data === "object" && data !== null ? (data as Record<string, string>) : {};
   const { projectId, productId } = obj;
 
@@ -182,13 +176,13 @@ export async function getVariablesByProduct(
 
 export async function updateVariable(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = updateVariableSchema.safeParse(data);
   if (!parsed.success) {
     return {
       data: null,
-      error: parsed.error.errors[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
     };
   }
 
@@ -213,13 +207,13 @@ export async function updateVariable(
 
 export async function deleteVariable(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<{ success: boolean }>> {
   const parsed = deleteVariableSchema.safeParse(data);
   if (!parsed.success) {
     return {
       data: null,
-      error: parsed.error.errors[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
     };
   }
 

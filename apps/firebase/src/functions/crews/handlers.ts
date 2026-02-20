@@ -1,17 +1,14 @@
-import { FieldValue } from "firebase-admin/firestore";
 import type { FunctionResponse } from "@premade/types";
+import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
-import { createCrewSchema, updateCrewSchema, deleteCrewSchema } from "./schemas.ts";
+import { createCrewSchema, deleteCrewSchema, updateCrewSchema } from "./schemas.ts";
 
 const COLLECTION = "crews";
 
-export async function createCrew(
-  data: unknown,
-  _userId: string,
-): Promise<FunctionResponse<any>> {
+export async function createCrew(data: unknown, _userId: string): Promise<FunctionResponse<any>> {
   const parsed = createCrewSchema.safeParse(data);
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   try {
@@ -41,13 +38,10 @@ export async function getCrews(): Promise<FunctionResponse<any[]>> {
   }
 }
 
-export async function updateCrew(
-  data: unknown,
-  _userId: string,
-): Promise<FunctionResponse<any>> {
+export async function updateCrew(data: unknown, _userId: string): Promise<FunctionResponse<any>> {
   const parsed = updateCrewSchema.safeParse(data);
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   const { id, ...updates } = parsed.data;
@@ -68,11 +62,11 @@ export async function updateCrew(
 
 export async function deleteCrew(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<{ success: boolean }>> {
   const parsed = deleteCrewSchema.safeParse(data);
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   try {

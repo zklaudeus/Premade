@@ -30,6 +30,7 @@ export function CuadrillaDialog({ open, onOpenChange, crew }: CuadrillaDialogPro
 
   const isEditing = crew !== null;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: open triggers form reset
   useEffect(() => {
     if (crew) {
       setName(crew.name);

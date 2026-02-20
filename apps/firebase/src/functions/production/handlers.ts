@@ -1,9 +1,9 @@
-import { FieldValue } from "firebase-admin/firestore";
 import type { FunctionResponse } from "@premade/types";
+import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import {
-  createProductionEntrySchema,
   bulkCreateProductionEntrySchema,
+  createProductionEntrySchema,
   getProductionEntriesSchema,
 } from "./schemas.ts";
 
@@ -11,11 +11,11 @@ const COLLECTION = "productionEntries";
 
 export async function createProductionEntry(
   data: unknown,
-  userId: string,
+  userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = createProductionEntrySchema.safeParse(data);
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   try {
@@ -36,11 +36,11 @@ export async function createProductionEntry(
 
 export async function bulkCreateProductionEntries(
   data: unknown,
-  userId: string,
+  userId: string
 ): Promise<FunctionResponse<{ count: number }>> {
   const parsed = bulkCreateProductionEntrySchema.safeParse(data);
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   const { projectId, productId, crewId, date, items, notes } = parsed.data;
@@ -70,12 +70,10 @@ export async function bulkCreateProductionEntries(
   }
 }
 
-export async function getProductionEntries(
-  data: unknown,
-): Promise<FunctionResponse<any[]>> {
+export async function getProductionEntries(data: unknown): Promise<FunctionResponse<any[]>> {
   const parsed = getProductionEntriesSchema.safeParse(data ?? {});
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   const { projectId, crewId, startDate, endDate } = parsed.data;

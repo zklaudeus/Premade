@@ -34,6 +34,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
 
   const isEditing = product !== null;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: open triggers form reset
   useEffect(() => {
     if (product) {
       setName(product.name);

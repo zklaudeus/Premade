@@ -35,13 +35,6 @@
     }
   },
   "files": {
-    "ignore": [
-      "node_modules",
-      ".next",
-      "dist",
-      ".turbo",
-      "*.config.ts",
-      "*.config.mjs"
-    ]
+    "ignore": ["node_modules", ".next", "dist", ".turbo", "*.config.ts", "*.config.mjs"]
   }
 }

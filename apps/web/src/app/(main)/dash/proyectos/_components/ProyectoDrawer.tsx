@@ -36,6 +36,7 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
 
   const isEditing = project !== null;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: open triggers form reset
   useEffect(() => {
     if (project) {
       setName(project.name);

@@ -1,7 +1,6 @@
 export function isEmulator(): boolean {
   return (
-    process.env.FUNCTIONS_EMULATOR === "true" ||
-    process.env.FIRESTORE_EMULATOR_HOST !== undefined
+    process.env.FUNCTIONS_EMULATOR === "true" || process.env.FIRESTORE_EMULATOR_HOST !== undefined
   );
 }
 

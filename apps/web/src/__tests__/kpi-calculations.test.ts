@@ -122,18 +122,18 @@ describe("calculateStock", () => {
 
     const result = calculateStock(prod, disp, vars, 5);
     expect(result).toHaveLength(1);
-    expect(result[0].produced).toBe(50);
-    expect(result[0].dispatched).toBe(20);
-    expect(result[0].stock).toBe(30);
-    expect(result[0].required).toBe(50); // 10 * 5
-    expect(result[0].percentage).toBe(100); // 50/50 = 100%
+    expect(result[0]!.produced).toBe(50);
+    expect(result[0]!.dispatched).toBe(20);
+    expect(result[0]!.stock).toBe(30);
+    expect(result[0]!.required).toBe(50); // 10 * 5
+    expect(result[0]!.percentage).toBe(100); // 50/50 = 100%
   });
 
   it("caps percentage at 100", () => {
     const vars = [makeVariable({ id: "v1", requiredPerUnit: 5 })];
     const prod = [makeProd({ variableId: "v1", quantity: 100 })]; // way over
     const result = calculateStock(prod, [], vars, 2);
-    expect(result[0].percentage).toBe(100); // capped
+    expect(result[0]!.percentage).toBe(100); // capped
   });
 
   it("handles negative stock", () => {
@@ -142,7 +142,7 @@ describe("calculateStock", () => {
     const disp = [makeDispatch({ variableId: "v1", quantity: 25 })];
 
     const result = calculateStock(prod, disp, vars, 5);
-    expect(result[0].stock).toBe(-15);
+    expect(result[0]!.stock).toBe(-15);
   });
 });
 
@@ -224,7 +224,7 @@ describe("aggregateProductionByWeek", () => {
     ];
     const result = aggregateProductionByWeek(entries);
     expect(result).toHaveLength(1);
-    expect(result[0].quantity).toBe(30);
+    expect(result[0]!.quantity).toBe(30);
   });
 
   it("separates entries from different weeks", () => {
@@ -244,7 +244,7 @@ describe("aggregateProductionByWeek", () => {
     const result = aggregateProductionByWeek(entries);
     const nums = result.map((r) => Number.parseInt(r.week.replace("S", ""), 10));
     for (let i = 1; i < nums.length; i++) {
-      expect(nums[i]).toBeGreaterThanOrEqual(nums[i - 1]);
+      expect(nums[i]).toBeGreaterThanOrEqual(nums[i - 1]!);
     }
   });
 });
@@ -278,7 +278,7 @@ describe("cumulativeProduction", () => {
     ];
     const result = cumulativeProduction(entries);
     expect(result).toHaveLength(1);
-    expect(result[0].cumulative).toBe(25);
+    expect(result[0]!.cumulative).toBe(25);
   });
 
   it("returns dates in ascending order", () => {
@@ -287,7 +287,7 @@ describe("cumulativeProduction", () => {
       makeProd({ variableId: "v1", quantity: 10, date: "2026-01-10" }),
     ];
     const result = cumulativeProduction(entries);
-    expect(result[0].date).toBe("2026-01-10");
-    expect(result[1].date).toBe("2026-01-15");
+    expect(result[0]!.date).toBe("2026-01-10");
+    expect(result[1]!.date).toBe("2026-01-15");
   });
 });

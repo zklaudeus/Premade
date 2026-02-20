@@ -1,5 +1,5 @@
-import { FieldValue } from "firebase-admin/firestore";
 import type { FunctionResponse } from "@premade/types";
+import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import {
   generateBillingSchema,
@@ -11,11 +11,11 @@ const COLLECTION = "billingEntries";
 
 export async function generateBillingReport(
   data: unknown,
-  userId: string,
+  userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = generateBillingSchema.safeParse(data);
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   const { projectId, crewId, period } = parsed.data;
@@ -111,12 +111,10 @@ export async function generateBillingReport(
   }
 }
 
-export async function getBillingEntries(
-  data: unknown,
-): Promise<FunctionResponse<any[]>> {
+export async function getBillingEntries(data: unknown): Promise<FunctionResponse<any[]>> {
   const parsed = getBillingEntriesSchema.safeParse(data ?? {});
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   const { projectId, crewId, period } = parsed.data;
@@ -141,11 +139,11 @@ export async function getBillingEntries(
 
 export async function updateBillingStatus(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = updateBillingStatusSchema.safeParse(data);
   if (!parsed.success) {
-    return { data: null, error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   const { id, status } = parsed.data;
