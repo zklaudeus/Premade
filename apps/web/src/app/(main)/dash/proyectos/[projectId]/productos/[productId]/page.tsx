@@ -151,10 +151,10 @@ export default function ProductDetailPage() {
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-gray-500">
         <Link
-          href="/dash/proyectos"
+          href="/dash"
           className="font-semibold hover:text-gray-900 transition-colors cursor-pointer"
         >
-          Proyectos
+          Inicio
         </Link>
         <span>/</span>
         <Link

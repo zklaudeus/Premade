@@ -8,7 +8,9 @@
     "node": "22"
   },
   "scripts": {
-    "dev": "firebase emulators:start --only auth,firestore,functions --import=./data --export-on-exit",
+    "dev": "node dev-with-seed.mjs",
+    "dev:emulators": "firebase emulators:start --only auth,firestore,functions --import=./data --export-on-exit",
+    "seed": "node seed-auth.mjs",
     "build": "tsc",
     "deploy": "firebase deploy --only functions",
     "lint": "biome check ."

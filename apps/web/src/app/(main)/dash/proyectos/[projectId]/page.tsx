@@ -1,17 +1,19 @@
 "use client";
 
+import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProductStore } from "@/stores/product-store";
+import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
 import type { Product } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
-import { Card, CardContent } from "@premade/ui/components/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
+import { Separator } from "@premade/ui/components/separator";
 import { Skeleton } from "@premade/ui/components/skeleton";
 import {
   Table,
@@ -21,10 +23,10 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
-import { IconArrowLeft, IconBox, IconDots, IconHome } from "@tabler/icons-react";
+import { IconArrowLeft, IconBox, IconDots } from "@tabler/icons-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ProductoDrawer } from "./_components/ProductoDrawer";
 
 const STATUS_CONFIG = {
@@ -38,6 +40,15 @@ const PRODUCT_STATUS = {
   completed: { label: "Completado", variant: "secondary" as const },
 };
 
+function KpiCard({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div className="rounded-xl border border-gray-200 p-4">
+      <p className="text-sm text-gray-500 font-semibold">{label}</p>
+      <p className="text-2xl font-semibold mt-1">{value}</p>
+    </div>
+  );
+}
+
 export default function ProjectDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -45,6 +56,8 @@ export default function ProjectDetailPage() {
 
   const { projects, loading: projectLoading, fetchProjects } = useProjectStore();
   const { products, loading: productsLoading, fetchProducts, updateProduct } = useProductStore();
+  const { entries: prodEntries, fetchEntries: fetchProdEntries } = useProductionStore();
+  const { entries: dispEntries, fetchEntries: fetchDispEntries } = useDispatchStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -60,8 +73,21 @@ export default function ProjectDetailPage() {
   useEffect(() => {
     if (projectId) {
       fetchProducts(projectId);
+      fetchProdEntries({ projectId });
+      fetchDispEntries({ projectId });
     }
-  }, [projectId, fetchProducts]);
+  }, [projectId, fetchProducts, fetchProdEntries, fetchDispEntries]);
+
+  // Project-level KPIs
+  const projectKpis = useMemo(() => {
+    const totalProd = prodEntries.reduce((sum, e) => sum + e.quantity, 0);
+    const totalDisp = dispEntries.reduce((sum, e) => sum + e.quantity, 0);
+    return {
+      totalProducido: totalProd,
+      totalDespachado: totalDisp,
+      stock: totalProd - totalDisp,
+    };
+  }, [prodEntries, dispEntries]);
 
   function handleCreate() {
     setEditingProduct(null);
@@ -87,12 +113,10 @@ export default function ProjectDetailPage() {
         <Skeleton className="h-8 w-64" />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Card key={`kpi-skeleton-${i}`}>
-              <CardContent className="pt-4 space-y-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-8 w-16" />
-              </CardContent>
-            </Card>
+            <div key={`kpi-skeleton-${i}`} className="rounded-xl border border-gray-200 p-4 space-y-2">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-8 w-16" />
+            </div>
           ))}
         </div>
         <Skeleton className="h-64 w-full" />
@@ -107,8 +131,8 @@ export default function ProjectDetailPage() {
         <p className="text-sm text-gray-500 mb-6">
           El proyecto que buscas no existe o fue eliminado
         </p>
-        <Button onClick={() => router.push("/dash/proyectos")} className="cursor-pointer">
-          Volver a proyectos
+        <Button onClick={() => router.push("/dash")} className="cursor-pointer">
+          Volver al inicio
         </Button>
       </div>
     );
@@ -121,62 +145,51 @@ export default function ProjectDetailPage() {
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-gray-500">
         <Link
-          href="/dash/proyectos"
+          href="/dash"
           className="flex items-center gap-1 font-semibold hover:text-gray-900 transition-colors cursor-pointer"
         >
           <IconArrowLeft className="size-4" />
-          Proyectos
+          Inicio
         </Link>
         <span>/</span>
         <span className="font-semibold text-gray-900">{project.name}</span>
       </div>
 
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
-          <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
-        </div>
+      <div className="flex items-center gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
+        <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
       </div>
+
+      {/* Project info row */}
+      <div className="flex flex-wrap items-center gap-6 text-sm">
+        <span className="font-semibold text-gray-500">
+          Código: <span className="text-gray-900">{project.code}</span>
+        </span>
+        <span className="font-semibold text-gray-500">
+          Cliente: <span className="text-gray-900">{project.client}</span>
+        </span>
+        <span className="font-semibold text-gray-500">
+          Casas: <span className="text-gray-900">{project.totalHouses}</span>
+        </span>
+      </div>
+
+      <Separator className="bg-gray-200" />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Código</p>
-            <span className="text-2xl font-semibold">{project.code}</span>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Cliente</p>
-            <span className="text-2xl font-semibold">{project.client}</span>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Total casas</p>
-            <div className="flex items-center gap-2 mt-1">
-              <IconHome className="size-5 text-gray-500" />
-              <span className="text-2xl font-semibold">{project.totalHouses}</span>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Productos</p>
-            <div className="flex items-center gap-2 mt-1">
-              <IconBox className="size-5 text-gray-500" />
-              <span className="text-2xl font-semibold">{products.length}</span>
-            </div>
-          </CardContent>
-        </Card>
+        <KpiCard label="Total producido" value={projectKpis.totalProducido} />
+        <KpiCard label="Total despachado" value={projectKpis.totalDespachado} />
+        <KpiCard label="Stock" value={projectKpis.stock} />
+        <KpiCard label="Productos" value={products.length} />
       </div>
+
+      <Separator className="bg-gray-200" />
 
       {/* Products section */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Productos</h2>
+          <h2 className="text-lg font-semibold">Productos</h2>
           <Button onClick={handleCreate} className="cursor-pointer">
             + Crear producto
           </Button>
