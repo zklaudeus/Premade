@@ -1,7 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useProjectStore } from "@/stores/project-store";
+import type { Project } from "@premade/types";
+import { Badge } from "@premade/ui/components/badge";
+import { Button } from "@premade/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@premade/ui/components/dropdown-menu";
+import { Skeleton } from "@premade/ui/components/skeleton";
 import {
   Table,
   TableBody,
@@ -10,18 +19,10 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
-import { Badge } from "@premade/ui/components/badge";
-import { Button } from "@premade/ui/components/button";
-import { Skeleton } from "@premade/ui/components/skeleton";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@premade/ui/components/dropdown-menu";
 import { IconDots, IconFolderPlus } from "@tabler/icons-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { ProyectoDrawer } from "./_components/ProyectoDrawer";
-import type { Project } from "@premade/types";
 
 const STATUS_CONFIG = {
   active: { label: "Activo", variant: "default" as const },
@@ -30,6 +31,7 @@ const STATUS_CONFIG = {
 };
 
 export default function ProyectosPage() {
+  const router = useRouter();
   const { projects, loading, fetchProjects, updateProject } = useProjectStore();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
@@ -110,20 +112,15 @@ export default function ProyectosPage() {
                 <TableRow
                   key={project.id}
                   className="bg-white hover:bg-gray-100/50 cursor-pointer transition-colors"
+                  onClick={() => router.push(`/dash/proyectos/${project.id}`)}
                 >
                   <TableCell className="font-semibold">{project.name}</TableCell>
-                  <TableCell className="font-semibold text-gray-600">
-                    {project.code}
-                  </TableCell>
-                  <TableCell className="font-semibold text-gray-600">
-                    {project.client}
-                  </TableCell>
+                  <TableCell className="font-semibold text-gray-600">{project.code}</TableCell>
+                  <TableCell className="font-semibold text-gray-600">{project.client}</TableCell>
                   <TableCell>
                     <Badge variant={status.variant}>{status.label}</Badge>
                   </TableCell>
-                  <TableCell className="font-semibold">
-                    {project.totalHouses}
-                  </TableCell>
+                  <TableCell className="font-semibold">{project.totalHouses}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -131,15 +128,28 @@ export default function ProyectosPage() {
                           variant="ghost"
                           size="icon"
                           className="size-8 cursor-pointer"
+                          onClick={(e) => e.stopPropagation()}
                         >
                           <IconDots className="size-4 text-gray-500" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => handleEdit(project)}>
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEdit(project);
+                          }}
+                        >
                           Editar
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleToggleStatus(project)}>
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleStatus(project);
+                          }}
+                        >
                           {project.status === "active" ? "Pausar" : "Activar"}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -152,11 +162,7 @@ export default function ProyectosPage() {
         </Table>
       )}
 
-      <ProyectoDrawer
-        open={drawerOpen}
-        onOpenChange={setDrawerOpen}
-        project={editingProject}
-      />
+      <ProyectoDrawer open={drawerOpen} onOpenChange={setDrawerOpen} project={editingProject} />
     </div>
   );
 }

@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
-import { useProjectStore } from "@/stores/project-store";
 import { useProductStore } from "@/stores/product-store";
-import { Card, CardContent } from "@premade/ui/components/card";
+import { useProjectStore } from "@/stores/project-store";
+import type { Product } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
+import { Card, CardContent } from "@premade/ui/components/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@premade/ui/components/dropdown-menu";
 import { Skeleton } from "@premade/ui/components/skeleton";
 import {
   Table,
@@ -17,20 +21,10 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@premade/ui/components/dropdown-menu";
-import {
-  IconArrowLeft,
-  IconBox,
-  IconDots,
-  IconHome,
-  IconPlus,
-} from "@tabler/icons-react";
-import type { Product } from "@premade/types";
+import { IconArrowLeft, IconBox, IconDots, IconHome } from "@tabler/icons-react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { ProductoDrawer } from "./_components/ProductoDrawer";
 
 const STATUS_CONFIG = {
@@ -140,9 +134,7 @@ export default function ProjectDetailPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {project.name}
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
           <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
         </div>
       </div>
@@ -186,8 +178,7 @@ export default function ProjectDetailPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-semibold">Productos</h2>
           <Button onClick={handleCreate} className="cursor-pointer">
-            <IconPlus className="size-4" />
-            Producto
+            + Crear producto
           </Button>
         </div>
 
@@ -227,22 +218,14 @@ export default function ProjectDetailPage() {
                 return (
                   <TableRow
                     key={product.id}
-                    className="bg-white hover:bg-gray-100/50 cursor-pointer"
+                    className="bg-white hover:bg-gray-100/50 cursor-pointer transition-colors"
                     onClick={() =>
-                      router.push(
-                        `/dash/proyectos/${projectId}/productos/${product.id}`,
-                      )
+                      router.push(`/dash/proyectos/${projectId}/productos/${product.id}`)
                     }
                   >
-                    <TableCell className="font-semibold">
-                      {product.name}
-                    </TableCell>
-                    <TableCell className="font-semibold text-gray-600">
-                      {product.code}
-                    </TableCell>
-                    <TableCell className="font-semibold">
-                      {product.quantity}
-                    </TableCell>
+                    <TableCell className="font-semibold">{product.name}</TableCell>
+                    <TableCell className="font-semibold text-gray-600">{product.code}</TableCell>
+                    <TableCell className="font-semibold">{product.quantity}</TableCell>
                     <TableCell>
                       <Badge variant={pStatus.variant}>{pStatus.label}</Badge>
                     </TableCell>
@@ -255,7 +238,7 @@ export default function ProjectDetailPage() {
                             className="size-8 cursor-pointer"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <IconDots className="size-4" />
+                            <IconDots className="size-4 text-gray-500" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
@@ -275,9 +258,7 @@ export default function ProjectDetailPage() {
                               handleToggleStatus(product);
                             }}
                           >
-                            {product.status === "active"
-                              ? "Marcar completado"
-                              : "Reactivar"}
+                            {product.status === "active" ? "Marcar completado" : "Reactivar"}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>

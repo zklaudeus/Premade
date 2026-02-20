@@ -1,11 +1,11 @@
 "use client";
 
-import { signOut } from "firebase/auth";
-import { auth } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/AuthContext";
-import { useRouter } from "next/navigation";
-import { IconLogout } from "@tabler/icons-react";
+import { auth } from "@/lib/firebase/client";
 import { Button } from "@premade/ui/components/button";
+import { IconLogout } from "@tabler/icons-react";
+import { signOut } from "firebase/auth";
+import { useRouter } from "next/navigation";
 
 export function NavUser() {
   const { user } = useAuth();
@@ -26,6 +26,7 @@ export function NavUser() {
         size="icon"
         onClick={handleLogout}
         className="size-8 cursor-pointer"
+        title="Cerrar sesión"
       >
         <IconLogout className="size-4 text-gray-500" />
       </Button>

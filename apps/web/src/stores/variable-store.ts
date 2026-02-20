@@ -1,12 +1,8 @@
+import { callFunction } from "@/lib/firebase/functions";
+import type { CreateVariableRequest, UpdateVariableRequest, Variable } from "@premade/types";
+import { toast } from "sonner";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import type {
-  Variable,
-  CreateVariableRequest,
-  UpdateVariableRequest,
-} from "@premade/types";
-import { callFunction } from "@/lib/firebase/functions";
-import { toast } from "sonner";
 
 interface DeleteVariableRequest {
   projectId: string;
@@ -18,6 +14,7 @@ interface VariableStore {
   variables: Variable[];
   loading: boolean;
   fetchVariables: (projectId: string, productId: string) => Promise<void>;
+  fetchAllVariablesForProject: (projectId: string, productIds: string[]) => Promise<Variable[]>;
   createVariable: (data: CreateVariableRequest) => Promise<boolean>;
   updateVariable: (data: UpdateVariableRequest) => Promise<boolean>;
   deleteVariable: (data: DeleteVariableRequest) => Promise<boolean>;
@@ -31,10 +28,10 @@ export const useVariableStore = create<VariableStore>()(
     fetchVariables: async (projectId, productId) => {
       set({ loading: true });
       try {
-        const response = await callFunction<Variable[]>(
-          "getVariablesByProductFn",
-          { projectId, productId },
-        );
+        const response = await callFunction<Variable[]>("getVariablesByProductFn", {
+          projectId,
+          productId,
+        });
         if (response.error) {
           toast.error(response.error);
           return;
@@ -47,12 +44,28 @@ export const useVariableStore = create<VariableStore>()(
       }
     },
 
+    fetchAllVariablesForProject: async (projectId, productIds) => {
+      try {
+        const allVars: Variable[] = [];
+        for (const productId of productIds) {
+          const response = await callFunction<Variable[]>("getVariablesByProductFn", {
+            projectId,
+            productId,
+          });
+          if (response.data) {
+            allVars.push(...response.data);
+          }
+        }
+        return allVars;
+      } catch {
+        toast.error("Error al cargar variables del proyecto");
+        return [];
+      }
+    },
+
     createVariable: async (data) => {
       try {
-        const response = await callFunction<Variable>(
-          "createVariableFn",
-          data,
-        );
+        const response = await callFunction<Variable>("createVariableFn", data);
         if (response.error) {
           toast.error(response.error);
           return false;
@@ -68,10 +81,7 @@ export const useVariableStore = create<VariableStore>()(
 
     updateVariable: async (data) => {
       try {
-        const response = await callFunction<Variable>(
-          "updateVariableFn",
-          data,
-        );
+        const response = await callFunction<Variable>("updateVariableFn", data);
         if (response.error) {
           toast.error(response.error);
           return false;
@@ -87,10 +97,7 @@ export const useVariableStore = create<VariableStore>()(
 
     deleteVariable: async (data) => {
       try {
-        const response = await callFunction<{ success: boolean }>(
-          "deleteVariableFn",
-          data,
-        );
+        const response = await callFunction<{ success: boolean }>("deleteVariableFn", data);
         if (response.error) {
           toast.error(response.error);
           return false;
@@ -103,5 +110,5 @@ export const useVariableStore = create<VariableStore>()(
         return false;
       }
     },
-  })),
+  }))
 );

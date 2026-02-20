@@ -1,10 +1,10 @@
 "use client";
 
+import DashboardLayout from "@/components/DashboardLayout";
 import { useAuth } from "@/lib/AuthContext";
+import { Skeleton } from "@premade/ui/components/skeleton";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Skeleton } from "@premade/ui/components/skeleton";
-import DashboardLayout from "@/components/DashboardLayout";
 
 export default function DashLayout({
   children,

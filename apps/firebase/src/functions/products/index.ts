@@ -7,7 +7,7 @@ import {
   getVariablesByProduct,
   updateVariable,
   deleteVariable,
-} from "./handlers";
+} from "./handlers.ts";
 
 // ─── Products ───────────────────────────────────────────────
 

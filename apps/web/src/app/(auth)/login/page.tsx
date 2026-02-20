@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { signInWithEmailAndPassword } from "firebase/auth";
-import { auth } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/AuthContext";
+import { auth } from "@/lib/firebase/client";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useEffect } from "react";
 
 export default function LoginPage() {
@@ -87,9 +87,7 @@ export default function LoginPage() {
             />
           </div>
 
-          {error && (
-            <p className="text-xs font-semibold text-red-500">{error}</p>
-          )}
+          {error && <p className="text-xs font-semibold text-red-500">{error}</p>}
 
           <button
             type="submit"

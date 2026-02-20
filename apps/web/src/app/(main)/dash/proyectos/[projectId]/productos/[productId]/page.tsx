@@ -1,29 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
-import { useProjectStore } from "@/stores/project-store";
+import { formatCLP } from "@/lib/format";
 import { useProductStore } from "@/stores/product-store";
+import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
-import { Card, CardContent } from "@premade/ui/components/card";
+import type { Variable } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
-import { Skeleton } from "@premade/ui/components/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@premade/ui/components/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@premade/ui/components/dropdown-menu";
+import { Card, CardContent } from "@premade/ui/components/card";
 import {
   Dialog,
   DialogContent,
@@ -33,13 +17,25 @@ import {
   DialogTitle,
 } from "@premade/ui/components/dialog";
 import {
-  IconArrowLeft,
-  IconDots,
-  IconPlus,
-  IconVariable,
-} from "@tabler/icons-react";
-import type { Variable } from "@premade/types";
-import { formatCLP } from "@/lib/format";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@premade/ui/components/dropdown-menu";
+import { Skeleton } from "@premade/ui/components/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@premade/ui/components/table";
+import { IconArrowLeft, IconDots, IconVariable } from "@tabler/icons-react";
+import { Loader2 } from "lucide-react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { VariableDrawer } from "./_components/VariableDrawer";
 
 export default function ProductDetailPage() {
@@ -60,6 +56,7 @@ export default function ProductDetailPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingVariable, setEditingVariable] = useState<Variable | null>(null);
   const [deletingVariable, setDeletingVariable] = useState<Variable | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const project = projects.find((p) => p.id === projectId);
   const product = products.find((p) => p.id === productId);
@@ -94,11 +91,13 @@ export default function ProductDetailPage() {
 
   async function handleConfirmDelete() {
     if (!deletingVariable) return;
+    setIsDeleting(true);
     await deleteVariable({
       projectId,
       productId,
       variableId: deletingVariable.id,
     });
+    setIsDeleting(false);
     setDeletingVariable(null);
   }
 
@@ -138,13 +137,13 @@ export default function ProductDetailPage() {
   }
 
   const totalVariables = variables.length;
-  const totalRequerido = variables.reduce(
+  const _totalRequerido = variables.reduce(
     (acc, v) => acc + v.requiredPerUnit * product.quantity,
-    0,
+    0
   );
   const valorTotal = variables.reduce(
     (acc, v) => acc + v.unitCost * v.requiredPerUnit * product.quantity,
-    0,
+    0
   );
 
   return (
@@ -175,12 +174,11 @@ export default function ProductDetailPage() {
           size="icon"
           className="size-8 cursor-pointer"
           onClick={() => router.push(`/dash/proyectos/${projectId}`)}
+          title="Volver al proyecto"
         >
           <IconArrowLeft className="size-4" />
         </Button>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {product.name}
-        </h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{product.name}</h1>
         <Badge variant={product.status === "active" ? "default" : "secondary"}>
           {product.status === "active" ? "Activo" : "Completado"}
         </Badge>
@@ -222,8 +220,7 @@ export default function ProductDetailPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-semibold">Variables (paneles)</h2>
           <Button onClick={handleCreate} className="cursor-pointer">
-            <IconPlus className="size-4" />
-            Variable
+            + Crear variable
           </Button>
         </div>
 
@@ -263,35 +260,21 @@ export default function ProductDetailPage() {
               {variables.map((variable) => (
                 <TableRow
                   key={variable.id}
-                  className="bg-white hover:bg-gray-100/50"
+                  className="bg-white hover:bg-gray-100/50 transition-colors"
                 >
+                  <TableCell className="font-semibold">{variable.name}</TableCell>
+                  <TableCell className="font-semibold text-gray-600">{variable.code}</TableCell>
+                  <TableCell className="font-semibold">{variable.requiredPerUnit}</TableCell>
+                  <TableCell className="font-semibold">{formatCLP(variable.unitCost)}</TableCell>
+                  <TableCell className="font-semibold text-gray-600">{variable.unit}</TableCell>
                   <TableCell className="font-semibold">
-                    {variable.name}
-                  </TableCell>
-                  <TableCell className="font-semibold text-gray-600">
-                    {variable.code}
-                  </TableCell>
-                  <TableCell className="font-semibold">
-                    {variable.requiredPerUnit}
-                  </TableCell>
-                  <TableCell className="font-semibold">
-                    {formatCLP(variable.unitCost)}
-                  </TableCell>
-                  <TableCell className="font-semibold text-gray-600">
-                    {variable.unit}
-                  </TableCell>
-                  <TableCell className="font-semibold">
-                    {variable.requiredPerUnit * product.quantity}
+                    {(variable.requiredPerUnit * product.quantity).toLocaleString("es-CL")}
                   </TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 cursor-pointer"
-                        >
-                          <IconDots className="size-4" />
+                        <Button variant="ghost" size="icon" className="size-8 cursor-pointer">
+                          <IconDots className="size-4 text-gray-500" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
@@ -332,12 +315,10 @@ export default function ProductDetailPage() {
       >
         <DialogContent className="max-w-[28rem]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold">
-              Eliminar variable
-            </DialogTitle>
+            <DialogTitle className="text-lg font-semibold">Eliminar variable</DialogTitle>
             <DialogDescription className="text-sm text-gray-500">
-              ¿Estás seguro de eliminar &quot;{deletingVariable?.name}&quot;?
-              Esta acción no se puede deshacer.
+              ¿Estás seguro de eliminar &quot;{deletingVariable?.name}&quot;? Esta acción no se
+              puede deshacer.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -351,9 +332,17 @@ export default function ProductDetailPage() {
             <Button
               variant="destructive"
               onClick={handleConfirmDelete}
+              disabled={isDeleting}
               className="cursor-pointer"
             >
-              Eliminar
+              {isDeleting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Eliminando...
+                </>
+              ) : (
+                "Eliminar"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,12 +1,8 @@
+import { callFunction } from "@/lib/firebase/functions";
+import type { CreateProductRequest, Product, UpdateProductRequest } from "@premade/types";
+import { toast } from "sonner";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import type {
-  Product,
-  CreateProductRequest,
-  UpdateProductRequest,
-} from "@premade/types";
-import { callFunction } from "@/lib/firebase/functions";
-import { toast } from "sonner";
 
 interface ProductStore {
   products: Product[];
@@ -24,10 +20,7 @@ export const useProductStore = create<ProductStore>()(
     fetchProducts: async (projectId) => {
       set({ loading: true });
       try {
-        const response = await callFunction<Product[]>(
-          "getProductsByProjectFn",
-          { projectId },
-        );
+        const response = await callFunction<Product[]>("getProductsByProjectFn", { projectId });
         if (response.error) {
           toast.error(response.error);
           return;
@@ -42,10 +35,7 @@ export const useProductStore = create<ProductStore>()(
 
     createProduct: async (data) => {
       try {
-        const response = await callFunction<Product>(
-          "createProductFn",
-          data,
-        );
+        const response = await callFunction<Product>("createProductFn", data);
         if (response.error) {
           toast.error(response.error);
           return false;
@@ -61,10 +51,7 @@ export const useProductStore = create<ProductStore>()(
 
     updateProduct: async (data) => {
       try {
-        const response = await callFunction<Product>(
-          "updateProductFn",
-          data,
-        );
+        const response = await callFunction<Product>("updateProductFn", data);
         if (response.error) {
           toast.error(response.error);
           return false;
@@ -77,5 +64,5 @@ export const useProductStore = create<ProductStore>()(
         return false;
       }
     },
-  })),
+  }))
 );

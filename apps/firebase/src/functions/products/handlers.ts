@@ -1,13 +1,13 @@
 import { FieldValue } from "firebase-admin/firestore";
 import type { FunctionResponse } from "@premade/types";
-import { db } from "../../lib/firebase";
+import { db } from "../../lib/firebase.ts";
 import {
   createProductSchema,
   updateProductSchema,
   createVariableSchema,
   updateVariableSchema,
   deleteVariableSchema,
-} from "./schemas";
+} from "./schemas.ts";
 
 function productsCollection(projectId: string) {
   return db.collection("projects").doc(projectId).collection("products");

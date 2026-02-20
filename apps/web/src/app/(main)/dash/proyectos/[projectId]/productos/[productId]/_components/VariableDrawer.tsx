@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useVariableStore } from "@/stores/variable-store";
+import type { Variable } from "@premade/types";
+import { Button } from "@premade/ui/components/button";
 import {
   Drawer,
   DrawerClose,
@@ -11,11 +12,10 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@premade/ui/components/drawer";
-import { Button } from "@premade/ui/components/button";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
-import type { Variable } from "@premade/types";
 import { Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
 
 interface VariableDrawerProps {
   open: boolean;
@@ -123,9 +123,7 @@ export function VariableDrawer({
         <form onSubmit={handleSubmit} className="flex flex-col flex-1">
           <div className="px-4 space-y-4 overflow-y-auto hide-scrollbar flex-1">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Nombre del panel
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Nombre del panel</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Panel muro exterior"
@@ -136,9 +134,7 @@ export function VariableDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Código
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Código</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: PME-01"
@@ -149,9 +145,7 @@ export function VariableDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Requerido por unidad
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Requerido por unidad</Label>
               <Input
                 variant="gris"
                 type="number"
@@ -165,9 +159,7 @@ export function VariableDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Costo unitario (CLP)
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Costo unitario (CLP)</Label>
               <Input
                 variant="gris"
                 type="number"
@@ -181,9 +173,7 @@ export function VariableDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Unidad de medida
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Unidad de medida</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: unidad, m², ml"
@@ -195,11 +185,7 @@ export function VariableDrawer({
           </div>
 
           <DrawerFooter>
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full cursor-pointer"
-            >
+            <Button type="submit" disabled={isSubmitting} className="w-full cursor-pointer">
               {isSubmitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin" /> Guardando...

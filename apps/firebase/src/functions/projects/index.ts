@@ -1,5 +1,5 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { createProject, getProjects, updateProject } from "./handlers";
+import { createProject, getProjects, updateProject } from "./handlers.ts";
 
 export const createProjectFn = onCall(
   { region: "us-central1" },

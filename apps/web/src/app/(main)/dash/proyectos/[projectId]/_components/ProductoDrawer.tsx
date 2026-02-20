@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useProductStore } from "@/stores/product-store";
+import type { Product } from "@premade/types";
+import { Button } from "@premade/ui/components/button";
 import {
   Drawer,
   DrawerClose,
@@ -11,11 +12,10 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@premade/ui/components/drawer";
-import { Button } from "@premade/ui/components/button";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
-import type { Product } from "@premade/types";
 import { Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
 
 interface ProductoDrawerProps {
   open: boolean;
@@ -24,12 +24,7 @@ interface ProductoDrawerProps {
   projectId: string;
 }
 
-export function ProductoDrawer({
-  open,
-  onOpenChange,
-  product,
-  projectId,
-}: ProductoDrawerProps) {
+export function ProductoDrawer({ open, onOpenChange, product, projectId }: ProductoDrawerProps) {
   const { createProduct, updateProduct } = useProductStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -103,9 +98,7 @@ export function ProductoDrawer({
         <form onSubmit={handleSubmit} className="flex flex-col flex-1">
           <div className="px-4 space-y-4 overflow-y-auto hide-scrollbar flex-1">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Nombre del producto
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Nombre del producto</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Modelo A — 60m²"
@@ -116,9 +109,7 @@ export function ProductoDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Código
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Código</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: MOD-A"
@@ -145,11 +136,7 @@ export function ProductoDrawer({
           </div>
 
           <DrawerFooter>
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full cursor-pointer"
-            >
+            <Button type="submit" disabled={isSubmitting} className="w-full cursor-pointer">
               {isSubmitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin" /> Guardando...

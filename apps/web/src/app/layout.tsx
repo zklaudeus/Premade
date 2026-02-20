@@ -1,5 +1,5 @@
-import { Toaster } from "sonner";
 import { AuthProvider } from "@/lib/AuthContext";
+import { Toaster } from "sonner";
 import "@premade/ui/styles/globals.css";
 
 // TODO: Descomentar cuando tengas los archivos SF Pro .woff2 en public/fonts/
@@ -15,7 +15,8 @@ import "@premade/ui/styles/globals.css";
 
 export const metadata = {
   title: "Premade — Gestión de Producción",
-  description: "Sistema de gestión de producción, KPIs y facturación para empresas de prefabricados.",
+  description:
+    "Sistema de gestión de producción, KPIs y facturación para empresas de prefabricados.",
 };
 
 export default function RootLayout({
@@ -26,9 +27,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body className="antialiased">
-        <AuthProvider>
-          {children}
-        </AuthProvider>
+        <AuthProvider>{children}</AuthProvider>
         <Toaster position="bottom-right" richColors />
       </body>
     </html>

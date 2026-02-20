@@ -1,7 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import type { FunctionResponse } from "@premade/types";
-import { db } from "../../lib/firebase";
-import { createProjectSchema, updateProjectSchema } from "./schemas";
+import { db } from "../../lib/firebase.ts";
+import { createProjectSchema, updateProjectSchema } from "./schemas.ts";
 
 const COLLECTION = "projects";
 

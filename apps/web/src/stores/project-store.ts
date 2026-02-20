@@ -1,8 +1,8 @@
+import { callFunction } from "@/lib/firebase/functions";
+import type { CreateProjectRequest, Project, UpdateProjectRequest } from "@premade/types";
+import { toast } from "sonner";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import type { Project, CreateProjectRequest, UpdateProjectRequest } from "@premade/types";
-import { callFunction } from "@/lib/firebase/functions";
-import { toast } from "sonner";
 
 interface ProjectStore {
   projects: Project[];

@@ -1,18 +1,18 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import Link from "next/link";
-import {
-  IconFolder,
-  IconUsers,
-  IconHammer,
-  IconTruck,
-  IconChartBar,
-  IconReceipt,
-} from "@tabler/icons-react";
 import { Button } from "@premade/ui/components/button";
 import { Separator } from "@premade/ui/components/separator";
 import { cn } from "@premade/ui/lib/utils";
+import {
+  IconChartBar,
+  IconFolder,
+  IconHammer,
+  IconReceipt,
+  IconTruck,
+  IconUsers,
+} from "@tabler/icons-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { NavUser } from "./NavUser";
 
 const navItems = [
@@ -24,7 +24,7 @@ const navItems = [
   { label: "Facturación", href: "/dash/facturacion", icon: IconReceipt },
 ];
 
-export function Sidebar() {
+export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   const pathname = usePathname();
 
   return (
@@ -40,11 +40,11 @@ export function Sidebar() {
           const isActive = pathname.startsWith(item.href);
           const Icon = item.icon;
           return (
-            <Link key={item.href} href={item.href}>
+            <Link key={item.href} href={item.href} onClick={onNavigate}>
               <Button
                 variant="ghost"
                 className={cn(
-                  "w-full justify-start gap-3 text-sm font-semibold h-9",
+                  "w-full justify-start gap-3 text-sm font-semibold h-9 cursor-pointer",
                   isActive && "bg-accent"
                 )}
               >

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useProjectStore } from "@/stores/project-store";
+import type { Project } from "@premade/types";
+import { Button } from "@premade/ui/components/button";
 import {
   Drawer,
   DrawerClose,
@@ -11,11 +12,10 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@premade/ui/components/drawer";
-import { Button } from "@premade/ui/components/button";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
-import type { Project } from "@premade/types";
 import { Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
 
 interface ProyectoDrawerProps {
   open: boolean;
@@ -23,11 +23,7 @@ interface ProyectoDrawerProps {
   project: Project | null;
 }
 
-export function ProyectoDrawer({
-  open,
-  onOpenChange,
-  project,
-}: ProyectoDrawerProps) {
+export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerProps) {
   const { createProject, updateProject } = useProjectStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -105,18 +101,14 @@ export function ProyectoDrawer({
             {isEditing ? "Editar proyecto" : "Crear proyecto"}
           </DrawerTitle>
           <DrawerDescription className="text-sm text-gray-500">
-            {isEditing
-              ? "Modifica los datos del proyecto"
-              : "Ingresa los datos del nuevo proyecto"}
+            {isEditing ? "Modifica los datos del proyecto" : "Ingresa los datos del nuevo proyecto"}
           </DrawerDescription>
         </DrawerHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1">
           <div className="px-4 space-y-4 overflow-y-auto hide-scrollbar flex-1">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Nombre del proyecto
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Nombre del proyecto</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Casas Condominio Valparaíso"
@@ -127,9 +119,7 @@ export function ProyectoDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Código
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Código</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: CVP-01"
@@ -140,9 +130,7 @@ export function ProyectoDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Cliente
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Cliente</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Constructora Norte"
@@ -153,9 +141,7 @@ export function ProyectoDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Total de casas
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Total de casas</Label>
               <Input
                 variant="gris"
                 type="number"
@@ -168,9 +154,7 @@ export function ProyectoDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Fecha de inicio
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Fecha de inicio</Label>
               <Input
                 variant="gris"
                 type="date"
@@ -181,9 +165,7 @@ export function ProyectoDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Fecha objetivo
-              </Label>
+              <Label className="text-xs font-semibold text-gray-600">Fecha objetivo</Label>
               <Input
                 variant="gris"
                 type="date"
@@ -195,11 +177,7 @@ export function ProyectoDrawer({
           </div>
 
           <DrawerFooter>
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full cursor-pointer"
-            >
+            <Button type="submit" disabled={isSubmitting} className="w-full cursor-pointer">
               {isSubmitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin" /> Guardando...
