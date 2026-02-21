@@ -157,8 +157,7 @@ export default function ProjectDetailPage() {
 
       {/* Header */}
       <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
-        <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
+        <h1 className="text-3xl font-semibold tracking-tight">{project.name}</h1>
       </div>
 
       {/* Project info row */}
@@ -174,15 +173,9 @@ export default function ProjectDetailPage() {
         </span>
       </div>
 
-      <Separator className="bg-gray-200" />
+      
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KpiCard label="Total producido" value={projectKpis.totalProducido} />
-        <KpiCard label="Total despachado" value={projectKpis.totalDespachado} />
-        <KpiCard label="Stock" value={projectKpis.stock} />
-        <KpiCard label="Productos" value={products.length} />
-      </div>
+     
 
       <Separator className="bg-gray-200" />
 
@@ -232,9 +225,7 @@ export default function ProjectDetailPage() {
                   <TableRow
                     key={product.id}
                     className="bg-white hover:bg-gray-100/50 cursor-pointer transition-colors"
-                    onClick={() =>
-                      router.push(`/dash/proyectos/${projectId}/productos/${product.id}`)
-                    }
+                    onClick={() => handleEdit(product)}
                   >
                     <TableCell className="font-semibold">{product.name}</TableCell>
                     <TableCell className="font-semibold text-gray-600">{product.code}</TableCell>
@@ -282,6 +273,14 @@ export default function ProjectDetailPage() {
             </TableBody>
           </Table>
         )}
+<Separator className="bg-gray-200 mt-10" />
+         {/* KPI Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <KpiCard label="Total producido" value={projectKpis.totalProducido} />
+        <KpiCard label="Total despachado" value={projectKpis.totalDespachado} />
+        <KpiCard label="Stock" value={projectKpis.stock} />
+        <KpiCard label="Productos" value={products.length} />
+      </div>
       </div>
 
       <ProductoDrawer

@@ -1,7 +1,9 @@
 "use client";
 
 import { useProductStore } from "@/stores/product-store";
-import type { Product } from "@premade/types";
+import { useVariableStore } from "@/stores/variable-store";
+import { useWorkTypeStore } from "@/stores/work-type-store";
+import type { Product, Variable } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import {
   Drawer,
@@ -14,8 +16,227 @@ import {
 } from "@premade/ui/components/drawer";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
+import { Separator } from "@premade/ui/components/separator";
+import { IconChevronDown, IconPlus, IconTrash, IconX } from "@tabler/icons-react";
 import { Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+
+// ─── Local variable row (not yet saved) ───
+interface VarRow {
+  /** If it has a Firebase id, it already exists */
+  id?: string;
+  name: string;
+  code: string;
+  requiredPerUnit: string;
+  unitCost: string;
+  workTypeIds: string[];
+  expanded: boolean;
+  deleted?: boolean;
+}
+
+function emptyRow(): VarRow {
+  return { name: "", code: "", requiredPerUnit: "", unitCost: "", workTypeIds: [], expanded: true };
+}
+
+function varToRow(v: Variable): VarRow {
+  return {
+    id: v.id,
+    name: v.name,
+    code: v.code,
+    requiredPerUnit: String(v.requiredPerUnit),
+    unitCost: String(v.unitCost),
+    workTypeIds: v.workTypeIds ?? [],
+    expanded: false,
+  };
+}
+
+// ─── Inline variable item ───
+function VariableItem({
+  row,
+  index,
+  allWorkTypes,
+  onChange,
+  onToggleWorkType,
+  onCreateWorkType,
+  onRemove,
+  onToggle,
+}: {
+  row: VarRow;
+  index: number;
+  allWorkTypes: { id: string; name: string }[];
+  onChange: (index: number, field: keyof VarRow, value: string) => void;
+  onToggleWorkType: (index: number, workTypeId: string) => void;
+  onCreateWorkType: (index: number, name: string) => Promise<void>;
+  onRemove: (index: number) => void;
+  onToggle: (index: number) => void;
+}) {
+  const [newWtName, setNewWtName] = useState("");
+  const [creatingWt, setCreatingWt] = useState(false);
+
+  const selectedNames = row.workTypeIds
+    .map((id) => allWorkTypes.find((w) => w.id === id)?.name)
+    .filter(Boolean);
+
+  async function handleCreateWorkType() {
+    const trimmed = newWtName.trim();
+    if (!trimmed || creatingWt) return;
+    setCreatingWt(true);
+    await onCreateWorkType(index, trimmed);
+    setNewWtName("");
+    setCreatingWt(false);
+  }
+
+  return (
+    <div className="rounded-xl border border-gray-200 overflow-hidden">
+      {/* Collapsed header — always visible */}
+      <button
+        type="button"
+        onClick={() => onToggle(index)}
+        className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer"
+      >
+        <span className="text-sm font-semibold text-gray-800 truncate">
+          {row.name || row.code || `Panel ${index + 1}`}
+          {row.code && row.name ? (
+            <span className="text-gray-400 ml-2">{row.code}</span>
+          ) : null}
+        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {selectedNames.length > 0 && (
+            <span className="text-xs font-semibold text-gray-400">
+              {selectedNames.length} tipo{selectedNames.length > 1 ? "s" : ""}
+            </span>
+          )}
+          {row.requiredPerUnit && (
+            <span className="text-xs font-semibold text-gray-400">
+              ×{row.requiredPerUnit}
+            </span>
+          )}
+          <IconChevronDown
+            className={`size-4 text-gray-400 transition-transform ${row.expanded ? "rotate-180" : ""}`}
+          />
+        </div>
+      </button>
+
+      {/* Expanded form */}
+      {row.expanded && (
+        <div className="px-3 pb-3 space-y-3 border-t border-gray-100 pt-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold text-gray-600">Nombre</Label>
+              <Input
+                variant="gris"
+                placeholder="Ej: Panel muro"
+                value={row.name}
+                onChange={(e) => onChange(index, "name", e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold text-gray-600">Código</Label>
+              <Input
+                variant="gris"
+                placeholder="Ej: P1"
+                value={row.code}
+                onChange={(e) => onChange(index, "code", e.target.value)}
+                required
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold text-gray-600">Req/casa</Label>
+              <Input
+                variant="gris"
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="10"
+                value={row.requiredPerUnit}
+                onChange={(e) => onChange(index, "requiredPerUnit", e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold text-gray-600">Costo mt²</Label>
+              <Input
+                variant="gris"
+                type="number"
+                min="0"
+                placeholder="45000"
+                value={row.unitCost}
+                onChange={(e) => onChange(index, "unitCost", e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
+          {/* Work types — chips + inline create */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-gray-600">Tipos de trabajo</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {allWorkTypes.map((wt) => {
+                const isSelected = row.workTypeIds.includes(wt.id);
+                return (
+                  <button
+                    key={wt.id}
+                    type="button"
+                    onClick={() => onToggleWorkType(index, wt.id)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-gray-900 text-white"
+                        : "bg-gris text-gray-500 hover:bg-gray-200"
+                    }`}
+                  >
+                    {wt.name}
+                    {isSelected && <IconX className="size-3" />}
+                  </button>
+                );
+              })}
+              {/* Inline create — type name + Enter */}
+              <div className="inline-flex items-center gap-1 rounded-full bg-gris pl-2 pr-1 py-0.5">
+                <input
+                  type="text"
+                  value={newWtName}
+                  onChange={(e) => setNewWtName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleCreateWorkType();
+                    }
+                  }}
+                  placeholder="+ Nuevo tipo"
+                  className="bg-transparent text-xs font-semibold text-gray-600 placeholder:text-gray-400 outline-none w-20 focus:w-28 transition-all"
+                  disabled={creatingWt}
+                />
+                {newWtName.trim() && (
+                  <button
+                    type="button"
+                    onClick={handleCreateWorkType}
+                    disabled={creatingWt}
+                    className="size-5 flex items-center justify-center rounded-full bg-gray-900 text-white cursor-pointer hover:bg-gray-700 transition-colors"
+                  >
+                    <IconPlus className="size-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onRemove(index)}
+            className="flex items-center gap-1 text-xs font-semibold text-red-500 hover:text-red-600 cursor-pointer transition-colors"
+          >
+            <IconTrash className="size-3.5" />
+            Eliminar panel
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Main Drawer ───
 
 interface ProductoDrawerProps {
   open: boolean;
@@ -26,26 +247,115 @@ interface ProductoDrawerProps {
 
 export function ProductoDrawer({ open, onOpenChange, product, projectId }: ProductoDrawerProps) {
   const { createProduct, updateProduct } = useProductStore();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const {
+    variables: existingVariables,
+    fetchVariables,
+    createVariable,
+    updateVariable,
+    deleteVariable,
+  } = useVariableStore();
+  const { workTypes, fetchWorkTypes, createWorkType } = useWorkTypeStore();
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [quantity, setQuantity] = useState("");
+  const [varRows, setVarRows] = useState<VarRow[]>([]);
 
   const isEditing = product !== null;
 
+  const activeWorkTypes = workTypes.filter((w) => w.status === "active");
+
+  // Load work types on mount
+  useEffect(() => {
+    if (workTypes.length === 0) {
+      fetchWorkTypes();
+    }
+  }, [workTypes.length, fetchWorkTypes]);
+
+  // Load existing vars when editing
+  const loadVars = useCallback(async () => {
+    if (product) {
+      await fetchVariables(projectId, product.id);
+    }
+  }, [product, projectId, fetchVariables]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: open triggers form reset
   useEffect(() => {
-    if (product) {
-      setName(product.name);
-      setCode(product.code);
-      setQuantity(String(product.quantity));
-    } else {
-      setName("");
-      setCode("");
-      setQuantity("");
+    if (open) {
+      if (product) {
+        setName(product.name);
+        setCode(product.code);
+        setQuantity(String(product.quantity));
+        loadVars();
+      } else {
+        setName("");
+        setCode("");
+        setQuantity("");
+        setVarRows([emptyRow()]);
+      }
     }
-  }, [product, open]);
+  }, [product, open, loadVars]);
+
+  // Sync existing variables to rows when they load
+  useEffect(() => {
+    if (isEditing && existingVariables.length > 0) {
+      setVarRows(existingVariables.map(varToRow));
+    }
+  }, [existingVariables, isEditing]);
+
+  function handleVarChange(index: number, field: keyof VarRow, value: string) {
+    setVarRows((prev) =>
+      prev.map((r, i) => (i === index ? { ...r, [field]: value } : r)),
+    );
+  }
+
+  function handleVarRemove(index: number) {
+    setVarRows((prev) => {
+      const row = prev[index];
+      if (!row) return prev;
+      // If it has an id (exists in Firebase), mark as deleted
+      if (row.id) {
+        return prev.map((r, i) => (i === index ? { ...r, deleted: true } : r));
+      }
+      // Otherwise just remove from array
+      return prev.filter((_, i) => i !== index);
+    });
+  }
+
+  function handleVarToggle(index: number) {
+    setVarRows((prev) =>
+      prev.map((r, i) => (i === index ? { ...r, expanded: !r.expanded } : r)),
+    );
+  }
+
+  function addPanel() {
+    setVarRows((prev) => [...prev, emptyRow()]);
+  }
+
+  function handleToggleWorkType(index: number, workTypeId: string) {
+    setVarRows((prev) =>
+      prev.map((r, i) => {
+        if (i !== index) return r;
+        const ids = r.workTypeIds.includes(workTypeId)
+          ? r.workTypeIds.filter((id) => id !== workTypeId)
+          : [...r.workTypeIds, workTypeId];
+        return { ...r, workTypeIds: ids };
+      }),
+    );
+  }
+
+  async function handleCreateWorkType(index: number, wtName: string) {
+    const success = await createWorkType({ name: wtName });
+    if (success) {
+      // Get the newly created work type id and auto-select it
+      const { workTypes: updated } = useWorkTypeStore.getState();
+      const created = updated.find((w) => w.name === wtName);
+      if (created) {
+        handleToggleWorkType(index, created.id);
+      }
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -57,30 +367,83 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
       return;
     }
 
-    let success = false;
+    let productId = product?.id ?? "";
 
+    // 1. Save product
     if (isEditing) {
-      success = await updateProduct({
-        projectId,
-        productId: product.id,
-        name,
-        code,
-        quantity: qty,
-      });
+      const success = await updateProduct({ projectId, productId, name, code, quantity: qty });
+      if (!success) {
+        setIsSubmitting(false);
+        return;
+      }
     } else {
-      success = await createProduct({
-        projectId,
-        name,
-        code,
-        quantity: qty,
-      });
+      const success = await createProduct({ projectId, name, code, quantity: qty });
+      if (!success) {
+        setIsSubmitting(false);
+        return;
+      }
+      // We need the new product ID — re-fetch to get it
+      // The store re-fetches after create, so the newest product is available
+      // But we don't have the ID directly. Let's use a workaround: fetch and find by code
+      const { products } = useProductStore.getState();
+      const created = products.find((p) => p.code === code && p.name === name);
+      if (!created) {
+        setIsSubmitting(false);
+        return;
+      }
+      productId = created.id;
+    }
+
+    // 2. Save variables — create/update/delete
+    const activeRows = varRows.filter((r) => !r.deleted);
+    const deletedRows = varRows.filter((r) => r.deleted && r.id);
+
+    // Delete removed variables
+    for (const row of deletedRows) {
+      if (row.id) {
+        await deleteVariable({ projectId, productId, variableId: row.id });
+      }
+    }
+
+    // Create or update each variable
+    for (const row of activeRows) {
+      const reqPerUnit = Number.parseFloat(row.requiredPerUnit);
+      const cost = Number.parseFloat(row.unitCost);
+      if (!row.name || !row.code || Number.isNaN(reqPerUnit) || Number.isNaN(cost)) continue;
+
+      if (row.id) {
+        // Update existing
+        await updateVariable({
+          projectId,
+          productId,
+          variableId: row.id,
+          name: row.name,
+          code: row.code,
+          requiredPerUnit: reqPerUnit,
+          unitCost: cost,
+          unit: "mt2",
+          workTypeIds: row.workTypeIds,
+        });
+      } else {
+        // Create new
+        await createVariable({
+          projectId,
+          productId,
+          name: row.name,
+          code: row.code,
+          requiredPerUnit: reqPerUnit,
+          unitCost: cost,
+          unit: "mt2",
+          workTypeIds: row.workTypeIds,
+        });
+      }
     }
 
     setIsSubmitting(false);
-    if (success) {
-      onOpenChange(false);
-    }
+    onOpenChange(false);
   }
+
+  const visibleRows = varRows.filter((r) => !r.deleted);
 
   return (
     <Drawer direction="right" open={open} onOpenChange={onOpenChange}>
@@ -91,48 +454,108 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
           </DrawerTitle>
           <DrawerDescription className="text-sm text-gray-500">
             {isEditing
-              ? "Modifica los datos del producto"
-              : "Ingresa los datos del nuevo modelo de casa"}
+              ? "Modifica datos del producto y sus paneles"
+              : "Crea un tipo de casa y define sus paneles"}
           </DrawerDescription>
         </DrawerHeader>
 
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
           <div className="px-4 space-y-4 overflow-y-auto hide-scrollbar flex-1">
+            {/* ─── Product fields ─── */}
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-gray-600">Nombre del producto</Label>
               <Input
                 variant="gris"
-                placeholder="Ej: Modelo A — 60m²"
+                placeholder="Ej: Valquiria"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Código</Label>
-              <Input
-                variant="gris"
-                placeholder="Ej: MOD-A"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                required
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-gray-600">Código</Label>
+                <Input
+                  variant="gris"
+                  placeholder="Ej: VAL"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-gray-600">Cantidad</Label>
+                <Input
+                  variant="gris"
+                  type="number"
+                  placeholder="25"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  min="1"
+                  required
+                />
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
-                Cantidad (unidades del proyecto)
-              </Label>
-              <Input
-                variant="gris"
-                type="number"
-                placeholder="Ej: 25"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                min="1"
-                required
-              />
+            <Separator className="bg-gray-200" />
+
+            {/* ─── Variables (panels) ─── */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <Label className="text-xs font-semibold text-gray-600">
+                  Paneles ({visibleRows.length})
+                </Label>
+                <button
+                  type="button"
+                  onClick={addPanel}
+                  className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer transition-colors"
+                >
+                  <IconPlus className="size-3.5" />
+                  Agregar panel
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {visibleRows.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={addPanel}
+                    className="w-full py-8 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-300 transition-colors cursor-pointer flex flex-col items-center gap-2"
+                  >
+                    <IconPlus className="size-5 text-gray-400" />
+                    <span className="text-sm font-semibold text-gray-400">Agregar primer panel</span>
+                  </button>
+                ) : (
+                  visibleRows.map((row, visualIndex) => {
+                    // Find actual index in varRows (accounting for deleted)
+                    let realIndex = -1;
+                    let count = 0;
+                    for (let i = 0; i < varRows.length; i++) {
+                      if (!varRows[i]?.deleted) {
+                        if (count === visualIndex) {
+                          realIndex = i;
+                          break;
+                        }
+                        count++;
+                      }
+                    }
+                    return (
+                      <VariableItem
+                        key={row.id ?? `new-${realIndex}`}
+                        row={row}
+                        index={realIndex}
+                        allWorkTypes={activeWorkTypes}
+                        onChange={handleVarChange}
+                        onToggleWorkType={handleToggleWorkType}
+                        onCreateWorkType={handleCreateWorkType}
+                        onRemove={handleVarRemove}
+                        onToggle={handleVarToggle}
+                      />
+                    );
+                  })
+                )}
+              </div>
             </div>
           </div>
 

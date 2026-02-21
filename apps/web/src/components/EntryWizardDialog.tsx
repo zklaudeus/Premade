@@ -23,14 +23,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@premade/ui/components/select";
-import { IconArrowLeft, IconHammer, IconTruck } from "@tabler/icons-react";
+import { IconArrowLeft, IconBox, IconHammer, IconHome, IconTruck } from "@tabler/icons-react";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 type EntryType = "produccion" | "despacho";
-type Step = "type" | "project" | "quantities";
+type DispatchMode = "complete" | "panels";
+type Step = "type" | "dispatch-mode" | "project" | "quantities";
 
 interface EntryWizardDialogProps {
   open: boolean;
@@ -43,6 +44,7 @@ interface QuantityRow {
   variableId: string;
   variableName: string;
   variableCode: string;
+  requiredPerUnit: number;
   quantity: string;
 }
 
@@ -57,26 +59,40 @@ export function EntryWizardDialog({
   const { variables, fetchVariables } = useVariableStore();
   const { crews } = useCrewStore();
   const { bulkCreateEntries: bulkCreateProduction } = useProductionStore();
-  const { createEntry: createDispatch } = useDispatchStore();
+  const { bulkCreateEntries: bulkCreateDispatch } = useDispatchStore();
 
   const [step, setStep] = useState<Step>("type");
   const [entryType, setEntryType] = useState<EntryType | null>(null);
+  const [dispatchMode, setDispatchMode] = useState<DispatchMode | null>(null);
   const [projectId, setProjectId] = useState("");
   const [productId, setProductId] = useState("");
   const [crewId, setCrewId] = useState("");
+  const [housesCount, setHousesCount] = useState("");
   const [rows, setRows] = useState<QuantityRow[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const dateStr = defaultDate ? format(defaultDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd");
+
+  // Calculated panel preview for "complete" mode
+  const housesParsed = Number.parseInt(housesCount, 10) || 0;
+  const completePreview = useMemo(() => {
+    if (dispatchMode !== "complete" || housesParsed <= 0) return [];
+    return rows.map((r) => ({
+      ...r,
+      calculatedQty: r.requiredPerUnit * housesParsed,
+    }));
+  }, [rows, housesParsed, dispatchMode]);
 
   // Reset on close
   useEffect(() => {
     if (!open) {
       setStep("type");
       setEntryType(null);
+      setDispatchMode(null);
       setProjectId("");
       setProductId("");
       setCrewId("");
+      setHousesCount("");
       setRows([]);
     }
   }, [open]);
@@ -105,6 +121,7 @@ export function EntryWizardDialog({
           variableId: v.id,
           variableName: v.name,
           variableCode: v.code,
+          requiredPerUnit: v.requiredPerUnit,
           quantity: "",
         }))
       );
@@ -119,11 +136,23 @@ export function EntryWizardDialog({
 
   function goBack() {
     if (step === "quantities") setStep("project");
-    else if (step === "project") setStep("type");
+    else if (step === "project") {
+      if (entryType === "despacho") setStep("dispatch-mode");
+      else setStep("type");
+    } else if (step === "dispatch-mode") setStep("type");
   }
 
   function selectType(type: EntryType) {
     setEntryType(type);
+    if (type === "despacho") {
+      setStep("dispatch-mode");
+    } else {
+      setStep("project");
+    }
+  }
+
+  function selectDispatchMode(mode: DispatchMode) {
+    setDispatchMode(mode);
     setStep("project");
   }
 
@@ -140,23 +169,23 @@ export function EntryWizardDialog({
   }
 
   async function handleSubmit() {
-    const items = rows
-      .filter((r) => r.quantity && Number.parseInt(r.quantity, 10) > 0)
-      .map((r) => ({
-        variableId: r.variableId,
-        quantity: Number.parseInt(r.quantity, 10),
-      }));
-
-    if (items.length === 0) {
-      toast.error("Ingresa al menos una cantidad");
-      return;
-    }
-
     setIsSubmitting(true);
-
     let success = false;
 
     if (entryType === "produccion") {
+      const items = rows
+        .filter((r) => r.quantity && Number.parseInt(r.quantity, 10) > 0)
+        .map((r) => ({
+          variableId: r.variableId,
+          quantity: Number.parseInt(r.quantity, 10),
+        }));
+
+      if (items.length === 0) {
+        toast.error("Ingresa al menos una cantidad");
+        setIsSubmitting(false);
+        return;
+      }
+
       success = await bulkCreateProduction({
         projectId,
         productId,
@@ -164,18 +193,43 @@ export function EntryWizardDialog({
         date: dateStr,
         items,
       });
-    } else {
-      // Dispatch — create one entry per variable
-      for (const item of items) {
-        success = await createDispatch({
-          projectId,
-          productId,
-          variableId: item.variableId,
-          date: dateStr,
-          quantity: item.quantity,
-        });
-        if (!success) break;
+    } else if (dispatchMode === "complete") {
+      // Casa completa — send houses count, backend calculates panels
+      if (housesParsed <= 0) {
+        toast.error("Ingresa la cantidad de casas");
+        setIsSubmitting(false);
+        return;
       }
+
+      success = await bulkCreateDispatch({
+        projectId,
+        productId,
+        date: dateStr,
+        mode: "complete",
+        houses: housesParsed,
+      });
+    } else {
+      // Paneles individuales
+      const items = rows
+        .filter((r) => r.quantity && Number.parseInt(r.quantity, 10) > 0)
+        .map((r) => ({
+          variableId: r.variableId,
+          quantity: Number.parseInt(r.quantity, 10),
+        }));
+
+      if (items.length === 0) {
+        toast.error("Ingresa al menos una cantidad");
+        setIsSubmitting(false);
+        return;
+      }
+
+      success = await bulkCreateDispatch({
+        projectId,
+        productId,
+        date: dateStr,
+        mode: "panels",
+        items,
+      });
     }
 
     setIsSubmitting(false);
@@ -186,11 +240,22 @@ export function EntryWizardDialog({
   }
 
   const selectedProject = projects.find((p) => p.id === projectId);
-  const stepTitles: Record<Step, string> = {
-    type: "¿Qué quieres registrar?",
-    project: entryType === "produccion" ? "Producción" : "Despacho",
-    quantities: `Cantidades — ${selectedProject?.name ?? ""}`,
-  };
+
+  function getStepTitle(): string {
+    switch (step) {
+      case "type":
+        return "¿Qué quieres registrar?";
+      case "dispatch-mode":
+        return "Tipo de despacho";
+      case "project":
+        return entryType === "produccion" ? "Producción" : "Despacho";
+      case "quantities":
+        if (entryType === "despacho" && dispatchMode === "complete") {
+          return `Casas — ${selectedProject?.name ?? ""}`;
+        }
+        return `Cantidades — ${selectedProject?.name ?? ""}`;
+    }
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -208,7 +273,7 @@ export function EntryWizardDialog({
             )}
             <div>
               <DialogTitle className="text-lg font-semibold">
-                {stepTitles[step]}
+                {getStepTitle()}
               </DialogTitle>
               <DialogDescription className="text-sm text-gray-500">
                 {format(defaultDate ?? new Date(), "dd/MM/yyyy")}
@@ -236,6 +301,34 @@ export function EntryWizardDialog({
               >
                 <IconTruck className="size-8 text-gray-500" />
                 <span className="text-sm font-semibold">Despacho</span>
+              </button>
+            </div>
+          )}
+
+          {/* Step 1.5: Dispatch mode selection */}
+          {step === "dispatch-mode" && (
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => selectDispatchMode("complete")}
+                className="flex flex-col items-center gap-3 p-6 rounded-xl border border-gray-200 hover:border-gray-300 hover:bg-gris transition-colors cursor-pointer"
+              >
+                <IconHome className="size-8 text-gray-500" />
+                <div className="text-center">
+                  <span className="text-sm font-semibold block">Casa completa</span>
+                  <span className="text-xs text-gray-400 mt-1 block">Calcula paneles automáticamente</span>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => selectDispatchMode("panels")}
+                className="flex flex-col items-center gap-3 p-6 rounded-xl border border-gray-200 hover:border-gray-300 hover:bg-gris transition-colors cursor-pointer"
+              >
+                <IconBox className="size-8 text-gray-500" />
+                <div className="text-center">
+                  <span className="text-sm font-semibold block">Paneles individuales</span>
+                  <span className="text-xs text-gray-400 mt-1 block">Ingresa cantidades por panel</span>
+                </div>
               </button>
             </div>
           )}
@@ -312,32 +405,79 @@ export function EntryWizardDialog({
           {/* Step 3: Quantities */}
           {step === "quantities" && (
             <div className="space-y-4">
-              <div className="space-y-2 max-h-[20rem] overflow-y-auto hide-scrollbar">
-                {rows.map((row) => (
-                  <div key={row.variableId} className="flex items-center gap-3">
-                    <span className="text-sm font-semibold text-gray-700 w-20 shrink-0">
-                      {row.variableCode}
-                    </span>
-                    <span className="text-sm font-semibold text-gray-500 flex-1 truncate">
-                      {row.variableName}
-                    </span>
+              {/* Casa completa mode — houses input + preview */}
+              {entryType === "despacho" && dispatchMode === "complete" && (
+                <>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-gray-600">Cantidad de casas</Label>
                     <Input
                       variant="gris"
                       type="number"
-                      min={0}
-                      placeholder="0"
-                      value={row.quantity}
-                      onChange={(e) => updateQuantity(row.variableId, e.target.value)}
-                      className="w-20 text-center"
+                      min={1}
+                      placeholder="Ej: 2"
+                      value={housesCount}
+                      onChange={(e) => setHousesCount(e.target.value)}
+                      className="text-center text-lg"
                     />
                   </div>
-                ))}
-                {rows.length === 0 && (
-                  <p className="text-sm text-gray-400 text-center py-4">
-                    No hay variables configuradas para este producto
-                  </p>
-                )}
-              </div>
+
+                  {housesParsed > 0 && completePreview.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-gray-500">
+                        Paneles a despachar ({housesParsed} {housesParsed === 1 ? "casa" : "casas"})
+                      </p>
+                      <div className="bg-gris rounded-xl p-3 space-y-1.5">
+                        {completePreview.map((item) => (
+                          <div key={item.variableId} className="flex items-center justify-between">
+                            <span className="text-sm font-semibold text-gray-600">
+                              {item.variableCode} — {item.variableName}
+                            </span>
+                            <span className="text-sm font-semibold">
+                              {item.calculatedQty}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {rows.length === 0 && (
+                    <p className="text-sm text-gray-400 text-center py-4">
+                      No hay variables configuradas para este producto
+                    </p>
+                  )}
+                </>
+              )}
+
+              {/* Production or Paneles mode — editable rows */}
+              {(entryType === "produccion" || dispatchMode === "panels") && (
+                <div className="space-y-2 max-h-[20rem] overflow-y-auto hide-scrollbar">
+                  {rows.map((row) => (
+                    <div key={row.variableId} className="flex items-center gap-3">
+                      <span className="text-sm font-semibold text-gray-700 w-20 shrink-0">
+                        {row.variableCode}
+                      </span>
+                      <span className="text-sm font-semibold text-gray-500 flex-1 truncate">
+                        {row.variableName}
+                      </span>
+                      <Input
+                        variant="gris"
+                        type="number"
+                        min={0}
+                        placeholder="0"
+                        value={row.quantity}
+                        onChange={(e) => updateQuantity(row.variableId, e.target.value)}
+                        className="w-20 text-center"
+                      />
+                    </div>
+                  ))}
+                  {rows.length === 0 && (
+                    <p className="text-sm text-gray-400 text-center py-4">
+                      No hay variables configuradas para este producto
+                    </p>
+                  )}
+                </div>
+              )}
 
               <Button
                 onClick={handleSubmit}

@@ -32,6 +32,7 @@ export interface Variable {
   requiredPerUnit: number;
   unitCost: number;
   unit: string;
+  workTypeIds: string[];
   createdAt: FirestoreTimestamp;
 }
 
@@ -43,6 +44,7 @@ export interface CreateVariableRequest {
   requiredPerUnit: number;
   unitCost: number;
   unit: string;
+  workTypeIds: string[];
 }
 
 export interface UpdateVariableRequest {
@@ -54,4 +56,5 @@ export interface UpdateVariableRequest {
   requiredPerUnit?: number;
   unitCost?: number;
   unit?: string;
+  workTypeIds?: string[];
 }

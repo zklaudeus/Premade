@@ -30,6 +30,8 @@ export type {
 export type {
   DispatchEntry,
   CreateDispatchEntryRequest,
+  BulkDispatchItem,
+  BulkCreateDispatchRequest,
 } from "./dispatch";
 
 // Crews
@@ -38,6 +40,13 @@ export type {
   CreateCrewRequest,
   UpdateCrewRequest,
 } from "./crews";
+
+// Work Types
+export type {
+  WorkType,
+  CreateWorkTypeRequest,
+  UpdateWorkTypeRequest,
+} from "./work-types";
 
 // Billing
 export type {

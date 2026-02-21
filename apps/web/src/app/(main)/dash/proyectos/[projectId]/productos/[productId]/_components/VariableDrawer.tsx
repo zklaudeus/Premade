@@ -98,6 +98,7 @@ export function VariableDrawer({
         requiredPerUnit: reqPerUnit,
         unitCost: cost,
         unit,
+        workTypeIds: [],
       });
     }
 

@@ -43,7 +43,7 @@ export async function bulkCreateProductionEntries(
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
-  const { projectId, productId, crewId, date, items, notes } = parsed.data;
+  const { projectId, productId, crewId, workTypeId, date, items, notes } = parsed.data;
 
   try {
     const batch = db.batch();
@@ -55,6 +55,7 @@ export async function bulkCreateProductionEntries(
         productId,
         variableId: item.variableId,
         crewId,
+        workTypeId,
         date,
         quantity: item.quantity,
         notes: notes ?? "",

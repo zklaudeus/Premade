@@ -6,6 +6,7 @@ export interface ProductionEntry {
   productId: string;
   variableId: string;
   crewId: string;
+  workTypeId?: string;
   date: string;
   quantity: number;
   notes?: string;
@@ -18,6 +19,7 @@ export interface CreateProductionEntryRequest {
   productId: string;
   variableId: string;
   crewId: string;
+  workTypeId?: string;
   date: string;
   quantity: number;
   notes?: string;
@@ -32,6 +34,7 @@ export interface BulkCreateProductionEntryRequest {
   projectId: string;
   productId: string;
   crewId: string;
+  workTypeId?: string;
   date: string;
   items: BulkProductionItem[];
   notes?: string;

@@ -1,0 +1,89 @@
+import type { FunctionResponse } from "@premade/types";
+import { FieldValue } from "firebase-admin/firestore";
+import { db } from "../../lib/firebase.ts";
+import { createWorkTypeSchema, deleteWorkTypeSchema, updateWorkTypeSchema } from "./schemas.ts";
+
+const COLLECTION = "workTypes";
+
+export async function createWorkType(
+  data: unknown,
+  _userId: string,
+): Promise<FunctionResponse<any>> {
+  const parsed = createWorkTypeSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  try {
+    const docRef = db.collection(COLLECTION).doc();
+    const workType = {
+      id: docRef.id,
+      ...parsed.data,
+      status: "active" as const,
+      createdAt: FieldValue.serverTimestamp(),
+    };
+    await docRef.set(workType);
+    return { data: { ...workType, createdAt: new Date() }, error: null };
+  } catch (err) {
+    console.error("createWorkType error:", err);
+    return { data: null, error: "Error al crear tipo de trabajo" };
+  }
+}
+
+export async function getWorkTypes(): Promise<FunctionResponse<any[]>> {
+  try {
+    const snapshot = await db.collection(COLLECTION).orderBy("createdAt", "desc").get();
+    const workTypes = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
+    return { data: workTypes, error: null };
+  } catch (err) {
+    console.error("getWorkTypes error:", err);
+    return { data: null, error: "Error al obtener tipos de trabajo" };
+  }
+}
+
+export async function updateWorkType(
+  data: unknown,
+  _userId: string,
+): Promise<FunctionResponse<any>> {
+  const parsed = updateWorkTypeSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const { id, ...updates } = parsed.data;
+
+  try {
+    const docRef = db.collection(COLLECTION).doc(id);
+    const doc = await docRef.get();
+    if (!doc.exists) return { data: null, error: "Tipo de trabajo no encontrado" };
+
+    await docRef.update(updates);
+    const updated = await docRef.get();
+    return { data: { ...updated.data(), id: updated.id }, error: null };
+  } catch (err) {
+    console.error("updateWorkType error:", err);
+    return { data: null, error: "Error al actualizar tipo de trabajo" };
+  }
+}
+
+export async function deleteWorkType(
+  data: unknown,
+  _userId: string,
+): Promise<FunctionResponse<{ success: boolean }>> {
+  const parsed = deleteWorkTypeSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  try {
+    const docRef = db.collection(COLLECTION).doc(parsed.data.id);
+    const doc = await docRef.get();
+    if (!doc.exists) return { data: null, error: "Tipo de trabajo no encontrado" };
+
+    await docRef.delete();
+    return { data: { success: true }, error: null };
+  } catch (err) {
+    console.error("deleteWorkType error:", err);
+    return { data: null, error: "Error al eliminar tipo de trabajo" };
+  }
+}

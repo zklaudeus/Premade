@@ -26,7 +26,6 @@ export function CuadrillaDialog({ open, onOpenChange, crew }: CuadrillaDialogPro
   const { createCrew, updateCrew } = useCrewStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [name, setName] = useState("");
-  const [members, setMembers] = useState("");
 
   const isEditing = crew !== null;
 
@@ -34,10 +33,8 @@ export function CuadrillaDialog({ open, onOpenChange, crew }: CuadrillaDialogPro
   useEffect(() => {
     if (crew) {
       setName(crew.name);
-      setMembers(String(crew.members));
     } else {
       setName("");
-      setMembers("");
     }
   }, [crew, open]);
 
@@ -45,24 +42,16 @@ export function CuadrillaDialog({ open, onOpenChange, crew }: CuadrillaDialogPro
     e.preventDefault();
     setIsSubmitting(true);
 
-    const membersNum = Number.parseInt(members, 10);
-    if (Number.isNaN(membersNum) || membersNum <= 0) {
-      setIsSubmitting(false);
-      return;
-    }
-
     let success = false;
 
     if (isEditing) {
       success = await updateCrew({
         id: crew.id,
         name,
-        members: membersNum,
       });
     } else {
       success = await createCrew({
         name,
-        members: membersNum,
       });
     }
 
@@ -95,19 +84,6 @@ export function CuadrillaDialog({ open, onOpenChange, crew }: CuadrillaDialogPro
                 placeholder="Ej: Cuadrilla A"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Cantidad de miembros</Label>
-              <Input
-                variant="gris"
-                type="number"
-                min={1}
-                placeholder="Ej: 8"
-                value={members}
-                onChange={(e) => setMembers(e.target.value)}
                 required
               />
             </div>

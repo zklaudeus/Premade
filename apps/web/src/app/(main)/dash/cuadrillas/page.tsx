@@ -104,7 +104,6 @@ export default function CuadrillasPage() {
           <TableHeader>
             <TableRow className="bg-gris rounded-xl">
               <TableHead>Nombre</TableHead>
-              <TableHead>Miembros</TableHead>
               <TableHead>Estado</TableHead>
               <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
@@ -115,7 +114,6 @@ export default function CuadrillasPage() {
               return (
                 <TableRow key={crew.id} className="bg-white hover:bg-gray-100/50 transition-colors">
                   <TableCell className="font-semibold">{crew.name}</TableCell>
-                  <TableCell className="font-semibold text-gray-600">{crew.members}</TableCell>
                   <TableCell>
                     <Badge variant={status.variant}>{status.label}</Badge>
                   </TableCell>

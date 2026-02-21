@@ -7,6 +7,8 @@ export interface DispatchEntry {
   variableId: string;
   date: string;
   quantity: number;
+  dispatchMode: "complete" | "panels";
+  housesDispatched?: number;
   destination?: string;
   notes?: string;
   createdBy: string;
@@ -19,6 +21,26 @@ export interface CreateDispatchEntryRequest {
   variableId: string;
   date: string;
   quantity: number;
+  dispatchMode?: "complete" | "panels";
+  housesDispatched?: number;
+  destination?: string;
+  notes?: string;
+}
+
+export interface BulkDispatchItem {
+  variableId: string;
+  quantity: number;
+}
+
+export interface BulkCreateDispatchRequest {
+  projectId: string;
+  productId: string;
+  date: string;
+  mode: "complete" | "panels";
+  /** For "complete" mode: number of complete houses to dispatch */
+  houses?: number;
+  /** For "panels" mode: individual panel quantities */
+  items?: BulkDispatchItem[];
   destination?: string;
   notes?: string;
 }

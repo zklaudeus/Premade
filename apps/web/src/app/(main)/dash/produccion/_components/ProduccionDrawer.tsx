@@ -5,6 +5,7 @@ import { useProductStore } from "@/stores/product-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
+import { useWorkTypeStore } from "@/stores/work-type-store";
 import { Button } from "@premade/ui/components/button";
 import {
   Drawer,
@@ -44,12 +45,14 @@ export function ProduccionDrawer({ open, onOpenChange, onSuccess }: ProduccionDr
   const { products, fetchProducts } = useProductStore();
   const { variables, fetchVariables } = useVariableStore();
   const { crews } = useCrewStore();
+  const { workTypes } = useWorkTypeStore();
   const { createEntry, bulkCreateEntries } = useProductionStore();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [projectId, setProjectId] = useState("");
   const [productId, setProductId] = useState("");
   const [crewId, setCrewId] = useState("");
+  const [workTypeId, setWorkTypeId] = useState("");
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [notes, setNotes] = useState("");
   const [bulkMode, setBulkMode] = useState(false);
@@ -130,6 +133,7 @@ export function ProduccionDrawer({ open, onOpenChange, onSuccess }: ProduccionDr
         projectId,
         productId,
         crewId,
+        workTypeId,
         date,
         items,
         notes: notes || undefined,
@@ -146,6 +150,7 @@ export function ProduccionDrawer({ open, onOpenChange, onSuccess }: ProduccionDr
         productId,
         variableId,
         crewId,
+        workTypeId,
         date,
         quantity: qty,
         notes: notes || undefined,

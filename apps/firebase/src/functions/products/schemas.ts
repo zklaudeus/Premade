@@ -24,6 +24,7 @@ export const createVariableSchema = z.object({
   requiredPerUnit: z.number().positive("Debe ser mayor a 0"),
   unitCost: z.number().nonnegative("El costo no puede ser negativo"),
   unit: z.string().min(1, "La unidad es requerida").max(20),
+  workTypeIds: z.array(z.string().min(1)).default([]),
 });
 
 export const updateVariableSchema = z.object({
@@ -35,6 +36,7 @@ export const updateVariableSchema = z.object({
   requiredPerUnit: z.number().positive().optional(),
   unitCost: z.number().nonnegative().optional(),
   unit: z.string().min(1).max(20).optional(),
+  workTypeIds: z.array(z.string().min(1)).optional(),
 });
 
 export const deleteVariableSchema = z.object({

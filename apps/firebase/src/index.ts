@@ -25,7 +25,7 @@ export {
 } from "./functions/production/index.ts";
 
 // Dispatch
-export { createDispatchEntryFn, getDispatchEntriesFn } from "./functions/dispatch/index.ts";
+export { createDispatchEntryFn, bulkCreateDispatchFn, getDispatchEntriesFn } from "./functions/dispatch/index.ts";
 
 // Billing
 export {
@@ -33,3 +33,11 @@ export {
   getBillingEntriesFn,
   updateBillingStatusFn,
 } from "./functions/billing/index.ts";
+
+// Work Types
+export {
+  createWorkTypeFn,
+  getWorkTypesFn,
+  updateWorkTypeFn,
+  deleteWorkTypeFn,
+} from "./functions/work-types/index.ts";
