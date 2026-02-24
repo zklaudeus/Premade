@@ -68,7 +68,7 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
   const monthLabelFormatted = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
 
   return (
-    <div className="w-full">
+    <div className="w-full mx-auto p-14">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold">{monthLabelFormatted}</h3>
@@ -138,21 +138,21 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
                     "text-sm font-semibold",
                     !inMonth && "text-gray-300",
                     inMonth && "text-gray-700",
-                    today && "text-blue-600",
+                    today && "text-blue-600 font-bold",
                     selected && "text-blue-700"
                   )}
                 >
                   {format(day, "d")}
                 </span>
                 {hasActivity && inMonth && dayAct && (
-                  <div className="absolute bottom-0.5 left-1 right-1 flex items-center justify-center gap-1.5">
+                  <div className="absolute bottom-2 left-2 flex flex-col items-center justify-center gap-1.5">
                     {dayAct.production > 0 && (
                       <div className="flex items-center gap-0.5">
                         <Image
                           src="/produccion.png"
                           alt="Producción"
-                          width={14}
-                          height={14}
+                          width={16}
+                          height={16}
                           className="shrink-0"
                         />
                         <span className="text-[10px] font-semibold text-gray-500">
@@ -165,8 +165,8 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
                         <Image
                           src="/despacho.png"
                           alt="Despacho"
-                          width={14}
-                          height={14}
+                          width={16}
+                          height={16}
                           className="shrink-0"
                         />
                         <span className="text-[10px] font-semibold text-gray-500">

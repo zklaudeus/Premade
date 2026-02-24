@@ -4,33 +4,24 @@ import { Calendar, type DayActivity } from "@/components/Calendar";
 import { DayDetailDialog } from "@/components/DayDetailDialog";
 import { EntryWizardDialog } from "@/components/EntryWizardDialog";
 import { type AnalyticsPeriod, PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
+import { PAGE_SIZE, TablePagination } from "@/components/TablePagination";
 import { exportToCsv } from "@/lib/csv-export";
 import { callFunction } from "@/lib/firebase/functions";
 import { formatCLP, formatDateCL } from "@/lib/format";
-import type { MOCK_DATA as MockDataType } from "@/lib/mock-data";
 import { useCrewStore } from "@/stores/crew-store";
 import { useDispatchStore } from "@/stores/dispatch-store";
+import { useMockData } from "@/stores/mock-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useWorkTypeStore } from "@/stores/work-type-store";
 import type { Crew, Product, Variable, WorkType } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@premade/ui/components/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
-import { Input } from "@premade/ui/components/input";
-import { Label } from "@premade/ui/components/label";
 import { Separator } from "@premade/ui/components/separator";
 import { Skeleton } from "@premade/ui/components/skeleton";
 import {
@@ -42,11 +33,16 @@ import {
   TableRow,
 } from "@premade/ui/components/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@premade/ui/components/tabs";
-import { IconChartArea, IconDots, IconDownload, IconTable } from "@tabler/icons-react";
+import {
+  Tooltip as UiTooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@premade/ui/components/tooltip";
+import { Input } from "@premade/ui/components/input";
+import { IconChartArea, IconDots, IconDownload, IconPlus, IconTable } from "@tabler/icons-react";
 import { format } from "date-fns";
-import { Loader2 } from "lucide-react";
 import Link from "next/link";
-import { toast } from "sonner";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
@@ -60,461 +56,11 @@ import {
   type VariableWithContext,
 } from "./_components/AnalyticsDrawer";
 import { CrewAnalytics } from "./_components/CrewAnalytics";
-
-// ─── Cuadrilla Dialogs (inline) ─────────────────────────────
-
-function CuadrillaDialog({
-  open,
-  onOpenChange,
-  crew,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  crew: Crew | null;
-}) {
-  const { createCrew, updateCrew } = useCrewStore();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [name, setName] = useState("");
-  const isEditing = crew !== null;
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: open triggers form reset
-  useEffect(() => {
-    if (crew) {
-      setName(crew.name);
-    } else {
-      setName("");
-    }
-  }, [crew, open]);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setIsSubmitting(true);
-    const success = isEditing
-      ? await updateCrew({ id: crew.id, name })
-      : await createCrew({ name });
-    setIsSubmitting(false);
-    if (success) onOpenChange(false);
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[28rem]">
-        <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">
-            {isEditing ? "Editar cuadrilla" : "Crear cuadrilla"}
-          </DialogTitle>
-          <DialogDescription className="text-sm text-gray-500">
-            {isEditing ? "Modifica los datos de la cuadrilla" : "Agrega una nueva cuadrilla"}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit}>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Nombre</Label>
-              <Input
-                variant="gris"
-                placeholder="Ej: Cuadrilla A"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-          <DialogFooter className="mt-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              className="cursor-pointer"
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={isSubmitting} className="cursor-pointer">
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" /> Guardando...
-                </>
-              ) : isEditing ? (
-                "Guardar"
-              ) : (
-                "Crear"
-              )}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function DeleteCuadrillaDialog({
-  open,
-  onOpenChange,
-  crew,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  crew: Crew | null;
-}) {
-  const { deleteCrew } = useCrewStore();
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  async function handleDelete() {
-    if (!crew) return;
-    setIsDeleting(true);
-    const success = await deleteCrew(crew.id);
-    setIsDeleting(false);
-    if (success) onOpenChange(false);
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[28rem]">
-        <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">Eliminar cuadrilla</DialogTitle>
-          <DialogDescription className="text-sm text-gray-500">
-            ¿Eliminar <span className="font-semibold text-gray-900">{crew?.name}</span>? No se puede
-            deshacer.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} className="cursor-pointer">
-            Cancelar
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={handleDelete}
-            disabled={isDeleting}
-            className="cursor-pointer"
-          >
-            {isDeleting ? (
-              <>
-                <Loader2 className="size-4 animate-spin" /> Eliminando...
-              </>
-            ) : (
-              "Eliminar"
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ─── WorkType Dialogs (inline) ──────────────────────────────
-
-function WorkTypeDialog({
-  open,
-  onOpenChange,
-  workType,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  workType: WorkType | null;
-}) {
-  const { createWorkType, updateWorkType } = useWorkTypeStore();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [name, setName] = useState("");
-  const [ratePerM2, setRatePerM2] = useState("");
-  const isEditing = workType !== null;
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: open triggers form reset
-  useEffect(() => {
-    if (workType) {
-      setName(workType.name);
-      setRatePerM2(workType.ratePerM2 ? String(workType.ratePerM2) : "");
-    } else {
-      setName("");
-      setRatePerM2("");
-    }
-  }, [workType, open]);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setIsSubmitting(true);
-    const rate = ratePerM2 ? Number(ratePerM2) : undefined;
-    const success = isEditing
-      ? await updateWorkType({ id: workType.id, name, ratePerM2: rate })
-      : await createWorkType({ name, ratePerM2: rate });
-    setIsSubmitting(false);
-    if (success) onOpenChange(false);
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[28rem]">
-        <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">
-            {isEditing ? "Editar tipo de trabajo" : "Crear tipo de trabajo"}
-          </DialogTitle>
-          <DialogDescription className="text-sm text-gray-500">
-            {isEditing
-              ? "Modifica el tipo de trabajo y su tarifa"
-              : "Agrega un nuevo tipo de trabajo con su tarifa por m²"}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit}>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Nombre</Label>
-              <Input
-                variant="gris"
-                placeholder="Ej: Recubrimiento"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Tarifa por m² (CLP)</Label>
-              <Input
-                variant="gris"
-                type="number"
-                min={0}
-                step={1}
-                placeholder="Ej: 3500"
-                value={ratePerM2}
-                onChange={(e) => setRatePerM2(e.target.value)}
-              />
-              <p className="text-xs text-gray-400">Se usa para calcular el pago a las cuadrillas</p>
-            </div>
-          </div>
-          <DialogFooter className="mt-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              className="cursor-pointer"
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={isSubmitting} className="cursor-pointer">
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" /> Guardando...
-                </>
-              ) : isEditing ? (
-                "Guardar"
-              ) : (
-                "Crear"
-              )}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function DeleteWorkTypeDialog({
-  open,
-  onOpenChange,
-  workType,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  workType: WorkType | null;
-}) {
-  const { deleteWorkType } = useWorkTypeStore();
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  async function handleDelete() {
-    if (!workType) return;
-    setIsDeleting(true);
-    const success = await deleteWorkType(workType.id);
-    setIsDeleting(false);
-    if (success) onOpenChange(false);
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[28rem]">
-        <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">Eliminar tipo de trabajo</DialogTitle>
-          <DialogDescription className="text-sm text-gray-500">
-            ¿Eliminar <span className="font-semibold text-gray-900">{workType?.name}</span>? No se
-            puede deshacer.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} className="cursor-pointer">
-            Cancelar
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={handleDelete}
-            disabled={isDeleting}
-            className="cursor-pointer"
-          >
-            {isDeleting ? (
-              <>
-                <Loader2 className="size-4 animate-spin" /> Eliminando...
-              </>
-            ) : (
-              "Eliminar"
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ─── Create Project Dialog ──────────────────────────────────
-
-function CreateProjectDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const { createProject } = useProjectStore();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [name, setName] = useState("");
-  const [code, setCode] = useState("");
-  const [client, setClient] = useState("");
-  const [totalHouses, setTotalHouses] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [targetEndDate, setTargetEndDate] = useState("");
-
-  useEffect(() => {
-    if (!open) {
-      setName("");
-      setCode("");
-      setClient("");
-      setTotalHouses("");
-      setStartDate("");
-      setTargetEndDate("");
-    }
-  }, [open]);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setIsSubmitting(true);
-    const houses = Number.parseInt(totalHouses, 10);
-    if (Number.isNaN(houses) || houses <= 0) {
-      toast.error("Ingresa un número de casas válido");
-      setIsSubmitting(false);
-      return;
-    }
-    if (startDate && targetEndDate && targetEndDate < startDate) {
-      toast.error("La fecha objetivo debe ser posterior a la fecha de inicio");
-      setIsSubmitting(false);
-      return;
-    }
-    const success = await createProject({
-      name,
-      code,
-      client,
-      totalHouses: houses,
-      startDate,
-      targetEndDate,
-    });
-    setIsSubmitting(false);
-    if (success) onOpenChange(false);
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[28rem]">
-        <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">Crear proyecto</DialogTitle>
-          <DialogDescription className="text-sm text-gray-500">
-            Ingresa los datos del nuevo proyecto
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit}>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Nombre</Label>
-              <Input
-                variant="gris"
-                placeholder="Ej: Casas Valparaíso"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Código</Label>
-              <Input
-                variant="gris"
-                placeholder="Ej: CVP-01"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Cliente</Label>
-              <Input
-                variant="gris"
-                placeholder="Ej: Constructora Norte"
-                value={client}
-                onChange={(e) => setClient(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Total de casas</Label>
-              <Input
-                variant="gris"
-                type="number"
-                min={1}
-                placeholder="Ej: 50"
-                value={totalHouses}
-                onChange={(e) => setTotalHouses(e.target.value)}
-                required
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-600">Fecha inicio</Label>
-                <Input
-                  variant="gris"
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-600">Fecha objetivo</Label>
-                <Input
-                  variant="gris"
-                  type="date"
-                  value={targetEndDate}
-                  onChange={(e) => setTargetEndDate(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter className="mt-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              className="cursor-pointer"
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={isSubmitting} className="cursor-pointer">
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" /> Creando...
-                </>
-              ) : (
-                "Crear proyecto"
-              )}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
+import { CreateProjectDialog } from "./_components/CreateProjectDialog";
+import { CuadrillaDialog } from "./_components/CuadrillaDialog";
+import { DeleteCuadrillaDialog } from "./_components/DeleteCuadrillaDialog";
+import { DeleteWorkTypeDialog } from "./_components/DeleteWorkTypeDialog";
+import { WorkTypeDialog } from "./_components/WorkTypeDialog";
 
 // ─── KPI Card ───────────────────────────────────────────────
 
@@ -547,7 +93,7 @@ function KpiCard({
 export default function DashPage() {
   const { projects, loading: projectsLoading, fetchProjects } = useProjectStore();
   const { crews, loading: crewsLoading, fetchCrews } = useCrewStore();
-  const { workTypes, loading: workTypesLoading, fetchWorkTypes } = useWorkTypeStore();
+  const { workTypes, loading: workTypesLoading, fetchWorkTypes, updateWorkType } = useWorkTypeStore();
   const { entries: prodEntries, fetchEntries: fetchProdEntries } = useProductionStore();
   const { entries: dispEntries, fetchEntries: fetchDispEntries } = useDispatchStore();
 
@@ -580,34 +126,30 @@ export default function DashPage() {
   const [deleteWtDialogOpen, setDeleteWtDialogOpen] = useState(false);
   const [deletingWorkType, setDeletingWorkType] = useState<WorkType | null>(null);
 
+  // Inline rate editing
+  const [editingRateId, setEditingRateId] = useState<string | null>(null);
+  const [editingRateValue, setEditingRateValue] = useState("");
+  const [savingRate, setSavingRate] = useState(false);
+
   // Table vs Chart toggle — charts first by default
   const [viewMode, setViewMode] = useState<"table" | "chart">("chart");
 
-  // Period filter
-  const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
+  // Period filter — separate per tab + KPIs
+  const [periodGeneral, setPeriodGeneral] = useState<AnalyticsPeriod>("30d");
+  const [periodProd, setPeriodProd] = useState<AnalyticsPeriod>("30d");
+  const [periodDisp, setPeriodDisp] = useState<AnalyticsPeriod>("30d");
+  const [periodKpi, setPeriodKpi] = useState<AnalyticsPeriod>("30d");
+
+  // Pagination state per table (reset when period changes)
+  const [generalPage, setGeneralPage] = useState(0);
+  const [prodPage, setProdPage] = useState(0);
+  const [dispPage, setDispPage] = useState(0);
 
   // Day detail from table row click
   const [_tableDetailDate, _setTableDetailDate] = useState<Date | null>(null);
 
-  // Mock data switch (LOCAL only, persisted in localStorage)
-  const isDev = process.env.NODE_ENV === "development";
-  const [useMock, setUseMock] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return isDev && localStorage.getItem("premade-use-mock") === "true";
-  });
-  const [mockData, setMockData] = useState<typeof MockDataType | null>(null);
-
-  // Persist mock toggle
-  useEffect(() => {
-    localStorage.setItem("premade-use-mock", String(useMock));
-  }, [useMock]);
-
-  // Lazy-load mock data only when toggle is on (M1: avoid bundle bloat)
-  useEffect(() => {
-    if (useMock && !mockData) {
-      import("@/lib/mock-data").then((m) => setMockData(m.MOCK_DATA));
-    }
-  }, [useMock, mockData]);
+  // Mock data switch (shared across all pages via Zustand store)
+  const { useMock, mockData, hasMock, toggleMock, isDev } = useMockData();
 
   useEffect(() => {
     fetchProjects();
@@ -687,12 +229,11 @@ export default function DashPage() {
   }, [loadAllData]);
 
   // ─── Effective data (merge mock when switch is on) ──────────
-  const hasMock = useMock && mockData !== null;
-  const effectiveProjects = hasMock ? [...projects, ...mockData.projects] : projects;
-  const effectiveCrews = hasMock ? [...crews, ...mockData.crews] : crews;
-  const effectiveWorkTypes = hasMock ? [...workTypes, ...mockData.workTypes] : workTypes;
-  const effectiveProd = hasMock ? [...prodEntries, ...mockData.prodEntries] : prodEntries;
-  const effectiveDisp = hasMock ? [...dispEntries, ...mockData.dispEntries] : dispEntries;
+  const effectiveProjects = hasMock && mockData ? [...projects, ...mockData.projects] : projects;
+  const effectiveCrews = hasMock && mockData ? [...crews, ...mockData.crews] : crews;
+  const effectiveWorkTypes = hasMock && mockData ? [...workTypes, ...mockData.workTypes] : workTypes;
+  const effectiveProd = hasMock && mockData ? [...prodEntries, ...mockData.prodEntries] : prodEntries;
+  const effectiveDisp = hasMock && mockData ? [...dispEntries, ...mockData.dispEntries] : dispEntries;
   const effectiveProducts = useMemo(() => {
     if (!hasMock || !mockData) return allProducts;
     const merged = new Map(allProducts);
@@ -760,14 +301,30 @@ export default function DashPage() {
     return map;
   }, [effectiveVariables]);
 
-  // ─── Filtered data by period ────────────────────────────────
+  // ─── Filtered data by period (per tab) ───────────────────────
+  const filteredProdGeneral = useMemo(
+    () => filterByPeriod(effectiveProd, periodGeneral),
+    [effectiveProd, periodGeneral]
+  );
+  const filteredDispGeneral = useMemo(
+    () => filterByPeriod(effectiveDisp, periodGeneral),
+    [effectiveDisp, periodGeneral]
+  );
   const filteredProd = useMemo(
-    () => filterByPeriod(effectiveProd, period),
-    [effectiveProd, period]
+    () => filterByPeriod(effectiveProd, periodProd),
+    [effectiveProd, periodProd]
   );
   const filteredDisp = useMemo(
-    () => filterByPeriod(effectiveDisp, period),
-    [effectiveDisp, period]
+    () => filterByPeriod(effectiveDisp, periodDisp),
+    [effectiveDisp, periodDisp]
+  );
+  const filteredProdKpi = useMemo(
+    () => filterByPeriod(effectiveProd, periodKpi),
+    [effectiveProd, periodKpi]
+  );
+  const filteredDispKpi = useMemo(
+    () => filterByPeriod(effectiveDisp, periodKpi),
+    [effectiveDisp, periodKpi]
   );
 
   // ─── KPI Computations ──────────────────────────────────────
@@ -776,8 +333,8 @@ export default function DashPage() {
     [effectiveProducts]
   );
   const activeProjects = effectiveProjects.filter((p) => p.status === "active");
-  const totalProd = filteredProd.reduce((sum, e) => sum + e.quantity, 0);
-  const totalDisp = filteredDisp.reduce((sum, e) => sum + e.quantity, 0);
+  const totalProd = filteredProdKpi.reduce((sum, e) => sum + e.quantity, 0);
+  const totalDisp = filteredDispKpi.reduce((sum, e) => sum + e.quantity, 0);
   const totalObjective = flatProducts.reduce((s, p) => s + p.quantity, 0);
 
   // Total m² produced/dispatched
@@ -786,11 +343,11 @@ export default function DashPage() {
     for (const v of effectiveVariables) m.set(v.id, v.m2 ?? 0);
     return m;
   }, [effectiveVariables]);
-  const totalM2Prod = filteredProd.reduce(
+  const totalM2Prod = filteredProdKpi.reduce(
     (s, e) => s + e.quantity * (varM2Map.get(e.variableId) ?? 0),
     0
   );
-  const totalM2Disp = filteredDisp.reduce(
+  const totalM2Disp = filteredDispKpi.reduce(
     (s, e) => s + e.quantity * (varM2Map.get(e.variableId) ?? 0),
     0
   );
@@ -811,7 +368,7 @@ export default function DashPage() {
   }, [effectiveProducts, effectiveVariables]);
 
   // Billing/invoicing: dispatches marked as invoiced
-  const invoicedDisp = filteredDisp.filter((e) => e.invoiced);
+  const invoicedDisp = filteredDispKpi.filter((e) => e.invoiced);
   const totalInvoicedQty = invoicedDisp.reduce((s, e) => s + e.quantity, 0);
   // Invoiced value: use variable price or product price or 0
   const varPriceMap = useMemo(() => {
@@ -830,7 +387,7 @@ export default function DashPage() {
     (s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0),
     0
   );
-  const totalDispValue = filteredDisp.reduce(
+  const totalDispValue = filteredDispKpi.reduce(
     (s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0),
     0
   );
@@ -842,7 +399,7 @@ export default function DashPage() {
   );
   const prodByWorkType = useMemo(() => {
     const map = new Map<string, number>();
-    for (const e of filteredProd) {
+    for (const e of filteredProdKpi) {
       const workTypeIds = varWorkTypeMapEffective.get(e.variableId) ?? [];
       if (workTypeIds.length === 0) {
         const key = e.workTypeId || "sin-tipo";
@@ -854,14 +411,14 @@ export default function DashPage() {
       }
     }
     return map;
-  }, [filteredProd, varWorkTypeMapEffective]);
+  }, [filteredProdKpi, varWorkTypeMapEffective]);
 
   // ─── Casas fabricadas por proyecto / producto ───────────────
   // For each product: casas = min across variables of floor(produced / requiredPerUnit)
   const casasFabricadas = useMemo(() => {
     // Build production totals per variableId
     const prodByVar = new Map<string, number>();
-    for (const e of filteredProd) {
+    for (const e of filteredProdKpi) {
       prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
     }
 
@@ -906,7 +463,7 @@ export default function DashPage() {
       }
     }
     return rows;
-  }, [filteredProd, effectiveProducts, effectiveVariables, projectMap]);
+  }, [filteredProdKpi, effectiveProducts, effectiveVariables, projectMap]);
 
   // Aggregate casas by project for the chart
   const casasByProject = useMemo(() => {
@@ -1003,19 +560,22 @@ export default function DashPage() {
           onClick={() => setCreateProjectOpen(true)}
           className="flex items-center gap-3 cursor-pointer group"
         >
-          <img src="/construccionn.png" alt="Nuevo proyecto" className="w-16 h-auto" />
-          <h2 className="text-2xl font-semibold tracking-tight group-hover:underline">
+          
+          <h2 className="text-4xl font-bold tracking-tight group-hover:underline ">
             Crear nuevo proyecto
           </h2>
+          <div className="bg-gris p-2 hover:text-black flex items-center justify-center rounded-full">
+          <IconPlus className="size-5 text-gray-600" />
+
+          </div>
         </button>
 
         <div className="flex items-center gap-3">
-          <PeriodFilter period={period} onPeriodChange={setPeriod} />
 
           {isDev && (
             <button
               type="button"
-              onClick={() => setUseMock(!useMock)}
+              onClick={toggleMock}
               className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                 useMock
                   ? "bg-violet-100 text-violet-700 border border-violet-300"
@@ -1042,13 +602,16 @@ export default function DashPage() {
         ) : effectiveProjects.length === 0 ? (
           <p className="text-sm text-gray-400">No hay proyectos aún</p>
         ) : (
-          <div className="space-y-1">
-            {effectiveProjects.map((project) => (
+          <div className="space-y-1 ml-10">
+            {effectiveProjects.map((project, index) => (
               <Link
                 key={project.id}
                 href={`/dash/proyectos/${project.id}`}
-                className="block text-sm font-semibold text-gray-800 hover:text-black hover:underline transition-colors py-0.5 cursor-pointer"
+                className="flex items-center gap-3 text-xl font-bold text-black hover:underline transition-colors py-0.5 cursor-pointer"
               >
+                <div className="size-8 shrink-0 bg-gris text-gray-500 hover:text-black font-semibold flex items-center justify-center rounded-full text-sm">
+                  {index + 1}
+                </div>
                 {project.name}
               </Link>
             ))}
@@ -1058,7 +621,6 @@ export default function DashPage() {
 
       <Separator className="bg-gray-200" />
 
-      {/* ─── Calendar ─── */}
       <Calendar
         onDayClick={handleDayClick}
         activityDates={activityDates}
@@ -1067,10 +629,9 @@ export default function DashPage() {
 
       <Separator className="bg-gray-200" />
 
-      {/* ─── Tabs ─── */}
       <Tabs defaultValue="general">
         <div className="flex items-center justify-between">
-          <TabsList className="bg-transparent border-b border-gray-200 rounded-none flex-1 justify-start gap-4 px-0 h-auto pb-0">
+          <TabsList className="bg-transparent border-b border-gray-200 rounded-none flex-1 justify-start gap-4 px-0 h-auto pb-0 flex-wrap">
             <TabsTrigger
               value="general"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-black data-[state=active]:shadow-none px-1 pb-2 text-sm font-semibold cursor-pointer"
@@ -1102,43 +663,60 @@ export default function DashPage() {
               Tipos de trabajo
             </TabsTrigger>
           </TabsList>
-          {/* View toggle */}
-          <div className="flex items-center gap-0.5 bg-gris rounded-lg p-0.5 mb-1 ml-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setViewMode("chart")}
-              aria-label="Ver gráfico"
-              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                viewMode === "chart" ? "bg-white shadow-sm" : "hover:bg-gray-200/50"
-              }`}
-            >
-              <IconChartArea className="size-4 text-gray-600" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("table")}
-              aria-label="Ver tabla"
-              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                viewMode === "table" ? "bg-white shadow-sm" : "hover:bg-gray-200/50"
-              }`}
-            >
-              <IconTable className="size-4 text-gray-600" />
-            </button>
-          </div>
+          {/* View toggle with tooltips */}
+          <TooltipProvider delayDuration={200}>
+            <div className="flex items-center gap-0.5 bg-gris rounded-lg p-0.5 mb-1 ml-3 shrink-0">
+              <UiTooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("chart")}
+                    aria-label="Ver gráfico"
+                    className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                      viewMode === "chart" ? "bg-white shadow-sm" : "hover:bg-gray-200/50"
+                    }`}
+                  >
+                    <IconChartArea className="size-4 text-gray-600" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Ver gráfico</TooltipContent>
+              </UiTooltip>
+              <UiTooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("table")}
+                    aria-label="Ver tabla"
+                    className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                      viewMode === "table" ? "bg-white shadow-sm" : "hover:bg-gray-200/50"
+                    }`}
+                  >
+                    <IconTable className="size-4 text-gray-600" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Ver tabla</TooltipContent>
+              </UiTooltip>
+            </div>
+          </TooltipProvider>
         </div>
 
         {/* ── General Tab ── */}
+        
         <TabsContent value="general" className="pt-4 space-y-6">
-          {filteredProd.length === 0 && filteredDisp.length === 0 ? (
+          <PeriodFilter period={periodGeneral} onPeriodChange={(p) => { setPeriodGeneral(p); setGeneralPage(0); }} />
+          {filteredProdGeneral.length === 0 && filteredDispGeneral.length === 0 ? (
             <p className="text-sm text-gray-400">No hay registros aún.</p>
           ) : (
             <>
-              {/* Chart */}
+              {/* Chart — only when viewMode is chart */}
+              {viewMode === "chart" && (
               <div>
                 <p className="text-sm font-semibold text-gray-500 mb-2">Producción vs Despacho</p>
-                <ProductionDispatchChart prodEntries={filteredProd} dispEntries={filteredDisp} />
+                <ProductionDispatchChart prodEntries={filteredProdGeneral} dispEntries={filteredDispGeneral} />
               </div>
-              {/* Table */}
+              )}
+              {/* Table — only when viewMode is table */}
+              {viewMode === "table" && (
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-sm font-semibold text-gray-500">Registros</p>
@@ -1146,7 +724,7 @@ export default function DashPage() {
                     type="button"
                     onClick={() => {
                       const all = [
-                        ...filteredProd.map((e) => ({
+                        ...filteredProdGeneral.map((e) => ({
                           date: e.date,
                           tipo: "Producción",
                           proyecto: projectMap.get(e.projectId) ?? "",
@@ -1155,7 +733,7 @@ export default function DashPage() {
                           cuadrilla: crewMap.get(e.crewId) ?? "",
                           cantidad: String(e.quantity),
                         })),
-                        ...filteredDisp.map((e) => ({
+                        ...filteredDispGeneral.map((e) => ({
                           date: e.date,
                           tipo: "Despacho",
                           proyecto: projectMap.get(e.projectId) ?? "",
@@ -1184,6 +762,15 @@ export default function DashPage() {
                     <IconDownload className="size-3.5" /> CSV
                   </button>
                 </div>
+                {(() => {
+                  const allGeneralRows = [
+                    ...filteredProdGeneral.map((e) => ({ ...e, _kind: "prod" as const })),
+                    ...filteredDispGeneral.map((e) => ({ ...e, _kind: "disp" as const })),
+                  ].sort((a, b) => b.date.localeCompare(a.date));
+                  const totalGeneral = allGeneralRows.length;
+                  const pagedGeneralRows = allGeneralRows.slice(generalPage * PAGE_SIZE, (generalPage + 1) * PAGE_SIZE);
+                  return (
+                    <>
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-gris rounded-xl">
@@ -1195,13 +782,7 @@ export default function DashPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {[
-                      ...filteredProd.map((e) => ({ ...e, _kind: "prod" as const })),
-                      ...filteredDisp.map((e) => ({ ...e, _kind: "disp" as const })),
-                    ]
-                      .sort((a, b) => b.date.localeCompare(a.date))
-                      .slice(0, 200)
-                      .map((entry) => (
+                    {pagedGeneralRows.map((entry) => (
                         <TableRow
                           key={entry.id}
                           className="bg-white hover:bg-gray-100/50 cursor-pointer"
@@ -1232,21 +813,21 @@ export default function DashPage() {
                       ))}
                   </TableBody>
                 </Table>
-                {filteredProd.length + filteredDisp.length > 200 && (
-                  <p className="text-xs text-gray-400 font-semibold mt-2 text-right">
-                    Mostrando 200 de {filteredProd.length + filteredDisp.length} registros
-                  </p>
-                )}
+                <TablePagination total={totalGeneral} page={generalPage} onPageChange={setGeneralPage} />
+                    </>
+                  );
+                })()}
               </div>
+              )}
 
               {/* ─── Casas fabricadas por proyecto ─── */}
               {casasFabricadas.length > 0 && (
                 <>
                   <Separator className="bg-gray-200" />
                   <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <p className="text-sm font-semibold text-gray-500">
-                        Casas fabricadas
+                    <div className="flex items-center justify-center mb-2">
+                      <p className="text-lg font-semibold text-black">
+                        Produccion / Objetivo - 
                         <span className="ml-2 text-gray-900">
                           {totalCasasFabricadas} / {totalCasasObjetivo}
                         </span>
@@ -1255,7 +836,7 @@ export default function DashPage() {
 
                     {/* Bar chart */}
                     {casasByProject.length > 0 && (
-                      <div className="mb-4">
+                      <div className="mb-4 mx-auto max-w-2xl">
                         <ResponsiveContainer
                           width="100%"
                           height={Math.max(120, casasByProject.length * 44)}
@@ -1375,13 +956,14 @@ export default function DashPage() {
 
         {/* ── Producción Tab ── */}
         <TabsContent value="produccion" className="pt-4 space-y-6">
+          <PeriodFilter period={periodProd} onPeriodChange={(p) => { setPeriodProd(p); setProdPage(0); }} />
           {filteredProd.length === 0 ? (
             <p className="text-sm text-gray-400">
               No hay registros. Click en un día del calendario para registrar.
             </p>
           ) : (
             <>
-              {/* Chart always visible */}
+              {/* Chart — only when viewMode is chart */}
               {viewMode === "chart" && (
                 <div>
                   <p className="text-sm font-semibold text-gray-500 mb-2">
@@ -1390,7 +972,8 @@ export default function DashPage() {
                   <CrewProductionChart prodEntries={filteredProd} crewMap={crewMap} />
                 </div>
               )}
-              {/* Table always visible */}
+              {/* Table — only when viewMode is table */}
+              {viewMode === "table" && (
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-sm font-semibold text-gray-500">Tabla de producción</p>
@@ -1402,6 +985,11 @@ export default function DashPage() {
                     <IconDownload className="size-3.5" /> CSV
                   </button>
                 </div>
+                {(() => {
+                  const sortedProd = [...filteredProd].sort((a, b) => b.date.localeCompare(a.date));
+                  const pagedProd = sortedProd.slice(prodPage * PAGE_SIZE, (prodPage + 1) * PAGE_SIZE);
+                  return (
+                    <>
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-gris rounded-xl">
@@ -1414,10 +1002,7 @@ export default function DashPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {[...filteredProd]
-                      .sort((a, b) => b.date.localeCompare(a.date))
-                      .slice(0, 200)
-                      .map((entry) => (
+                    {pagedProd.map((entry) => (
                         <TableRow
                           key={entry.id}
                           className="bg-white hover:bg-gray-100/50 cursor-pointer"
@@ -1443,32 +1028,34 @@ export default function DashPage() {
                       ))}
                   </TableBody>
                 </Table>
-                {filteredProd.length > 200 && (
-                  <p className="text-xs text-gray-400 font-semibold mt-2 text-right">
-                    Mostrando 200 de {filteredProd.length} registros
-                  </p>
-                )}
+                <TablePagination total={sortedProd.length} page={prodPage} onPageChange={setProdPage} />
+                    </>
+                  );
+                })()}
               </div>
+              )}
             </>
           )}
         </TabsContent>
 
         {/* ── Despachos Tab ── */}
         <TabsContent value="despachos" className="pt-4 space-y-6">
+          <PeriodFilter period={periodDisp} onPeriodChange={(p) => { setPeriodDisp(p); setDispPage(0); }} />
           {filteredDisp.length === 0 ? (
             <p className="text-sm text-gray-400">
               No hay registros. Click en un día del calendario para registrar.
             </p>
           ) : (
             <>
-              {/* Chart */}
+              {/* Chart — only when viewMode is chart */}
               {viewMode === "chart" && (
                 <div>
                   <p className="text-sm font-semibold text-gray-500 mb-2">Despachos por proyecto</p>
                   <DispatchByProjectChart dispEntries={filteredDisp} projectMap={projectMap} />
                 </div>
               )}
-              {/* Table */}
+              {/* Table — only when viewMode is table */}
+              {viewMode === "table" && (
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-sm font-semibold text-gray-500">Tabla de despachos</p>
@@ -1480,6 +1067,11 @@ export default function DashPage() {
                     <IconDownload className="size-3.5" /> CSV
                   </button>
                 </div>
+                {(() => {
+                  const sortedDisp = [...filteredDisp].sort((a, b) => b.date.localeCompare(a.date));
+                  const pagedDisp = sortedDisp.slice(dispPage * PAGE_SIZE, (dispPage + 1) * PAGE_SIZE);
+                  return (
+                    <>
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-gris rounded-xl">
@@ -1493,10 +1085,7 @@ export default function DashPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {[...filteredDisp]
-                      .sort((a, b) => b.date.localeCompare(a.date))
-                      .slice(0, 200)
-                      .map((entry) => (
+                    {pagedDisp.map((entry) => (
                         <TableRow
                           key={entry.id}
                           className="bg-white hover:bg-gray-100/50 cursor-pointer"
@@ -1529,12 +1118,12 @@ export default function DashPage() {
                       ))}
                   </TableBody>
                 </Table>
-                {filteredDisp.length > 200 && (
-                  <p className="text-xs text-gray-400 font-semibold mt-2 text-right">
-                    Mostrando 200 de {filteredDisp.length} registros
-                  </p>
-                )}
+                <TablePagination total={sortedDisp.length} page={dispPage} onPageChange={setDispPage} />
+                    </>
+                  );
+                })()}
               </div>
+              )}
             </>
           )}
         </TabsContent>
@@ -1581,7 +1170,7 @@ export default function DashPage() {
         </TabsContent>
 
         {/* ── Tipos de trabajo Tab ── */}
-        <TabsContent value="trabajos" className="pt-4">
+        <TabsContent value="trabajos" className="pt-4 space-y-6">
           {workTypesLoading ? (
             <div className="space-y-2">
               <Skeleton className="h-5 w-40" />
@@ -1590,53 +1179,116 @@ export default function DashPage() {
           ) : effectiveWorkTypes.length === 0 ? (
             <p className="text-sm text-gray-400 mb-3">No hay tipos de trabajo</p>
           ) : (
-            <div className="space-y-1 mb-3">
-              {effectiveWorkTypes.map((wt) => (
-                <div key={wt.id} className="flex items-center justify-between group py-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-gray-800">{wt.name}</span>
-                    {wt.ratePerM2 ? (
-                      <span className="text-xs font-semibold text-gray-400">
-                        ${wt.ratePerM2.toLocaleString("es-CL")}/m²
-                      </span>
-                    ) : (
-                      <span className="text-xs font-semibold text-amber-500">Sin tarifa</span>
-                    )}
+            <div className="space-y-2 mb-3 max-w-lg mx-auto">
+              {effectiveWorkTypes.map((wt) => {
+                const qty = prodByWorkType.get(wt.id) ?? 0;
+                const isEditingRate = editingRateId === wt.id;
+
+                async function handleSaveRate() {
+                  const rate = Number(editingRateValue);
+                  if (Number.isNaN(rate) || rate <= 0) {
+                    setEditingRateId(null);
+                    return;
+                  }
+                  setSavingRate(true);
+                  await updateWorkType({ id: wt.id, name: wt.name, ratePerM2: rate });
+                  setSavingRate(false);
+                  setEditingRateId(null);
+                }
+
+                return (
+                <div key={wt.id} className="flex items-center justify-between group rounded-lg border border-gray-200 px-4 py-3">
+                  <div className="flex items-center gap-4 flex-1 min-w-0">
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="text-sm font-semibold text-gray-800">{wt.name}</span>
+                      {qty > 0 && (
+                        <span className="text-xs font-semibold text-gray-400">
+                          {qty} paneles producidos
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Acciones de tipo de trabajo"
-                        className="size-7 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                      >
-                        <IconDots className="size-4 text-gray-400" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        className="cursor-pointer"
+                  <div className="flex items-center gap-3">
+                    {/* Inline-editable rate */}
+                    {isEditingRate ? (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-gray-500">$</span>
+                        <Input
+                          variant="gris"
+                          type="number"
+                          min={1}
+                          step="any"
+                          className="w-24 h-8 text-sm"
+                          value={editingRateValue}
+                          onChange={(e) => setEditingRateValue(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleSaveRate();
+                            if (e.key === "Escape") setEditingRateId(null);
+                          }}
+                          onBlur={handleSaveRate}
+                          disabled={savingRate}
+                          autoFocus
+                        />
+                        <span className="text-xs font-semibold text-gray-500">/m²</span>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
                         onClick={() => {
-                          setEditingWorkType(wt);
-                          setWorkTypeDialogOpen(true);
+                          setEditingRateId(wt.id);
+                          setEditingRateValue(wt.ratePerM2 ? String(wt.ratePerM2) : "");
                         }}
+                        className="text-xs font-semibold px-2 py-1 rounded-md transition-colors cursor-pointer hover:bg-gris"
                       >
-                        Editar
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="cursor-pointer text-red-600"
-                        onClick={() => {
-                          setDeletingWorkType(wt);
-                          setDeleteWtDialogOpen(true);
-                        }}
-                      >
-                        Eliminar
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                        {wt.ratePerM2 ? (
+                          <span className="text-gray-600">${wt.ratePerM2.toLocaleString("es-CL")}/m²</span>
+                        ) : (
+                          <span className="text-amber-500">Sin tarifa — click para agregar</span>
+                        )}
+                      </button>
+                    )}
+                    {/* Qty badge */}
+                    {qty > 0 && (
+                      <div className="hidden md:flex rounded-full bg-gris px-2.5 py-1">
+                        <span className="text-xs font-semibold text-gray-600">{qty}</span>
+                      </div>
+                    )}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Acciones de tipo de trabajo"
+                          className="size-7 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                        >
+                          <IconDots className="size-4 text-gray-400" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          onClick={() => {
+                            setEditingWorkType(wt);
+                            setWorkTypeDialogOpen(true);
+                          }}
+                        >
+                          Editar
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="cursor-pointer text-red-600"
+                          onClick={() => {
+                            setDeletingWorkType(wt);
+                            setDeleteWtDialogOpen(true);
+                          }}
+                        >
+                          Eliminar
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
           <button
@@ -1649,12 +1301,19 @@ export default function DashPage() {
           >
             Crear más +
           </button>
+
+         
         </TabsContent>
       </Tabs>
 
       <Separator className="bg-gray-200" />
 
       {/* ─── KPIs Globales (al final) ─── */}
+      <h2 className="text-4xl font-bold tracking-tight group-hover:underline ">
+           Indicadores clave (KPIs)
+          </h2>
+    
+      <PeriodFilter period={periodKpi} onPeriodChange={setPeriodKpi} />
       {dataLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {Array.from({ length: 8 }).map((_, i) => (
@@ -1719,24 +1378,6 @@ export default function DashPage() {
             )}
           </div>
 
-          {/* Stats by work type */}
-          {prodByWorkType.size > 0 && (
-            <div className="mt-3">
-              <p className="text-sm text-gray-500 font-semibold mb-2">
-                Producción por tipo de trabajo
-              </p>
-              <div className="flex flex-wrap gap-3">
-                {Array.from(prodByWorkType.entries()).map(([wtId, qty]) => (
-                  <div key={wtId} className="rounded-lg bg-gris px-3 py-1.5">
-                    <span className="text-xs font-semibold text-gray-500">
-                      {workTypeMap.get(wtId) ?? "Sin tipo"}
-                    </span>
-                    <span className="text-sm font-semibold ml-2">{qty}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </>
       )}
 

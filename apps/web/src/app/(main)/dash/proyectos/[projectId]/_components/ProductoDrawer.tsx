@@ -17,7 +17,7 @@ import {
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
 import { Separator } from "@premade/ui/components/separator";
-import { IconChevronDown, IconPlus, IconTrash, IconX } from "@tabler/icons-react";
+import { IconCheck, IconChevronDown, IconPlus, IconTrash } from "@tabler/icons-react";
 import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -66,11 +66,12 @@ function VariableItem({
   allWorkTypes: { id: string; name: string }[];
   onChange: (index: number, field: keyof VarRow, value: string) => void;
   onToggleWorkType: (index: number, workTypeId: string) => void;
-  onCreateWorkType: (index: number, name: string) => Promise<void>;
+  onCreateWorkType: (index: number, name: string, ratePerM2: number) => Promise<void>;
   onRemove: (index: number) => void;
   onToggle: (index: number) => void;
 }) {
   const [newWtName, setNewWtName] = useState("");
+  const [newWtRate, setNewWtRate] = useState("");
   const [creatingWt, setCreatingWt] = useState(false);
 
   const selectedNames = row.workTypeIds
@@ -79,10 +80,12 @@ function VariableItem({
 
   async function handleCreateWorkType() {
     const trimmed = newWtName.trim();
-    if (!trimmed || creatingWt) return;
+    const rate = Number(newWtRate);
+    if (!trimmed || !rate || rate <= 0 || creatingWt) return;
     setCreatingWt(true);
-    await onCreateWorkType(index, trimmed);
+    await onCreateWorkType(index, trimmed, rate);
     setNewWtName("");
+    setNewWtRate("");
     setCreatingWt(false);
   }
 
@@ -177,42 +180,78 @@ function VariableItem({
                     key={wt.id}
                     type="button"
                     onClick={() => onToggleWorkType(index, wt.id)}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition-all duration-200 ${
                       isSelected
-                        ? "bg-gray-900 text-white"
-                        : "bg-gris text-gray-500 hover:bg-gray-200"
+                        ? "bg-gray-900 text-white shadow-sm scale-[1.02]"
+                        : "bg-gris text-gray-500 hover:bg-gray-200 hover:text-gray-700"
                     }`}
                   >
+                    <span
+                      className={`inline-flex items-center justify-center rounded-full transition-all duration-200 ${
+                        isSelected
+                          ? "size-3.5 bg-white/20"
+                          : "size-3.5 bg-gray-300/50"
+                      }`}
+                    >
+                      <IconCheck
+                        className={`transition-all duration-200 ${
+                          isSelected
+                            ? "size-2.5 text-white opacity-100 scale-100"
+                            : "size-2.5 text-gray-400 opacity-0 scale-50"
+                        }`}
+                        stroke={3}
+                      />
+                    </span>
                     {wt.name}
-                    {isSelected && <IconX className="size-3" />}
                   </button>
                 );
               })}
-              {/* Inline create — type name + Enter */}
-              <div className="inline-flex items-center gap-1 rounded-full bg-gris pl-2 pr-1 py-0.5">
-                <input
-                  type="text"
-                  value={newWtName}
-                  onChange={(e) => setNewWtName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleCreateWorkType();
-                    }
-                  }}
-                  placeholder="+ Nuevo tipo"
-                  className="bg-transparent text-xs font-semibold text-gray-600 placeholder:text-gray-400 outline-none w-20 focus:w-28 transition-all"
-                  disabled={creatingWt}
-                />
-                {newWtName.trim() && (
-                  <button
-                    type="button"
-                    onClick={handleCreateWorkType}
+              {/* Inline create — type name + rate + Enter */}
+              <div className="flex items-center gap-1.5">
+                <div className="inline-flex items-center gap-1 rounded-full bg-gris pl-2 pr-1 py-0.5">
+                  <input
+                    type="text"
+                    value={newWtName}
+                    onChange={(e) => setNewWtName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleCreateWorkType();
+                      }
+                    }}
+                    placeholder="+ Nuevo tipo"
+                    className="bg-transparent text-xs font-semibold text-gray-600 placeholder:text-gray-400 outline-none w-20 focus:w-28 transition-all"
                     disabled={creatingWt}
-                    className="size-5 flex items-center justify-center rounded-full bg-gray-900 text-white cursor-pointer hover:bg-gray-700 transition-colors"
-                  >
-                    <IconPlus className="size-3" />
-                  </button>
+                  />
+                </div>
+                {newWtName.trim() && (
+                  <>
+                    <div className="inline-flex items-center gap-1 rounded-full bg-gris pl-2 pr-1 py-0.5">
+                      <input
+                        type="number"
+                        value={newWtRate}
+                        onChange={(e) => setNewWtRate(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleCreateWorkType();
+                          }
+                        }}
+                        placeholder="$/m²"
+                        min={1}
+                        className="bg-transparent text-xs font-semibold text-gray-600 placeholder:text-gray-400 outline-none w-14 transition-all"
+                        disabled={creatingWt}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCreateWorkType}
+                      disabled={creatingWt || !newWtRate || Number(newWtRate) <= 0}
+                      className="size-5 flex items-center justify-center rounded-full bg-gray-900 text-white cursor-pointer hover:bg-gray-700 transition-colors disabled:opacity-40"
+                    >
+                      <IconPlus className="size-3" />
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -337,8 +376,8 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
     );
   }
 
-  async function handleCreateWorkType(index: number, wtName: string) {
-    const success = await createWorkType({ name: wtName });
+  async function handleCreateWorkType(index: number, wtName: string, ratePerM2: number) {
+    const success = await createWorkType({ name: wtName, ratePerM2 });
     if (success) {
       // Get the newly created work type id and auto-select it
       const { workTypes: updated } = useWorkTypeStore.getState();

@@ -38,6 +38,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { format, isAfter, parseISO, startOfWeek } from "date-fns";
 import { es } from "date-fns/locale";
 import { Loader2 } from "lucide-react";
+import { useMockData } from "@/stores/mock-store";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ProduccionDrawer } from "./_components/ProduccionDrawer";
 
@@ -45,6 +46,7 @@ export default function ProduccionPage() {
   const { entries, loading, fetchEntries, updateEntry, deleteEntry } = useProductionStore();
   const { projects, fetchProjects } = useProjectStore();
   const { crews, fetchCrews } = useCrewStore();
+  const { hasMock, mockData } = useMockData();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [projectFilter, setProjectFilter] = useState<string>("all");
@@ -72,17 +74,31 @@ export default function ProduccionPage() {
     fetchEntries(filters);
   }, [projectFilter, fetchEntries]);
 
+  // Effective data (merge mock when switch is on)
+  const effectiveEntries = useMemo(
+    () => (hasMock && mockData ? [...entries, ...mockData.prodEntries] : entries),
+    [entries, hasMock, mockData],
+  );
+  const effectiveProjects = useMemo(
+    () => (hasMock && mockData ? [...projects, ...mockData.projects] : projects),
+    [projects, hasMock, mockData],
+  );
+  const effectiveCrews = useMemo(
+    () => (hasMock && mockData ? [...crews, ...mockData.crews] : crews),
+    [crews, hasMock, mockData],
+  );
+
   const projectMap = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const p of projects) map[p.id] = p.name;
+    for (const p of effectiveProjects) map[p.id] = p.name;
     return map;
-  }, [projects]);
+  }, [effectiveProjects]);
 
   const crewMap = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const c of crews) map[c.id] = c.name;
+    for (const c of effectiveCrews) map[c.id] = c.name;
     return map;
-  }, [crews]);
+  }, [effectiveCrews]);
 
   // Build product/variable name maps from entries
   const [productMap2, setProductMap2] = useState<Record<string, string>>({});
@@ -127,6 +143,25 @@ export default function ProduccionPage() {
     if (entries.length > 0) loadProductVariableMaps();
   }, [entries.length, loadProductVariableMaps]);
 
+  // Merge mock product/variable names into maps
+  const effectiveProductMap = useMemo(() => {
+    const base = { ...productMap2 };
+    if (hasMock && mockData) {
+      for (const [, products] of mockData.productsByProject) {
+        for (const p of products) base[p.id] = p.name;
+      }
+    }
+    return base;
+  }, [productMap2, hasMock, mockData]);
+
+  const effectiveVariableMap = useMemo(() => {
+    const base = { ...variableMap };
+    if (hasMock && mockData) {
+      for (const v of mockData.allVariables) base[v.id] = v.name;
+    }
+    return base;
+  }, [variableMap, hasMock, mockData]);
+
   const today = format(new Date(), "yyyy-MM-dd");
   const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
 
@@ -135,7 +170,7 @@ export default function ProduccionPage() {
     let weekTotal = 0;
     let allTotal = 0;
 
-    for (const entry of entries) {
+    for (const entry of effectiveEntries) {
       allTotal += entry.quantity;
       if (entry.date === today) todayTotal += entry.quantity;
       try {
@@ -148,8 +183,8 @@ export default function ProduccionPage() {
       }
     }
 
-    return { todayTotal, weekTotal, allTotal, totalEntries: entries.length };
-  }, [entries, today, weekStart]);
+    return { todayTotal, weekTotal, allTotal, totalEntries: effectiveEntries.length };
+  }, [effectiveEntries, today, weekStart]);
 
   const columns = useMemo<ColumnDef<ProductionEntry, unknown>[]>(
     () => [
@@ -178,14 +213,14 @@ export default function ProduccionPage() {
         accessorKey: "productId",
         header: "Producto",
         cell: ({ row }) => (
-          <span className="text-gray-600">{productMap2[row.original.productId] ?? "—"}</span>
+          <span className="text-gray-600">{effectiveProductMap[row.original.productId] ?? "—"}</span>
         ),
       },
       {
         accessorKey: "variableId",
         header: "Variable",
         cell: ({ row }) => (
-          <span className="text-gray-600">{variableMap[row.original.variableId] ?? "—"}</span>
+          <span className="text-gray-600">{effectiveVariableMap[row.original.variableId] ?? "—"}</span>
         ),
       },
       {
@@ -249,7 +284,7 @@ export default function ProduccionPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, crewMap]
+    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap]
   );
 
   async function handleEditSave() {
@@ -342,7 +377,7 @@ export default function ProduccionPage() {
 
       <DataTable
         columns={columns}
-        data={entries}
+        data={effectiveEntries}
         showPeriodFilter
         defaultSorting={[{ id: "date", desc: true }]}
         csvExport={{
@@ -374,7 +409,7 @@ export default function ProduccionPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos los proyectos</SelectItem>
-              {projects.map((p) => (
+              {effectiveProjects.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
                   {p.name}
                 </SelectItem>

@@ -4,9 +4,9 @@ import { DataTable } from "@/components/DataTable";
 import { type AnalyticsPeriod, PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
 import { exportToCsv } from "@/lib/csv-export";
 import { formatCLP } from "@/lib/format";
-import type { MOCK_DATA as MockDataType } from "@/lib/mock-data";
 import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProductStore } from "@/stores/product-store";
+import { useMockData } from "@/stores/mock-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
@@ -79,16 +79,9 @@ export default function ProjectDetailPage() {
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
   const [allVariables, setAllVariables] = useState<Variable[]>([]);
-  const [mockData, setMockData] = useState<typeof MockDataType | null>(null);
+  const { hasMock, mockData } = useMockData();
 
   const isMockProject = projectId.startsWith("proj-");
-
-  // Lazy-load mock data when visiting a mock project
-  useEffect(() => {
-    if (isMockProject && !mockData) {
-      import("@/lib/mock-data").then((m) => setMockData(m.MOCK_DATA));
-    }
-  }, [isMockProject, mockData]);
 
   const project = isMockProject
     ? mockData?.projects.find((p) => p.id === projectId)

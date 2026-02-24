@@ -2,6 +2,7 @@
 
 import { DataTable } from "@/components/DataTable";
 import { callFunction } from "@/lib/firebase/functions";
+import { formatCLP } from "@/lib/format";
 import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProjectStore } from "@/stores/project-store";
 import type { DispatchEntry, Product, Variable } from "@premade/types";
@@ -38,12 +39,14 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { format, isAfter, parseISO, startOfWeek } from "date-fns";
 import { es } from "date-fns/locale";
 import { Loader2 } from "lucide-react";
+import { useMockData } from "@/stores/mock-store";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DespachoDrawer } from "./_components/DespachoDrawer";
 
 export default function DespachosPage() {
   const { entries, loading, fetchEntries, updateEntry, deleteEntry } = useDispatchStore();
   const { projects, fetchProjects } = useProjectStore();
+  const { hasMock, mockData } = useMockData();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [projectFilter, setProjectFilter] = useState<string>("all");
@@ -69,20 +72,32 @@ export default function DespachosPage() {
     fetchEntries(filters);
   }, [projectFilter, fetchEntries]);
 
+  // Effective data (merge mock when switch is on)
+  const effectiveEntries = useMemo(
+    () => (hasMock && mockData ? [...entries, ...mockData.dispEntries] : entries),
+    [entries, hasMock, mockData],
+  );
+  const effectiveProjects = useMemo(
+    () => (hasMock && mockData ? [...projects, ...mockData.projects] : projects),
+    [projects, hasMock, mockData],
+  );
+
   const projectMap = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const p of projects) map[p.id] = p.name;
+    for (const p of effectiveProjects) map[p.id] = p.name;
     return map;
-  }, [projects]);
+  }, [effectiveProjects]);
 
   // Build product/variable name maps from entries
   const [productMap2, setProductMap2] = useState<Record<string, string>>({});
   const [variableMap, setVariableMap] = useState<Record<string, string>>({});
+  const [variablePriceMap, setVariablePriceMap] = useState<Record<string, number>>({});
 
   const loadProductVariableMaps = useCallback(async () => {
     const projectIds = [...new Set(entries.map((e) => e.projectId))];
     const pMap: Record<string, string> = {};
     const vMap: Record<string, string> = {};
+    const vpMap: Record<string, number> = {};
     try {
       const productResults = await Promise.all(
         projectIds.map((pid) =>
@@ -105,18 +120,49 @@ export default function DespachosPage() {
         ),
       );
       for (const vars of varResults) {
-        for (const v of vars) vMap[v.id] = v.name;
+        for (const v of vars) {
+          vMap[v.id] = v.name;
+          vpMap[v.id] = v.price ?? v.unitCost ?? 0;
+        }
       }
     } catch {
       /* silent */
     }
     setProductMap2(pMap);
     setVariableMap(vMap);
+    setVariablePriceMap(vpMap);
   }, [entries]);
 
   useEffect(() => {
     if (entries.length > 0) loadProductVariableMaps();
   }, [entries.length, loadProductVariableMaps]);
+
+  // Merge mock product/variable names into maps
+  const effectiveProductMap = useMemo(() => {
+    const base = { ...productMap2 };
+    if (hasMock && mockData) {
+      for (const [, products] of mockData.productsByProject) {
+        for (const p of products) base[p.id] = p.name;
+      }
+    }
+    return base;
+  }, [productMap2, hasMock, mockData]);
+
+  const effectiveVariableMap = useMemo(() => {
+    const base = { ...variableMap };
+    if (hasMock && mockData) {
+      for (const v of mockData.allVariables) base[v.id] = v.name;
+    }
+    return base;
+  }, [variableMap, hasMock, mockData]);
+
+  const effectiveVariablePriceMap = useMemo(() => {
+    const base = { ...variablePriceMap };
+    if (hasMock && mockData) {
+      for (const v of mockData.allVariables) base[v.id] = v.price ?? v.unitCost ?? 0;
+    }
+    return base;
+  }, [variablePriceMap, hasMock, mockData]);
 
   const today = format(new Date(), "yyyy-MM-dd");
   const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
@@ -125,8 +171,10 @@ export default function DespachosPage() {
     let todayTotal = 0;
     let weekTotal = 0;
     let allTotal = 0;
+    let invoicedAmount = 0;
+    let pendingAmount = 0;
 
-    for (const entry of entries) {
+    for (const entry of effectiveEntries) {
       allTotal += entry.quantity;
       if (entry.date === today) todayTotal += entry.quantity;
       try {
@@ -137,10 +185,17 @@ export default function DespachosPage() {
       } catch {
         /* skip */
       }
+      const price = effectiveVariablePriceMap[entry.variableId] ?? 0;
+      const amount = entry.quantity * price;
+      if (entry.invoiced) {
+        invoicedAmount += amount;
+      } else {
+        pendingAmount += amount;
+      }
     }
 
-    return { todayTotal, weekTotal, allTotal, totalEntries: entries.length };
-  }, [entries, today, weekStart]);
+    return { todayTotal, weekTotal, allTotal, totalEntries: effectiveEntries.length, invoicedAmount, pendingAmount };
+  }, [effectiveEntries, today, weekStart, effectiveVariablePriceMap]);
 
   const columns = useMemo<ColumnDef<DispatchEntry, unknown>[]>(
     () => [
@@ -164,14 +219,14 @@ export default function DespachosPage() {
         accessorKey: "productId",
         header: "Producto",
         cell: ({ row }) => (
-          <span className="text-gray-600">{productMap2[row.original.productId] ?? "—"}</span>
+          <span className="text-gray-600">{effectiveProductMap[row.original.productId] ?? "—"}</span>
         ),
       },
       {
         accessorKey: "variableId",
         header: "Variable",
         cell: ({ row }) => (
-          <span className="text-gray-600">{variableMap[row.original.variableId] ?? "—"}</span>
+          <span className="text-gray-600">{effectiveVariableMap[row.original.variableId] ?? "—"}</span>
         ),
       },
       {
@@ -235,6 +290,15 @@ export default function DespachosPage() {
                   >
                     Editar
                   </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleInvoiced(entry);
+                    }}
+                  >
+                    {entry.invoiced ? "Desmarcar facturado" : "Marcar como facturado"}
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     className="cursor-pointer text-red-600 focus:text-red-600"
@@ -253,13 +317,18 @@ export default function DespachosPage() {
         enableSorting: false,
       },
     ],
-    [projectMap]
+    [projectMap, effectiveProductMap, effectiveVariableMap]
   );
 
   function handleDrawerSuccess() {
     const filters: Record<string, string> = {};
     if (projectFilter && projectFilter !== "all") filters.projectId = projectFilter;
     fetchEntries(filters);
+  }
+
+  async function handleToggleInvoiced(entry: DispatchEntry) {
+    await updateEntry(entry.id, { invoiced: !entry.invoiced });
+    handleDrawerSuccess();
   }
 
   async function handleEditSave() {
@@ -321,36 +390,30 @@ export default function DespachosPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Despachado hoy</p>
-            <span className="text-2xl font-semibold">{kpis.todayTotal}</span>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Esta semana</p>
-            <span className="text-2xl font-semibold">{kpis.weekTotal}</span>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Total acumulado</p>
+            <p className="text-sm text-gray-500 font-semibold">Total despachado</p>
             <span className="text-2xl font-semibold">{kpis.allTotal}</span>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Registros</p>
-            <span className="text-2xl font-semibold">{kpis.totalEntries}</span>
+            <p className="text-sm text-gray-500 font-semibold">Facturado</p>
+            <span className="text-2xl font-semibold text-green-700">{formatCLP(kpis.invoicedAmount)}</span>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <p className="text-sm text-gray-500 font-semibold">Pendiente de facturar</p>
+            <span className="text-2xl font-semibold text-amber-700">{formatCLP(kpis.pendingAmount)}</span>
           </CardContent>
         </Card>
       </div>
 
       <DataTable
         columns={columns}
-        data={entries}
+        data={effectiveEntries}
         showPeriodFilter
         defaultSorting={[{ id: "date", desc: true }]}
         csvExport={{
@@ -383,7 +446,7 @@ export default function DespachosPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos los proyectos</SelectItem>
-              {projects.map((p) => (
+              {effectiveProjects.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
                   {p.name}
                 </SelectItem>

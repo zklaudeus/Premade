@@ -1,5 +1,7 @@
 "use client";
 
+import { Footer } from "@/components/Footer";
+import { MockToggle } from "@/components/MockToggle";
 import { NavUser } from "@/components/NavUser";
 import { useAuth } from "@/lib/AuthContext";
 import { Skeleton } from "@premade/ui/components/skeleton";
@@ -37,16 +39,20 @@ export default function DashLayout({
   }
 
   return (
-    <div className="min-h-screen bg-white">
-      {/* Top header */}
+    <div className="min-h-screen bg-white flex flex-col">
       <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-sm border-b border-gray-100">
         <div className="max-w-[64rem] mx-auto px-6 flex items-center justify-between h-12">
-          <h1 className="text-base font-semibold tracking-tight">Premad</h1>
-          <NavUser />
+          <div className="flex items-center space-x-2">
+            <img src="/premad_logo.png" alt="Logo" className="h-10 w-auto" />
+          </div>
+          <div className="flex items-center gap-3">
+            <MockToggle />
+            <NavUser />
+          </div>
         </div>
       </header>
-      {/* Content */}
-      <main className="max-w-[64rem] mx-auto px-6 py-8">{children}</main>
+      <main className="max-w-[64rem] mx-auto px-6 py-8 flex-1 w-full">{children}</main>
+      <Footer />
     </div>
   );
 }

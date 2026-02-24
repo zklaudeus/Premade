@@ -15,6 +15,7 @@ import {
 import { Skeleton } from "@premade/ui/components/skeleton";
 import { IconDots, IconUsers } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
+import { useMockData } from "@/stores/mock-store";
 import { useEffect, useMemo, useState } from "react";
 import { CuadrillaDialog } from "./_components/CuadrillaDialog";
 import { DeleteCuadrillaDialog } from "./_components/DeleteCuadrillaDialog";
@@ -26,6 +27,7 @@ const STATUS_CONFIG = {
 
 export default function CuadrillasPage() {
   const { crews, loading, fetchCrews, updateCrew } = useCrewStore();
+  const { hasMock, mockData } = useMockData();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCrew, setEditingCrew] = useState<Crew | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -34,6 +36,12 @@ export default function CuadrillasPage() {
   useEffect(() => {
     fetchCrews();
   }, [fetchCrews]);
+
+  // Effective data (merge mock when switch is on)
+  const effectiveCrews = useMemo(
+    () => (hasMock && mockData ? [...crews, ...mockData.crews] : crews),
+    [crews, hasMock, mockData],
+  );
 
   function handleCreate() {
     setEditingCrew(null);
@@ -155,7 +163,7 @@ export default function CuadrillasPage() {
 
       <DataTable
         columns={columns}
-        data={crews}
+        data={effectiveCrews}
         showPeriodFilter={false}
         showSearch={false}
         csvExport={{

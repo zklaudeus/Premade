@@ -49,6 +49,7 @@ import {
 } from "@premade/ui/components/table";
 import { IconDots, IconPrinter, IconReceipt } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
+import { useMockData } from "@/stores/mock-store";
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -58,11 +59,12 @@ const STATUS_CONFIG = {
   paid: { label: "Pagado", className: "bg-green-50 text-green-700 border-green-200" },
 } as const satisfies Record<string, { label: string; className: string }>;
 
-export default function FacturacionPage() {
+export default function PagosPage() {
   const { entries, loading, generating, fetchEntries, generateReport, updateStatus, deleteEntry } =
     useBillingStore();
   const { projects, fetchProjects } = useProjectStore();
   const { crews, fetchCrews } = useCrewStore();
+  const { hasMock, mockData } = useMockData();
 
   const [projectFilter, setProjectFilter] = useState<string>("all");
   const [crewFilter, setCrewFilter] = useState<string>("all");
@@ -99,19 +101,33 @@ export default function FacturacionPage() {
     fetchEntries(filters);
   }, [projectFilter, crewFilter, fetchEntries]);
 
+  // Effective data (merge mock when switch is on)
+  const effectiveEntries = useMemo(
+    () => (hasMock && mockData ? [...entries, ...mockData.billingEntries] : entries),
+    [entries, hasMock, mockData],
+  );
+  const effectiveProjects = useMemo(
+    () => (hasMock && mockData ? [...projects, ...mockData.projects] : projects),
+    [projects, hasMock, mockData],
+  );
+  const effectiveCrews = useMemo(
+    () => (hasMock && mockData ? [...crews, ...mockData.crews] : crews),
+    [crews, hasMock, mockData],
+  );
+
   const projectMap = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const p of projects) map[p.id] = p.name;
+    for (const p of effectiveProjects) map[p.id] = p.name;
     return map;
-  }, [projects]);
+  }, [effectiveProjects]);
 
   const crewMap = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const c of crews) map[c.id] = c.name;
+    for (const c of effectiveCrews) map[c.id] = c.name;
     return map;
-  }, [crews]);
+  }, [effectiveCrews]);
 
-  const totalAmount = useMemo(() => entries.reduce((sum, e) => sum + e.totalAmount, 0), [entries]);
+  const totalAmount = useMemo(() => effectiveEntries.reduce((sum, e) => sum + e.totalAmount, 0), [effectiveEntries]);
 
   async function handleGenerate() {
     if (!genProjectId || !genCrewId || !genStartDate || !genEndDate) return;
@@ -291,7 +307,7 @@ export default function FacturacionPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Facturación</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Pagos Cuadrillas</h1>
       </div>
 
       {/* Generate Report Card */}
@@ -306,7 +322,7 @@ export default function FacturacionPage() {
                   <SelectValue placeholder="Proyecto" />
                 </SelectTrigger>
                 <SelectContent>
-                  {projects.map((p) => (
+                  {effectiveProjects.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.name}
                     </SelectItem>
@@ -321,7 +337,7 @@ export default function FacturacionPage() {
                   <SelectValue placeholder="Cuadrilla" />
                 </SelectTrigger>
                 <SelectContent>
-                  {crews.map((c) => (
+                  {effectiveCrews.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.name}
                     </SelectItem>
@@ -366,7 +382,7 @@ export default function FacturacionPage() {
       </Card>
 
       {/* Summary Card */}
-      {entries.length > 0 && (
+      {effectiveEntries.length > 0 && (
         <div className="flex justify-end mb-4">
           <div className="text-right">
             <p className="text-sm text-gray-500 font-semibold">Total general</p>
@@ -378,11 +394,11 @@ export default function FacturacionPage() {
       {/* Billing Entries DataTable */}
       <DataTable
         columns={columns}
-        data={entries}
+        data={effectiveEntries}
         showPeriodFilter={false}
         onRowClick={(entry) => setSelectedEntry(entry)}
         csvExport={{
-          filename: "facturacion",
+          filename: "pagos-cuadrillas",
           headers: ["Proyecto", "Cuadrilla", "Período", "Total", "Estado"],
           rowMapper: (row) => {
             const e = row as BillingEntry;
@@ -396,7 +412,7 @@ export default function FacturacionPage() {
           },
         }}
         emptyIcon={<IconReceipt className="size-8 text-gray-400" />}
-        emptyTitle="Sin informes de facturación"
+        emptyTitle="Sin informes de pago"
         emptyDescription="Genera tu primer informe seleccionando proyecto, cuadrilla y período"
         toolbar={
           <>
@@ -406,7 +422,7 @@ export default function FacturacionPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos los proyectos</SelectItem>
-                {projects.map((p) => (
+                {effectiveProjects.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
                     {p.name}
                   </SelectItem>
@@ -419,7 +435,7 @@ export default function FacturacionPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas las cuadrillas</SelectItem>
-                {crews.map((c) => (
+                {effectiveCrews.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}
                   </SelectItem>
@@ -561,7 +577,7 @@ export default function FacturacionPage() {
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold">Eliminar informe</DialogTitle>
             <DialogDescription className="text-sm text-gray-500">
-              ¿Estás seguro de eliminar este informe de facturación? Esta acción no se puede
+              ¿Estás seguro de eliminar este informe de pago? Esta acción no se puede
               deshacer.
             </DialogDescription>
           </DialogHeader>

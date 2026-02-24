@@ -7,7 +7,15 @@
  */
 
 import type { VariableWithContext } from "@/app/(main)/dash/_components/AnalyticsDrawer";
-import type { Crew, DispatchEntry, Product, ProductionEntry, WorkType } from "@premade/types";
+import type {
+  BillingEntry,
+  BillingItem,
+  Crew,
+  DispatchEntry,
+  Product,
+  ProductionEntry,
+  WorkType,
+} from "@premade/types";
 
 // ─── Helpers ─────────────────────────────────────────────────
 
@@ -317,6 +325,93 @@ function generateDispatchEntries(): DispatchEntry[] {
 
 export const mockDispEntries: DispatchEntry[] = generateDispatchEntries();
 
+// ─── Billing Entries — Informes de facturación ───────────────
+
+let _billingId = 1;
+function billingId() {
+  return `mock-billing-${_billingId++}`;
+}
+
+function generateBillingEntries(): BillingEntry[] {
+  const entries: BillingEntry[] = [];
+  const statuses: Array<"draft" | "approved" | "paid"> = ["draft", "approved", "paid"];
+  const workTypeRates: Record<string, number> = {
+    "wt-fab": 3500,
+    "wt-rev": 2800,
+    "wt-ais": 2200,
+  };
+
+  // Generate 2 billing periods per active project + crew combination
+  const activeProjects = ["proj-1", "proj-2", "proj-3"];
+  const crewIds = ["crew-alpha", "crew-bravo", "crew-charlie", "crew-delta"];
+
+  for (const projectId of activeProjects) {
+    // Each project has 2 crews billing
+    const projectCrews = crewIds.slice(0, 2 + Math.floor(rand() * 2));
+
+    for (const crewId of projectCrews) {
+      // Period 1: first half of month
+      const startDate1 = fmtDate(daysAgo(25));
+      const endDate1 = fmtDate(daysAgo(15));
+      // Period 2: second half of month
+      const startDate2 = fmtDate(daysAgo(14));
+      const endDate2 = fmtDate(daysAgo(3));
+
+      const periods = [
+        { start: startDate1, end: endDate1, statusIdx: 0 },
+        { start: startDate2, end: endDate2, statusIdx: 1 },
+      ];
+
+      for (const period of periods) {
+        const periodStr = `${period.start} — ${period.end}`;
+        const projectVars = mockAllVariables.filter((v) => v.projectId === projectId);
+
+        // Pick 3-6 variables for this billing entry
+        const numItems = 3 + Math.floor(rand() * 4);
+        const selectedVars = projectVars
+          .slice()
+          .sort(() => rand() - 0.5)
+          .slice(0, numItems);
+
+        const items: BillingItem[] = selectedVars.map((v) => {
+          const quantity = 5 + Math.floor(rand() * 15);
+          const m2 = v.m2 ?? 2.5;
+          const workTypeId = v.workTypeIds[0] ?? "wt-fab";
+          const ratePerM2 = workTypeRates[workTypeId] ?? 3000;
+          const subtotal = Math.round(quantity * m2 * ratePerM2);
+          return {
+            variableId: v.id,
+            variableName: v.name,
+            quantity,
+            m2,
+            ratePerM2,
+            subtotal,
+          };
+        });
+
+        const totalAmount = items.reduce((sum, item) => sum + item.subtotal, 0);
+        const status = statuses[Math.floor(rand() * statuses.length)] ?? "draft";
+
+        entries.push({
+          id: billingId(),
+          projectId,
+          crewId,
+          period: periodStr,
+          items,
+          totalAmount,
+          status,
+          createdBy: "mock-user",
+          createdAt: ts,
+        });
+      }
+    }
+  }
+
+  return entries;
+}
+
+export const mockBillingEntries: BillingEntry[] = generateBillingEntries();
+
 // ─── Aggregated exports for mock switch ──────────────────────
 
 export const MOCK_DATA = {
@@ -327,4 +422,5 @@ export const MOCK_DATA = {
   allVariables: mockAllVariables,
   prodEntries: mockProdEntries,
   dispEntries: mockDispEntries,
+  billingEntries: mockBillingEntries,
 };

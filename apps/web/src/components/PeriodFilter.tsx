@@ -11,7 +11,7 @@ import { IconCalendar } from "@tabler/icons-react";
 
 // ─── Types ──────────────────────────────────────────────────
 
-export type AnalyticsPeriod = "7d" | "30d" | "90d" | "all";
+export type AnalyticsPeriod = "7d" | "30d" | "month" | "90d" | "all";
 
 export interface DateRange {
   start: Date | null;
@@ -23,6 +23,11 @@ export interface DateRange {
 export function getDateRange(period: AnalyticsPeriod): DateRange {
   const now = new Date();
   if (period === "all") return { start: null, end: now };
+
+  if (period === "month") {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    return { start, end: now };
+  }
 
   const days = period === "7d" ? 7 : period === "30d" ? 30 : 90;
   const start = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
@@ -64,6 +69,7 @@ export function PeriodFilter({ period, onPeriodChange }: PeriodFilterProps) {
         <SelectContent>
           <SelectItem value="7d">Últimos 7 días</SelectItem>
           <SelectItem value="30d">Últimos 30 días</SelectItem>
+          <SelectItem value="month">Este mes</SelectItem>
           <SelectItem value="90d">Últimos 90 días</SelectItem>
           <SelectItem value="all">Todo</SelectItem>
         </SelectContent>

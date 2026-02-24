@@ -45,7 +45,7 @@ export const useBillingStore = create<BillingStore>()(
         }
         set({ entries: response.data ?? [] });
       } catch {
-        const msg = "Error al cargar facturación";
+        const msg = "Error al cargar pagos";
         toast.error(msg);
         set({ error: msg });
       } finally {

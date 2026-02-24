@@ -16,6 +16,7 @@ import { useProductStore } from "@/stores/product-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
+import { useMockData } from "@/stores/mock-store";
 import type { Product, Variable } from "@premade/types";
 import { Card, CardContent } from "@premade/ui/components/card";
 import { Progress } from "@premade/ui/components/progress";
@@ -59,6 +60,7 @@ export default function KPIsPage() {
   const { fetchAllVariablesForProject } = useVariableStore();
   const { entries: productionEntries, fetchEntries: fetchProduction } = useProductionStore();
   const { entries: dispatchEntries, fetchEntries: fetchDispatch } = useDispatchStore();
+  const { hasMock, mockData } = useMockData();
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>("all");
   const [allVariables, setAllVariables] = useState<Variable[]>([]);
@@ -139,43 +141,69 @@ export default function KPIsPage() {
     loadAllVariables();
   }, [selectedProjectId, isAllProjects, projects, products, fetchAllVariablesForProject]);
 
+  // Effective data (merge mock when switch is on)
+  const effectiveProjects = useMemo(
+    () => (hasMock && mockData ? [...projects, ...mockData.projects] : projects),
+    [projects, hasMock, mockData],
+  );
+  const effectiveProducts = useMemo(() => {
+    if (!hasMock || !mockData) return products;
+    const mockProds: Product[] = [];
+    for (const [, prods] of mockData.productsByProject) {
+      mockProds.push(...prods);
+    }
+    return [...products, ...mockProds];
+  }, [products, hasMock, mockData]);
+  const effectiveVariables = useMemo(
+    () => (hasMock && mockData ? [...allVariables, ...mockData.allVariables] : allVariables),
+    [allVariables, hasMock, mockData],
+  );
+  const effectiveProdEntries = useMemo(
+    () => (hasMock && mockData ? [...productionEntries, ...mockData.prodEntries] : productionEntries),
+    [productionEntries, hasMock, mockData],
+  );
+  const effectiveDispEntries = useMemo(
+    () => (hasMock && mockData ? [...dispatchEntries, ...mockData.dispEntries] : dispatchEntries),
+    [dispatchEntries, hasMock, mockData],
+  );
+
   const selectedProject = useMemo(
     () => projects.find((p) => p.id === selectedProjectId),
     [projects, selectedProjectId]
   );
 
   const totalHouses = isAllProjects
-    ? projects.reduce((sum, p) => sum + (p.totalHouses ?? 0), 0)
+    ? effectiveProjects.reduce((sum, p) => sum + (p.totalHouses ?? 0), 0)
     : selectedProject?.totalHouses ?? 0;
 
   const equivalentHouses = useMemo(
-    () => calculateEquivalentHouses(productionEntries, allVariables, totalHouses),
-    [productionEntries, allVariables, totalHouses]
+    () => calculateEquivalentHouses(effectiveProdEntries, effectiveVariables, totalHouses),
+    [effectiveProdEntries, effectiveVariables, totalHouses]
   );
 
   const completionPct = useMemo(
-    () => calculateCompletionPercentage(productionEntries, allVariables, totalHouses),
-    [productionEntries, allVariables, totalHouses]
+    () => calculateCompletionPercentage(effectiveProdEntries, effectiveVariables, totalHouses),
+    [effectiveProdEntries, effectiveVariables, totalHouses]
   );
 
   const productionValue = useMemo(
-    () => calculateProductionValue(productionEntries, allVariables),
-    [productionEntries, allVariables]
+    () => calculateProductionValue(effectiveProdEntries, effectiveVariables),
+    [effectiveProdEntries, effectiveVariables]
   );
 
   const stockData = useMemo(
-    () => calculateStock(productionEntries, dispatchEntries, allVariables, totalHouses),
-    [productionEntries, dispatchEntries, allVariables, totalHouses]
+    () => calculateStock(effectiveProdEntries, effectiveDispEntries, effectiveVariables, totalHouses),
+    [effectiveProdEntries, effectiveDispEntries, effectiveVariables, totalHouses]
   );
 
   const weeklyData = useMemo(
-    () => aggregateProductionByWeek(productionEntries),
-    [productionEntries]
+    () => aggregateProductionByWeek(effectiveProdEntries),
+    [effectiveProdEntries]
   );
 
   const cumulativeData = useMemo(
-    () => cumulativeProduction(productionEntries),
-    [productionEntries]
+    () => cumulativeProduction(effectiveProdEntries),
+    [effectiveProdEntries]
   );
 
   const weekProductionTotal = useMemo(() => {
@@ -185,18 +213,18 @@ export default function KPIsPage() {
 
   // ── Additional KPIs ──
   const dailyRate = useMemo(() => {
-    if (productionEntries.length === 0) return 0;
-    const uniqueDays = new Set(productionEntries.map((e) => e.date));
-    const total = productionEntries.reduce((s, e) => s + e.quantity, 0);
+    if (effectiveProdEntries.length === 0) return 0;
+    const uniqueDays = new Set(effectiveProdEntries.map((e) => e.date));
+    const total = effectiveProdEntries.reduce((s, e) => s + e.quantity, 0);
     return uniqueDays.size > 0 ? Math.round(total / uniqueDays.size) : 0;
-  }, [productionEntries]);
+  }, [effectiveProdEntries]);
 
   const deliveryRate = useMemo(() => {
-    const totalProd = productionEntries.reduce((s, e) => s + e.quantity, 0);
-    const totalDisp = dispatchEntries.reduce((s, e) => s + e.quantity, 0);
+    const totalProd = effectiveProdEntries.reduce((s, e) => s + e.quantity, 0);
+    const totalDisp = effectiveDispEntries.reduce((s, e) => s + e.quantity, 0);
     if (totalProd === 0) return 0;
     return Math.round((totalDisp / totalProd) * 100);
-  }, [productionEntries, dispatchEntries]);
+  }, [effectiveProdEntries, effectiveDispEntries]);
 
   // Stock table columns
   const stockColumns = useMemo<ColumnDef<StockRow, unknown>[]>(
@@ -284,7 +312,7 @@ export default function KPIsPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos los proyectos</SelectItem>
-            {projects.map((p) => (
+            {effectiveProjects.map((p) => (
               <SelectItem key={p.id} value={p.id}>
                 {p.name}
               </SelectItem>
@@ -449,16 +477,16 @@ export default function KPIsPage() {
       {/* Progress by product */}
       <div>
         <h2 className="text-xl font-semibold mb-4">Progreso por producto</h2>
-        {products.length === 0 ? (
+        {effectiveProducts.length === 0 ? (
           <p className="text-sm text-gray-500">Sin productos registrados</p>
         ) : (
           <div className="space-y-3">
-            {products.map((product) => {
-              const productVars = allVariables.filter((v) =>
+            {effectiveProducts.map((product) => {
+              const productVars = effectiveVariables.filter((v) =>
                 stockData.some(
                   (s) =>
                     s.variableId === v.id &&
-                    productionEntries.some(
+                    effectiveProdEntries.some(
                       (e) => e.productId === product.id && e.variableId === v.id
                     )
                 )
