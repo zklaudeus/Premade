@@ -51,7 +51,7 @@ export async function updateCrew(data: unknown, _userId: string): Promise<Functi
     const doc = await docRef.get();
     if (!doc.exists) return { data: null, error: "Cuadrilla no encontrada" };
 
-    await docRef.update(updates);
+    await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
     return { data: { ...updated.data(), id: updated.id }, error: null };
   } catch (err) {
@@ -73,6 +73,19 @@ export async function deleteCrew(
     const docRef = db.collection(COLLECTION).doc(parsed.data.id);
     const doc = await docRef.get();
     if (!doc.exists) return { data: null, error: "Cuadrilla no encontrada" };
+
+    // Cascade delete: remove production & billing entries referencing this crew
+    const [prodSnap, billSnap] = await Promise.all([
+      db.collection("productionEntries").where("crewId", "==", parsed.data.id).get(),
+      db.collection("billingEntries").where("crewId", "==", parsed.data.id).get(),
+    ]);
+    const cascadeRefs = [...prodSnap.docs.map((d) => d.ref), ...billSnap.docs.map((d) => d.ref)];
+    for (let i = 0; i < cascadeRefs.length; i += 400) {
+      const chunk = cascadeRefs.slice(i, i + 400);
+      const batch = db.batch();
+      for (const ref of chunk) batch.delete(ref);
+      await batch.commit();
+    }
 
     await docRef.delete();
     return { data: { success: true }, error: null };

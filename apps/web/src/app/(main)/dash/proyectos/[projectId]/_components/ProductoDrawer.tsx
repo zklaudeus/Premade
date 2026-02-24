@@ -96,9 +96,7 @@ function VariableItem({
       >
         <span className="text-sm font-semibold text-gray-800 truncate">
           {row.name || row.code || `Panel ${index + 1}`}
-          {row.code && row.name ? (
-            <span className="text-gray-400 ml-2">{row.code}</span>
-          ) : null}
+          {row.code && row.name ? <span className="text-gray-400 ml-2">{row.code}</span> : null}
         </span>
         <div className="flex items-center gap-1.5 shrink-0">
           {selectedNames.length > 0 && (
@@ -107,9 +105,7 @@ function VariableItem({
             </span>
           )}
           {row.requiredPerUnit && (
-            <span className="text-xs font-semibold text-gray-400">
-              ×{row.requiredPerUnit}
-            </span>
+            <span className="text-xs font-semibold text-gray-400">×{row.requiredPerUnit}</span>
           )}
           <IconChevronDown
             className={`size-4 text-gray-400 transition-transform ${row.expanded ? "rotate-180" : ""}`}
@@ -305,9 +301,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
   }, [existingVariables, isEditing]);
 
   function handleVarChange(index: number, field: keyof VarRow, value: string) {
-    setVarRows((prev) =>
-      prev.map((r, i) => (i === index ? { ...r, [field]: value } : r)),
-    );
+    setVarRows((prev) => prev.map((r, i) => (i === index ? { ...r, [field]: value } : r)));
   }
 
   function handleVarRemove(index: number) {
@@ -324,9 +318,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
   }
 
   function handleVarToggle(index: number) {
-    setVarRows((prev) =>
-      prev.map((r, i) => (i === index ? { ...r, expanded: !r.expanded } : r)),
-    );
+    setVarRows((prev) => prev.map((r, i) => (i === index ? { ...r, expanded: !r.expanded } : r)));
   }
 
   function addPanel() {
@@ -341,7 +333,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
           ? r.workTypeIds.filter((id) => id !== workTypeId)
           : [...r.workTypeIds, workTypeId];
         return { ...r, workTypeIds: ids };
-      }),
+      })
     );
   }
 
@@ -524,7 +516,9 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
                     className="w-full py-8 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-300 transition-colors cursor-pointer flex flex-col items-center gap-2"
                   >
                     <IconPlus className="size-5 text-gray-400" />
-                    <span className="text-sm font-semibold text-gray-400">Agregar primer panel</span>
+                    <span className="text-sm font-semibold text-gray-400">
+                      Agregar primer panel
+                    </span>
                   </button>
                 ) : (
                   visibleRows.map((row, visualIndex) => {

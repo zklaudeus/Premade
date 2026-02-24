@@ -1,7 +1,7 @@
 import type { FunctionResponse } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
-import { createProjectSchema, updateProjectSchema } from "./schemas.ts";
+import { createProjectSchema, deleteProjectSchema, updateProjectSchema } from "./schemas.ts";
 
 const COLLECTION = "projects";
 
@@ -77,5 +77,75 @@ export async function updateProject(
   } catch (err) {
     console.error("updateProject error:", err);
     return { data: null, error: "Error al actualizar el proyecto" };
+  }
+}
+
+export async function deleteProject(
+  data: unknown,
+  _userId: string,
+): Promise<FunctionResponse<{ success: boolean }>> {
+  const parsed = deleteProjectSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const { id } = parsed.data;
+
+  try {
+    const docRef = db.collection(COLLECTION).doc(id);
+    const doc = await docRef.get();
+    if (!doc.exists) return { data: null, error: "Proyecto no encontrado" };
+
+    // Helper to batch-delete docs in chunks of 400
+    async function batchDeleteCollection(collectionName: string, field: string, value: string) {
+      const snap = await db.collection(collectionName).where(field, "==", value).get();
+      const chunks: FirebaseFirestore.DocumentReference[][] = [];
+      let current: FirebaseFirestore.DocumentReference[] = [];
+      for (const d of snap.docs) {
+        current.push(d.ref);
+        if (current.length >= 400) {
+          chunks.push(current);
+          current = [];
+        }
+      }
+      if (current.length > 0) chunks.push(current);
+      for (const chunk of chunks) {
+        const b = db.batch();
+        for (const ref of chunk) b.delete(ref);
+        await b.commit();
+      }
+    }
+
+    // Cascade delete related entries
+    await Promise.all([
+      batchDeleteCollection("productionEntries", "projectId", id),
+      batchDeleteCollection("dispatchEntries", "projectId", id),
+      batchDeleteCollection("billingEntries", "projectId", id),
+    ]);
+
+    // Delete subcollections: products → variables (chunked to avoid >500 ops)
+    const productsSnap = await docRef.collection("products").get();
+    const subRefs: FirebaseFirestore.DocumentReference[] = [];
+    for (const productDoc of productsSnap.docs) {
+      const varsSnap = await productDoc.ref.collection("variables").get();
+      for (const varDoc of varsSnap.docs) {
+        subRefs.push(varDoc.ref);
+      }
+      subRefs.push(productDoc.ref);
+    }
+    subRefs.push(docRef);
+
+    // Chunked batch delete
+    for (let i = 0; i < subRefs.length; i += 400) {
+      const chunk = subRefs.slice(i, i + 400);
+      const b = db.batch();
+      for (const ref of chunk) b.delete(ref);
+      await b.commit();
+    }
+
+    return { data: { success: true }, error: null };
+  } catch (err) {
+    console.error("deleteProject error:", err);
+    return { data: null, error: "Error al eliminar el proyecto" };
   }
 }

@@ -1,13 +1,19 @@
 // Cloud Functions entry point
 
 // Projects
-export { createProjectFn, getProjectsFn, updateProjectFn } from "./functions/projects/index.ts";
+export {
+  createProjectFn,
+  getProjectsFn,
+  updateProjectFn,
+  deleteProjectFn,
+} from "./functions/projects/index.ts";
 
 // Products & Variables
 export {
   createProductFn,
   getProductsByProjectFn,
   updateProductFn,
+  deleteProductFn,
   createVariableFn,
   getVariablesByProductFn,
   updateVariableFn,
@@ -22,16 +28,25 @@ export {
   createProductionEntryFn,
   bulkCreateProductionEntriesFn,
   getProductionEntriesFn,
+  updateProductionEntryFn,
+  deleteProductionEntryFn,
 } from "./functions/production/index.ts";
 
 // Dispatch
-export { createDispatchEntryFn, bulkCreateDispatchFn, getDispatchEntriesFn } from "./functions/dispatch/index.ts";
+export {
+  createDispatchEntryFn,
+  bulkCreateDispatchFn,
+  getDispatchEntriesFn,
+  updateDispatchEntryFn,
+  deleteDispatchEntryFn,
+} from "./functions/dispatch/index.ts";
 
 // Billing
 export {
   generateBillingReportFn,
   getBillingEntriesFn,
   updateBillingStatusFn,
+  deleteBillingEntryFn,
 } from "./functions/billing/index.ts";
 
 // Work Types
@@ -41,3 +56,6 @@ export {
   updateWorkTypeFn,
   deleteWorkTypeFn,
 } from "./functions/work-types/index.ts";
+
+// Users & Roles
+export { setUserRoleFn, getUsersFn } from "./functions/users/index.ts";

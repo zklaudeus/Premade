@@ -10,6 +10,8 @@ export interface DispatchEntry {
   dispatchMode: "complete" | "panels";
   housesDispatched?: number;
   destination?: string;
+  guideNumber?: string;
+  invoiced?: boolean;
   notes?: string;
   createdBy: string;
   createdAt: FirestoreTimestamp;
@@ -24,6 +26,8 @@ export interface CreateDispatchEntryRequest {
   dispatchMode?: "complete" | "panels";
   housesDispatched?: number;
   destination?: string;
+  guideNumber?: string;
+  invoiced?: boolean;
   notes?: string;
 }
 
@@ -42,5 +46,7 @@ export interface BulkCreateDispatchRequest {
   /** For "panels" mode: individual panel quantities */
   items?: BulkDispatchItem[];
   destination?: string;
+  guideNumber?: string;
+  invoiced?: boolean;
   notes?: string;
 }

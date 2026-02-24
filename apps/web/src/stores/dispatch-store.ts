@@ -1,5 +1,9 @@
 import { callFunction } from "@/lib/firebase/functions";
-import type { BulkCreateDispatchRequest, CreateDispatchEntryRequest, DispatchEntry } from "@premade/types";
+import type {
+  BulkCreateDispatchRequest,
+  CreateDispatchEntryRequest,
+  DispatchEntry,
+} from "@premade/types";
 import { toast } from "sonner";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
@@ -13,27 +17,43 @@ interface GetDispatchFilters {
 interface DispatchStore {
   entries: DispatchEntry[];
   loading: boolean;
+  error: string | null;
   fetchEntries: (filters?: GetDispatchFilters) => Promise<void>;
   createEntry: (data: CreateDispatchEntryRequest) => Promise<boolean>;
   bulkCreateEntries: (data: BulkCreateDispatchRequest) => Promise<boolean>;
+  updateEntry: (
+    entryId: string,
+    updates: {
+      quantity?: number;
+      destination?: string;
+      guideNumber?: string;
+      invoiced?: boolean;
+      notes?: string;
+    }
+  ) => Promise<boolean>;
+  deleteEntry: (entryId: string) => Promise<boolean>;
 }
 
 export const useDispatchStore = create<DispatchStore>()(
-  devtools((set) => ({
+  devtools((set, get) => ({
     entries: [],
     loading: false,
+    error: null,
 
     fetchEntries: async (filters) => {
-      set({ loading: true });
+      set({ loading: true, error: null });
       try {
         const response = await callFunction<DispatchEntry[]>("getDispatchEntriesFn", filters ?? {});
         if (response.error) {
           toast.error(response.error);
+          set({ error: response.error });
           return;
         }
         set({ entries: response.data ?? [] });
       } catch {
-        toast.error("Error al cargar despachos");
+        const msg = "Error al cargar despachos";
+        toast.error(msg);
+        set({ error: msg });
       } finally {
         set({ loading: false });
       }
@@ -47,6 +67,7 @@ export const useDispatchStore = create<DispatchStore>()(
           return false;
         }
         toast.success("Despacho registrado");
+        await get().fetchEntries();
         return true;
       } catch {
         toast.error("Error al registrar despacho");
@@ -61,10 +82,50 @@ export const useDispatchStore = create<DispatchStore>()(
           toast.error(response.error);
           return false;
         }
-        toast.success("Despacho registrado");
+        toast.success(`${response.data?.count ?? 0} despachos registrados`);
+        await get().fetchEntries();
         return true;
       } catch {
         toast.error("Error al registrar despacho");
+        return false;
+      }
+    },
+
+    updateEntry: async (entryId, updates) => {
+      try {
+        const response = await callFunction<DispatchEntry>("updateDispatchEntryFn", {
+          entryId,
+          ...updates,
+        });
+        if (response.error) {
+          toast.error(response.error);
+          return false;
+        }
+        set((state) => ({
+          entries: state.entries.map((e) => (e.id === entryId ? { ...e, ...updates } : e)),
+        }));
+        toast.success("Despacho actualizado");
+        return true;
+      } catch {
+        toast.error("Error al actualizar despacho");
+        return false;
+      }
+    },
+
+    deleteEntry: async (entryId) => {
+      try {
+        const response = await callFunction<{ id: string }>("deleteDispatchEntryFn", { entryId });
+        if (response.error) {
+          toast.error(response.error);
+          return false;
+        }
+        set((state) => ({
+          entries: state.entries.filter((e) => e.id !== entryId),
+        }));
+        toast.success("Despacho eliminado");
+        return true;
+      } catch {
+        toast.error("Error al eliminar despacho");
         return false;
       }
     },

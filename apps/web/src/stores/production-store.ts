@@ -18,18 +18,25 @@ interface GetProductionFilters {
 interface ProductionStore {
   entries: ProductionEntry[];
   loading: boolean;
+  error: string | null;
   fetchEntries: (filters?: GetProductionFilters) => Promise<void>;
   createEntry: (data: CreateProductionEntryRequest) => Promise<boolean>;
   bulkCreateEntries: (data: BulkCreateProductionEntryRequest) => Promise<boolean>;
+  updateEntry: (
+    entryId: string,
+    updates: { quantity?: number; notes?: string }
+  ) => Promise<boolean>;
+  deleteEntry: (entryId: string) => Promise<boolean>;
 }
 
 export const useProductionStore = create<ProductionStore>()(
-  devtools((set) => ({
+  devtools((set, get) => ({
     entries: [],
     loading: false,
+    error: null,
 
     fetchEntries: async (filters) => {
-      set({ loading: true });
+      set({ loading: true, error: null });
       try {
         const response = await callFunction<ProductionEntry[]>(
           "getProductionEntriesFn",
@@ -37,11 +44,14 @@ export const useProductionStore = create<ProductionStore>()(
         );
         if (response.error) {
           toast.error(response.error);
+          set({ error: response.error });
           return;
         }
         set({ entries: response.data ?? [] });
       } catch {
-        toast.error("Error al cargar producción");
+        const msg = "Error al cargar producción";
+        toast.error(msg);
+        set({ error: msg });
       } finally {
         set({ loading: false });
       }
@@ -55,6 +65,7 @@ export const useProductionStore = create<ProductionStore>()(
           return false;
         }
         toast.success("Producción registrada");
+        await get().fetchEntries();
         return true;
       } catch {
         toast.error("Error al registrar producción");
@@ -73,9 +84,49 @@ export const useProductionStore = create<ProductionStore>()(
           return false;
         }
         toast.success(`${response.data?.count ?? 0} registros creados`);
+        await get().fetchEntries();
         return true;
       } catch {
         toast.error("Error al registrar producción");
+        return false;
+      }
+    },
+
+    updateEntry: async (entryId, updates) => {
+      try {
+        const response = await callFunction<ProductionEntry>("updateProductionEntryFn", {
+          entryId,
+          ...updates,
+        });
+        if (response.error) {
+          toast.error(response.error);
+          return false;
+        }
+        set((state) => ({
+          entries: state.entries.map((e) => (e.id === entryId ? { ...e, ...updates } : e)),
+        }));
+        toast.success("Registro actualizado");
+        return true;
+      } catch {
+        toast.error("Error al actualizar registro");
+        return false;
+      }
+    },
+
+    deleteEntry: async (entryId) => {
+      try {
+        const response = await callFunction<{ id: string }>("deleteProductionEntryFn", { entryId });
+        if (response.error) {
+          toast.error(response.error);
+          return false;
+        }
+        set((state) => ({
+          entries: state.entries.filter((e) => e.id !== entryId),
+        }));
+        toast.success("Registro eliminado");
+        return true;
+      } catch {
+        toast.error("Error al eliminar registro");
         return false;
       }
     },

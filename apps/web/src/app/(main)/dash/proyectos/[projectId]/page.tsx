@@ -1,16 +1,31 @@
 "use client";
 
+import { DataTable } from "@/components/DataTable";
+import { type AnalyticsPeriod, PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
+import { exportToCsv } from "@/lib/csv-export";
+import { formatCLP } from "@/lib/format";
+import type { MOCK_DATA as MockDataType } from "@/lib/mock-data";
 import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProductStore } from "@/stores/product-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
-import type { Product } from "@premade/types";
+import { useVariableStore } from "@/stores/variable-store";
+import type { Product, Variable } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@premade/ui/components/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
 import { Separator } from "@premade/ui/components/separator";
@@ -23,17 +38,15 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
-import { IconArrowLeft, IconBox, IconDots } from "@tabler/icons-react";
+import { IconArrowLeft, IconBox, IconDots, IconDownload } from "@tabler/icons-react";
+import { Loader2 } from "lucide-react";
+import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ProductionDispatchChart } from "../../_components/ActivityCharts";
 import { ProductoDrawer } from "./_components/ProductoDrawer";
-
-const STATUS_CONFIG = {
-  active: { label: "Activo", variant: "default" as const },
-  completed: { label: "Completado", variant: "secondary" as const },
-  paused: { label: "Pausado", variant: "outline" as const },
-};
 
 const PRODUCT_STATUS = {
   active: { label: "Activo", variant: "default" as const },
@@ -55,39 +68,289 @@ export default function ProjectDetailPage() {
   const projectId = params.projectId as string;
 
   const { projects, loading: projectLoading, fetchProjects } = useProjectStore();
-  const { products, loading: productsLoading, fetchProducts, updateProduct } = useProductStore();
+  const { products, loading: productsLoading, fetchProducts, updateProduct, deleteProduct } = useProductStore();
   const { entries: prodEntries, fetchEntries: fetchProdEntries } = useProductionStore();
   const { entries: dispEntries, fetchEntries: fetchDispEntries } = useDispatchStore();
+  const { fetchAllVariablesForProject } = useVariableStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
+  const [allVariables, setAllVariables] = useState<Variable[]>([]);
+  const [mockData, setMockData] = useState<typeof MockDataType | null>(null);
 
-  const project = projects.find((p) => p.id === projectId);
+  const isMockProject = projectId.startsWith("proj-");
+
+  // Lazy-load mock data when visiting a mock project
+  useEffect(() => {
+    if (isMockProject && !mockData) {
+      import("@/lib/mock-data").then((m) => setMockData(m.MOCK_DATA));
+    }
+  }, [isMockProject, mockData]);
+
+  const project = isMockProject
+    ? mockData?.projects.find((p) => p.id === projectId)
+    : projects.find((p) => p.id === projectId);
+
+  const effectiveProducts = useMemo(() => {
+    if (isMockProject) return mockData?.productsByProject.get(projectId) ?? [];
+    return products;
+  }, [isMockProject, projectId, products, mockData]);
+
+  const effectiveVars = useMemo(() => {
+    if (isMockProject) return mockData?.allVariables.filter((v) => v.projectId === projectId) ?? [];
+    return allVariables;
+  }, [isMockProject, projectId, allVariables, mockData]);
+
+  const effectiveProdEntries = useMemo(() => {
+    if (isMockProject) return mockData?.prodEntries.filter((e) => e.projectId === projectId) ?? [];
+    return prodEntries;
+  }, [isMockProject, projectId, prodEntries, mockData]);
+
+  const effectiveDispEntries = useMemo(() => {
+    if (isMockProject) return mockData?.dispEntries.filter((e) => e.projectId === projectId) ?? [];
+    return dispEntries;
+  }, [isMockProject, projectId, dispEntries, mockData]);
 
   useEffect(() => {
-    if (projects.length === 0) {
-      fetchProjects();
-    }
+    if (projects.length === 0) fetchProjects();
   }, [projects.length, fetchProjects]);
 
   useEffect(() => {
-    if (projectId) {
+    if (projectId && !isMockProject) {
       fetchProducts(projectId);
       fetchProdEntries({ projectId });
       fetchDispEntries({ projectId });
     }
-  }, [projectId, fetchProducts, fetchProdEntries, fetchDispEntries]);
+  }, [projectId, isMockProject, fetchProducts, fetchProdEntries, fetchDispEntries]);
 
-  // Project-level KPIs
+  useEffect(() => {
+    if (projectId && !isMockProject && products.length > 0) {
+      fetchAllVariablesForProject(
+        projectId,
+        products.map((p) => p.id)
+      ).then(setAllVariables);
+    }
+  }, [projectId, isMockProject, products, fetchAllVariablesForProject]);
+
+  const filteredProd = useMemo(
+    () => filterByPeriod(effectiveProdEntries, period),
+    [effectiveProdEntries, period]
+  );
+  const filteredDisp = useMemo(
+    () => filterByPeriod(effectiveDispEntries, period),
+    [effectiveDispEntries, period]
+  );
+
+  const varNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const v of effectiveVars) map[v.id] = v.name;
+    return map;
+  }, [effectiveVars]);
+
+  const productNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const p of effectiveProducts) map[p.id] = p.name;
+    return map;
+  }, [effectiveProducts]);
+
+  // ── CSV export handlers ──
+  const handleExportProduction = useCallback(() => {
+    exportToCsv(
+      `produccion-${project?.code ?? projectId}`,
+      ["Fecha", "Producto", "Variable", "Cuadrilla", "Cantidad", "Notas"],
+      filteredProd.map((e) => [
+        e.date,
+        productNameMap[e.productId] ?? e.productId,
+        varNameMap[e.variableId] ?? e.variableId,
+        e.crewId ?? "",
+        String(e.quantity),
+        e.notes ?? "",
+      ])
+    );
+  }, [filteredProd, project, projectId, productNameMap, varNameMap]);
+
+  const handleExportDispatch = useCallback(() => {
+    exportToCsv(
+      `despachos-${project?.code ?? projectId}`,
+      ["Fecha", "Producto", "Variable", "Destino", "Cantidad", "N° Guía", "Facturado"],
+      filteredDisp.map((e) => [
+        e.date,
+        productNameMap[e.productId] ?? e.productId,
+        varNameMap[e.variableId] ?? e.variableId,
+        e.destination ?? "",
+        String(e.quantity),
+        e.guideNumber ?? "",
+        e.invoiced ? "Sí" : "No",
+      ])
+    );
+  }, [filteredDisp, project, projectId, productNameMap, varNameMap]);
+
+  // ── KPIs ──
   const projectKpis = useMemo(() => {
-    const totalProd = prodEntries.reduce((sum, e) => sum + e.quantity, 0);
-    const totalDisp = dispEntries.reduce((sum, e) => sum + e.quantity, 0);
+    const totalProd = filteredProd.reduce((sum, e) => sum + e.quantity, 0);
+    const totalDisp = filteredDisp.reduce((sum, e) => sum + e.quantity, 0);
+
+    const varM2Map = new Map<string, number>();
+    for (const v of effectiveVars) if (v.m2) varM2Map.set(v.id, v.m2);
+    let m2Prod = 0;
+    for (const e of filteredProd) m2Prod += e.quantity * (varM2Map.get(e.variableId) ?? 0);
+    let m2Disp = 0;
+    for (const e of filteredDisp) m2Disp += e.quantity * (varM2Map.get(e.variableId) ?? 0);
+
+    const productPriceMap = new Map<string, number>();
+    for (const p of effectiveProducts) if (p.price) productPriceMap.set(p.id, p.price);
+    const varPriceMap = new Map<string, number>();
+    for (const v of effectiveVars) if (v.price) varPriceMap.set(v.id, v.price);
+    function getPrice(entry: { variableId: string; productId: string }) {
+      return varPriceMap.get(entry.variableId) ?? productPriceMap.get(entry.productId) ?? 0;
+    }
+
+    const invoicedDisp = filteredDisp.filter((e) => e.invoiced);
+    let totalInvoicedValue = 0;
+    for (const e of invoicedDisp) totalInvoicedValue += e.quantity * getPrice(e);
+
+    const varCostMap = new Map<string, number>();
+    for (const v of effectiveVars) if (v.unitCost) varCostMap.set(v.id, v.unitCost);
+    let fabCost = 0;
+    for (const e of filteredProd) fabCost += e.quantity * (varCostMap.get(e.variableId) ?? 0);
+
     return {
       totalProducido: totalProd,
       totalDespachado: totalDisp,
       stock: totalProd - totalDisp,
+      m2Prod: Math.round(m2Prod * 10) / 10,
+      m2Disp: Math.round(m2Disp * 10) / 10,
+      totalInvoicedValue,
+      fabCost,
     };
-  }, [prodEntries, dispEntries]);
+  }, [filteredProd, filteredDisp, effectiveVars, effectiveProducts]);
+
+  // ── Casas fabricadas ──
+  const casasFabricadas = useMemo(() => {
+    const prodByVar = new Map<string, number>();
+    for (const e of filteredProd)
+      prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
+
+    return effectiveProducts.map((product) => {
+      const pVars = effectiveVars.filter(
+        (v) =>
+          v.id.startsWith(`${product.id}-var-`) ||
+          ("productId" in v && (v as { productId: string }).productId === product.id)
+      );
+      const varsForProduct =
+        pVars.length > 0
+          ? pVars
+          : effectiveVars.filter((v) =>
+              filteredProd.some((e) => e.productId === product.id && e.variableId === v.id)
+            );
+
+      if (varsForProduct.length === 0)
+        return {
+          productName: product.name,
+          objective: product.quantity,
+          fabricadas: 0,
+          porcentaje: 0,
+        };
+
+      let minCasas = Number.POSITIVE_INFINITY;
+      for (const v of varsForProduct) {
+        const produced = prodByVar.get(v.id) ?? 0;
+        const casas = v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0;
+        minCasas = Math.min(minCasas, casas);
+      }
+      if (minCasas === Number.POSITIVE_INFINITY) minCasas = 0;
+
+      const pct = product.quantity > 0 ? Math.round((minCasas / product.quantity) * 100) : 0;
+      return {
+        productName: product.name,
+        objective: product.quantity,
+        fabricadas: minCasas,
+        porcentaje: pct,
+      };
+    });
+  }, [filteredProd, effectiveProducts, effectiveVars]);
+
+  const totalCasasFab = casasFabricadas.reduce((s, r) => s + r.fabricadas, 0);
+  const totalCasasObj = casasFabricadas.reduce((s, r) => s + r.objective, 0);
+
+  // ── Products DataTable columns ──
+  const productColumns = useMemo<ColumnDef<Product, unknown>[]>(
+    () => [
+      { accessorKey: "name", header: "Nombre" },
+      {
+        accessorKey: "code",
+        header: "Código",
+        cell: ({ row }) => <span className="text-gray-600">{row.original.code}</span>,
+      },
+      { accessorKey: "quantity", header: "Cantidad" },
+      {
+        accessorKey: "status",
+        header: "Estado",
+        cell: ({ row }) => {
+          const pStatus = PRODUCT_STATUS[row.original.status];
+          return <Badge variant={pStatus.variant}>{pStatus.label}</Badge>;
+        },
+      },
+      {
+        id: "actions",
+        header: () => <span className="text-right block">Acciones</span>,
+        cell: ({ row }) => {
+          const product = row.original;
+          return (
+            <div className="text-right">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 cursor-pointer"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <IconDots className="size-4 text-gray-500" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleEdit(product);
+                    }}
+                  >
+                    Editar
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleStatus(product);
+                    }}
+                  >
+                    {product.status === "active" ? "Marcar completado" : "Reactivar"}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="cursor-pointer text-red-600 focus:text-red-600"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeleteTarget(product);
+                    }}
+                  >
+                    🗑 Eliminar
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          );
+        },
+        enableSorting: false,
+      },
+    ],
+    []
+  );
 
   function handleCreate() {
     setEditingProduct(null);
@@ -107,13 +370,24 @@ export default function ProjectDetailPage() {
     });
   }
 
+  async function handleDeleteProduct() {
+    if (!deleteTarget) return;
+    setDeleteSubmitting(true);
+    await deleteProduct(projectId, deleteTarget.id);
+    setDeleteSubmitting(false);
+    setDeleteTarget(null);
+  }
+
   if (projectLoading && !project) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-8 w-64" />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={`kpi-skeleton-${i}`} className="rounded-xl border border-gray-200 p-4 space-y-2">
+            <div
+              key={`kpi-skeleton-${i}`}
+              className="rounded-xl border border-gray-200 p-4 space-y-2"
+            >
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-8 w-16" />
             </div>
@@ -138,8 +412,6 @@ export default function ProjectDetailPage() {
     );
   }
 
-  const statusCfg = STATUS_CONFIG[project.status];
-
   return (
     <div className="space-y-6">
       {/* Breadcrumb */}
@@ -155,12 +427,10 @@ export default function ProjectDetailPage() {
         <span className="font-semibold text-gray-900">{project.name}</span>
       </div>
 
-      {/* Header */}
       <div className="flex items-center gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">{project.name}</h1>
       </div>
 
-      {/* Project info row */}
       <div className="flex flex-wrap items-center gap-6 text-sm">
         <span className="font-semibold text-gray-500">
           Código: <span className="text-gray-900">{project.code}</span>
@@ -173,13 +443,9 @@ export default function ProjectDetailPage() {
         </span>
       </div>
 
-      
-
-     
-
       <Separator className="bg-gray-200" />
 
-      {/* Products section */}
+      {/* Products section — DataTable */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">Productos</h2>
@@ -194,93 +460,178 @@ export default function ProjectDetailPage() {
               <Skeleton key={`product-skeleton-${i}`} className="h-12 w-full" />
             ))}
           </div>
-        ) : products.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="rounded-full bg-gris p-4 mb-4">
-              <IconBox className="size-8 text-gray-400" />
-            </div>
-            <h3 className="text-lg font-semibold mb-1">Sin productos</h3>
-            <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">
-              Agrega modelos de casa para definir sus paneles y requisitos
-            </p>
-            <Button onClick={handleCreate} className="cursor-pointer">
-              Crear producto
-            </Button>
-          </div>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-gris rounded-xl">
-                <TableHead>Nombre</TableHead>
-                <TableHead>Código</TableHead>
-                <TableHead>Cantidad</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead className="text-right">Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {products.map((product) => {
-                const pStatus = PRODUCT_STATUS[product.status];
-                return (
-                  <TableRow
-                    key={product.id}
-                    className="bg-white hover:bg-gray-100/50 cursor-pointer transition-colors"
-                    onClick={() => handleEdit(product)}
-                  >
-                    <TableCell className="font-semibold">{product.name}</TableCell>
-                    <TableCell className="font-semibold text-gray-600">{product.code}</TableCell>
-                    <TableCell className="font-semibold">{product.quantity}</TableCell>
-                    <TableCell>
-                      <Badge variant={pStatus.variant}>{pStatus.label}</Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8 cursor-pointer"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <IconDots className="size-4 text-gray-500" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            className="cursor-pointer"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleEdit(product);
-                            }}
-                          >
-                            Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="cursor-pointer"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleStatus(product);
-                            }}
-                          >
-                            {product.status === "active" ? "Marcar completado" : "Reactivar"}
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <DataTable
+            columns={productColumns}
+            data={effectiveProducts}
+            showPeriodFilter={false}
+            showSearch={false}
+            onRowClick={(product) => handleEdit(product)}
+            emptyIcon={<IconBox className="size-8 text-gray-400" />}
+            emptyTitle="Sin productos"
+            emptyDescription="Agrega modelos de casa para definir sus paneles y requisitos"
+            emptyAction={
+              <Button onClick={handleCreate} className="cursor-pointer">
+                Crear producto
+              </Button>
+            }
+          />
         )}
-<Separator className="bg-gray-200 mt-10" />
-         {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KpiCard label="Total producido" value={projectKpis.totalProducido} />
-        <KpiCard label="Total despachado" value={projectKpis.totalDespachado} />
-        <KpiCard label="Stock" value={projectKpis.stock} />
-        <KpiCard label="Productos" value={products.length} />
-      </div>
+
+        <Separator className="bg-gray-200 mt-10" />
+
+        {/* Period filter + CSV export + KPI Cards */}
+        <div className="flex items-center justify-between mt-4 mb-3">
+          <h2 className="text-lg font-semibold">Estadísticas</h2>
+          <div className="flex items-center gap-2">
+            {filteredProd.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportProduction}
+                className="cursor-pointer"
+              >
+                <IconDownload className="size-4 mr-1.5" />
+                CSV Producción
+              </Button>
+            )}
+            {filteredDisp.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportDispatch}
+                className="cursor-pointer"
+              >
+                <IconDownload className="size-4 mr-1.5" />
+                CSV Despachos
+              </Button>
+            )}
+            <PeriodFilter period={period} onPeriodChange={setPeriod} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <KpiCard label="Paneles fabricados" value={projectKpis.totalProducido} />
+          <KpiCard label="Paneles despachados" value={projectKpis.totalDespachado} />
+          <KpiCard label="Stock" value={projectKpis.stock} />
+          <KpiCard label="Productos" value={effectiveProducts.length} />
+          {projectKpis.m2Prod > 0 && <KpiCard label="m² producidos" value={projectKpis.m2Prod} />}
+          {projectKpis.m2Disp > 0 && <KpiCard label="m² despachados" value={projectKpis.m2Disp} />}
+          <KpiCard label="Costo fabricación" value={formatCLP(projectKpis.fabCost)} />
+          <KpiCard label="Facturado" value={formatCLP(projectKpis.totalInvoicedValue)} />
+          {totalCasasObj > 0 && (
+            <KpiCard label="Casas fabricadas" value={`${totalCasasFab} / ${totalCasasObj}`} />
+          )}
+        </div>
+
+        {/* Production vs Dispatch Chart */}
+        {(filteredProd.length > 0 || filteredDisp.length > 0) && (
+          <div className="mt-6">
+            <p className="text-sm font-semibold text-gray-500 mb-2">Producción vs Despacho</p>
+            <ProductionDispatchChart prodEntries={filteredProd} dispEntries={filteredDisp} />
+          </div>
+        )}
+
+        {/* Casas fabricadas */}
+        {casasFabricadas.length > 0 &&
+          casasFabricadas.some((r) => r.fabricadas > 0 || r.objective > 0) && (
+            <div className="mt-6">
+              <Separator className="bg-gray-200 mb-4" />
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-sm font-semibold text-gray-500">
+                  Casas fabricadas
+                  <span className="ml-2 text-gray-900">
+                    {totalCasasFab} / {totalCasasObj}
+                  </span>
+                </p>
+              </div>
+
+              <div className="mb-4">
+                <ResponsiveContainer
+                  width="100%"
+                  height={Math.max(100, casasFabricadas.length * 48)}
+                >
+                  <BarChart data={casasFabricadas} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" horizontal={false} />
+                    <XAxis
+                      type="number"
+                      tick={{ fontSize: 10, fill: "#999" }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="productName"
+                      tick={{ fontSize: 11, fill: "#666" }}
+                      tickLine={false}
+                      axisLine={false}
+                      width={140}
+                    />
+                    <Tooltip
+                      content={({ active, payload, label }) => {
+                        if (!active || !payload || payload.length === 0) return null;
+                        return (
+                          <div className="bg-white border border-gray-100 rounded-lg shadow-lg px-3 py-2">
+                            <p className="text-xs font-semibold text-gray-700 mb-1">{label}</p>
+                            {payload.map((entry) => (
+                              <div
+                                key={entry.name}
+                                className="flex items-center gap-2 text-xs font-semibold"
+                              >
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full"
+                                  style={{ backgroundColor: entry.color }}
+                                />
+                                <span className="text-gray-500">{entry.name}</span>
+                                <span className="text-gray-900 ml-auto">{entry.value}</span>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      }}
+                    />
+                    <Bar dataKey="fabricadas" fill="#333" radius={[0, 4, 4, 0]} name="Fabricadas" />
+                    <Bar dataKey="objetivo" fill="#e5e7eb" radius={[0, 4, 4, 0]} name="Objetivo" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-gris rounded-xl">
+                    <TableHead>Producto (casa)</TableHead>
+                    <TableHead className="text-right">Fabricadas</TableHead>
+                    <TableHead className="text-right">Objetivo</TableHead>
+                    <TableHead className="text-right">%</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {casasFabricadas.map((row) => (
+                    <TableRow key={row.productName} className="bg-white hover:bg-gray-100/50">
+                      <TableCell className="font-semibold">{row.productName}</TableCell>
+                      <TableCell className="font-semibold text-right">{row.fabricadas}</TableCell>
+                      <TableCell className="font-semibold text-right text-gray-500">
+                        {row.objective}
+                      </TableCell>
+                      <TableCell className="font-semibold text-right">
+                        <span
+                          className={
+                            row.porcentaje >= 100
+                              ? "text-green-700"
+                              : row.porcentaje >= 50
+                                ? "text-amber-600"
+                                : "text-gray-600"
+                          }
+                        >
+                          {row.porcentaje}%
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
       </div>
 
       <ProductoDrawer
@@ -289,6 +640,26 @@ export default function ProjectDetailPage() {
         product={editingProduct}
         projectId={projectId}
       />
+
+      {/* Delete Product Confirmation */}
+      <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <DialogContent className="max-w-[24rem]">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold">Eliminar producto</DialogTitle>
+            <DialogDescription className="text-sm text-gray-500">
+              ¿Eliminar <span className="font-semibold text-gray-900">{deleteTarget?.name}</span>? Se borrarán todas sus variables. Esta acción no se puede deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)} className="cursor-pointer">
+              Cancelar
+            </Button>
+            <Button variant="destructive" onClick={handleDeleteProduct} disabled={deleteSubmitting} className="cursor-pointer">
+              {deleteSubmitting ? <Loader2 className="size-4 animate-spin" /> : "Eliminar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

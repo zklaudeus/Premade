@@ -19,3 +19,7 @@ export const updateProjectSchema = z.object({
   startDate: z.string().min(1).optional(),
   targetEndDate: z.string().min(1).optional(),
 });
+
+export const deleteProjectSchema = z.object({
+  id: z.string().min(1),
+});

@@ -13,7 +13,7 @@ const sfPro = localFont({
 });
 
 export const metadata = {
-  title: "Premade — Gestión de Producción",
+  title: "Premad — Gestión de Producción",
   description:
     "Sistema de gestión de producción, KPIs y facturación para empresas de prefabricados.",
 };

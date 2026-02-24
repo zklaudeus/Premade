@@ -7,6 +7,7 @@ import { devtools } from "zustand/middleware";
 interface CrewStore {
   crews: Crew[];
   loading: boolean;
+  error: string | null;
   fetchCrews: () => Promise<void>;
   createCrew: (data: CreateCrewRequest) => Promise<boolean>;
   updateCrew: (data: UpdateCrewRequest) => Promise<boolean>;
@@ -17,18 +18,22 @@ export const useCrewStore = create<CrewStore>()(
   devtools((set, get) => ({
     crews: [],
     loading: false,
+    error: null,
 
     fetchCrews: async () => {
-      set({ loading: true });
+      set({ loading: true, error: null });
       try {
         const response = await callFunction<Crew[]>("getCrewsFn");
         if (response.error) {
           toast.error(response.error);
+          set({ error: response.error });
           return;
         }
         set({ crews: response.data ?? [] });
       } catch {
-        toast.error("Error al cargar cuadrillas");
+        const msg = "Error al cargar cuadrillas";
+        toast.error(msg);
+        set({ error: msg });
       } finally {
         set({ loading: false });
       }

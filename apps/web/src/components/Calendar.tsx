@@ -16,17 +16,25 @@ import {
   subMonths,
 } from "date-fns";
 import { es } from "date-fns/locale";
+import Image from "next/image";
 import { useState } from "react";
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+
+export interface DayActivity {
+  production: number;
+  dispatch: number;
+}
 
 interface CalendarProps {
   onDayClick?: (date: Date) => void;
   /** Dates that have activity (production/dispatch) — shown as dots */
   activityDates?: Set<string>;
+  /** Per-day production/dispatch counts for icon display */
+  dayActivityMap?: Map<string, DayActivity>;
 }
 
-export function Calendar({ onDayClick, activityDates }: CalendarProps) {
+export function Calendar({ onDayClick, activityDates, dayActivityMap }: CalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
 
@@ -68,6 +76,7 @@ export function Calendar({ onDayClick, activityDates }: CalendarProps) {
           <button
             type="button"
             onClick={handlePrev}
+            aria-label="Mes anterior"
             className="size-8 flex items-center justify-center rounded-lg hover:bg-gris transition-colors cursor-pointer"
           >
             <IconChevronLeft className="size-4 text-gray-500" />
@@ -75,6 +84,7 @@ export function Calendar({ onDayClick, activityDates }: CalendarProps) {
           <button
             type="button"
             onClick={handleNext}
+            aria-label="Mes siguiente"
             className="size-8 flex items-center justify-center rounded-lg hover:bg-gris transition-colors cursor-pointer"
           >
             <IconChevronRight className="size-4 text-gray-500" />
@@ -94,10 +104,7 @@ export function Calendar({ onDayClick, activityDates }: CalendarProps) {
         {/* Weekday headers */}
         <div className="grid grid-cols-7 bg-gris">
           {WEEKDAYS.map((day) => (
-            <div
-              key={day}
-              className="py-2 text-center text-xs font-semibold text-gray-500"
-            >
+            <div key={day} className="py-2 text-center text-xs font-semibold text-gray-500">
               {day}
             </div>
           ))}
@@ -111,6 +118,7 @@ export function Calendar({ onDayClick, activityDates }: CalendarProps) {
             const selected = selectedDate && isSameDay(day, selectedDate);
             const dateKey = format(day, "yyyy-MM-dd");
             const hasActivity = activityDates?.has(dateKey);
+            const dayAct = dayActivityMap?.get(dateKey);
 
             return (
               <button
@@ -136,9 +144,36 @@ export function Calendar({ onDayClick, activityDates }: CalendarProps) {
                 >
                   {format(day, "d")}
                 </span>
-                {hasActivity && inMonth && (
-                  <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 flex gap-0.5">
-                    <span className="size-1.5 rounded-full bg-blue-500" />
+                {hasActivity && inMonth && dayAct && (
+                  <div className="absolute bottom-0.5 left-1 right-1 flex items-center justify-center gap-1.5">
+                    {dayAct.production > 0 && (
+                      <div className="flex items-center gap-0.5">
+                        <Image
+                          src="/produccion.png"
+                          alt="Producción"
+                          width={14}
+                          height={14}
+                          className="shrink-0"
+                        />
+                        <span className="text-[10px] font-semibold text-gray-500">
+                          {dayAct.production}
+                        </span>
+                      </div>
+                    )}
+                    {dayAct.dispatch > 0 && (
+                      <div className="flex items-center gap-0.5">
+                        <Image
+                          src="/despacho.png"
+                          alt="Despacho"
+                          width={14}
+                          height={14}
+                          className="shrink-0"
+                        />
+                        <span className="text-[10px] font-semibold text-gray-500">
+                          {dayAct.dispatch}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
               </button>

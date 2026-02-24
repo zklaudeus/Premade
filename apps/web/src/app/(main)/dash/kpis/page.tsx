@@ -1,5 +1,6 @@
 "use client";
 
+import { DataTable } from "@/components/DataTable";
 import { formatCLP } from "@/lib/format";
 import {
   aggregateProductionByWeek,
@@ -9,12 +10,13 @@ import {
   calculateStock,
   cumulativeProduction,
 } from "@/lib/kpi-calculations";
+import { callFunction } from "@/lib/firebase/functions";
 import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProductStore } from "@/stores/product-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
-import type { Variable } from "@premade/types";
+import type { Product, Variable } from "@premade/types";
 import { Card, CardContent } from "@premade/ui/components/card";
 import { Progress } from "@premade/ui/components/progress";
 import {
@@ -25,15 +27,8 @@ import {
   SelectValue,
 } from "@premade/ui/components/select";
 import { Skeleton } from "@premade/ui/components/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@premade/ui/components/table";
 import { IconChartBar } from "@tabler/icons-react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { format as formatDate, parseISO } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -48,6 +43,16 @@ import {
   YAxis,
 } from "recharts";
 
+interface StockRow {
+  variableId: string;
+  variableName: string;
+  produced: number;
+  dispatched: number;
+  stock: number;
+  required: number;
+  percentage: number;
+}
+
 export default function KPIsPage() {
   const { projects, fetchProjects } = useProjectStore();
   const { products, fetchProducts } = useProductStore();
@@ -55,32 +60,72 @@ export default function KPIsPage() {
   const { entries: productionEntries, fetchEntries: fetchProduction } = useProductionStore();
   const { entries: dispatchEntries, fetchEntries: fetchDispatch } = useDispatchStore();
 
-  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("all");
   const [allVariables, setAllVariables] = useState<Variable[]>([]);
   const [loadingData, setLoadingData] = useState(false);
+
+  const isAllProjects = selectedProjectId === "all";
 
   useEffect(() => {
     fetchProjects();
   }, [fetchProjects]);
 
-  // When project changes, load all related data
   useEffect(() => {
-    if (!selectedProjectId) return;
-
     async function loadProjectData() {
       setLoadingData(true);
-      await fetchProducts(selectedProjectId);
-      await fetchProduction({ projectId: selectedProjectId });
-      await fetchDispatch({ projectId: selectedProjectId });
+      if (isAllProjects) {
+        // Fetch ALL entries (no filter)
+        await Promise.all([fetchProduction(), fetchDispatch()]);
+      } else {
+        await Promise.all([
+          fetchProducts(selectedProjectId),
+          fetchProduction({ projectId: selectedProjectId }),
+          fetchDispatch({ projectId: selectedProjectId }),
+        ]);
+      }
       setLoadingData(false);
     }
 
     loadProjectData();
-  }, [selectedProjectId, fetchProducts, fetchProduction, fetchDispatch]);
+  }, [selectedProjectId, isAllProjects, fetchProducts, fetchProduction, fetchDispatch]);
 
-  // Load variables for all products
   useEffect(() => {
-    if (!selectedProjectId || products.length === 0) {
+    if (isAllProjects) {
+      // Load all variables across all projects
+      if (projects.length === 0) {
+        setAllVariables([]);
+        return;
+      }
+      async function loadAllVars() {
+        try {
+          const productResults = await Promise.all(
+            projects.map((project) =>
+              callFunction<Product[]>("getProductsByProjectFn", {
+                projectId: project.id,
+              }).then((resp) => ({ projectId: project.id, products: resp.data ?? [] })),
+            ),
+          );
+          const varRequests: Array<{ projectId: string; productId: string }> = [];
+          for (const { projectId, products: prods } of productResults) {
+            for (const product of prods) {
+              varRequests.push({ projectId, productId: product.id });
+            }
+          }
+          const varResults = await Promise.all(
+            varRequests.map((req) =>
+              callFunction<Variable[]>("getVariablesByProductFn", req).then((resp) => resp.data ?? []),
+            ),
+          );
+          setAllVariables(varResults.flat());
+        } catch {
+          setAllVariables([]);
+        }
+      }
+      loadAllVars();
+      return;
+    }
+
+    if (products.length === 0) {
       setAllVariables([]);
       return;
     }
@@ -92,14 +137,16 @@ export default function KPIsPage() {
     }
 
     loadAllVariables();
-  }, [selectedProjectId, products, fetchAllVariablesForProject]);
+  }, [selectedProjectId, isAllProjects, projects, products, fetchAllVariablesForProject]);
 
   const selectedProject = useMemo(
     () => projects.find((p) => p.id === selectedProjectId),
     [projects, selectedProjectId]
   );
 
-  const totalHouses = selectedProject?.totalHouses ?? 0;
+  const totalHouses = isAllProjects
+    ? projects.reduce((sum, p) => sum + (p.totalHouses ?? 0), 0)
+    : selectedProject?.totalHouses ?? 0;
 
   const equivalentHouses = useMemo(
     () => calculateEquivalentHouses(productionEntries, allVariables, totalHouses),
@@ -131,45 +178,68 @@ export default function KPIsPage() {
     [productionEntries]
   );
 
-  // Week production total
   const weekProductionTotal = useMemo(() => {
     if (weeklyData.length === 0) return 0;
     return weeklyData[weeklyData.length - 1]?.quantity ?? 0;
   }, [weeklyData]);
 
-  if (!selectedProjectId) {
-    return (
-      <div>
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight">KPIs</h1>
-        </div>
+  // ── Additional KPIs ──
+  const dailyRate = useMemo(() => {
+    if (productionEntries.length === 0) return 0;
+    const uniqueDays = new Set(productionEntries.map((e) => e.date));
+    const total = productionEntries.reduce((s, e) => s + e.quantity, 0);
+    return uniqueDays.size > 0 ? Math.round(total / uniqueDays.size) : 0;
+  }, [productionEntries]);
 
-        <div className="mb-6">
-          <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-            <SelectTrigger variant="gris" className="w-[18rem]">
-              <SelectValue placeholder="Seleccionar proyecto" />
-            </SelectTrigger>
-            <SelectContent>
-              {projects.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+  const deliveryRate = useMemo(() => {
+    const totalProd = productionEntries.reduce((s, e) => s + e.quantity, 0);
+    const totalDisp = dispatchEntries.reduce((s, e) => s + e.quantity, 0);
+    if (totalProd === 0) return 0;
+    return Math.round((totalDisp / totalProd) * 100);
+  }, [productionEntries, dispatchEntries]);
 
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="rounded-full bg-gris p-4 mb-4">
-            <IconChartBar className="size-8 text-gray-400" />
+  // Stock table columns
+  const stockColumns = useMemo<ColumnDef<StockRow, unknown>[]>(
+    () => [
+      { accessorKey: "variableName", header: "Variable" },
+      {
+        accessorKey: "produced",
+        header: "Producido",
+        cell: ({ row }) => <span className="text-gray-600">{row.original.produced}</span>,
+      },
+      {
+        accessorKey: "dispatched",
+        header: "Despachado",
+        cell: ({ row }) => <span className="text-gray-600">{row.original.dispatched}</span>,
+      },
+      {
+        accessorKey: "stock",
+        header: "Stock",
+        cell: ({ row }) => (
+          <span className={row.original.stock < 0 ? "text-red-600" : ""}>{row.original.stock}</span>
+        ),
+      },
+      {
+        accessorKey: "required",
+        header: "Requerido",
+        cell: ({ row }) => <span className="text-gray-600">{row.original.required}</span>,
+      },
+      {
+        accessorKey: "percentage",
+        header: "% Avance",
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2">
+            <Progress value={row.original.percentage} className="h-2 w-20" />
+            <span className="text-xs font-semibold text-gray-500">{row.original.percentage}%</span>
           </div>
-          <h3 className="text-lg font-semibold mb-1">Selecciona un proyecto</h3>
-          <p className="text-sm text-gray-500 max-w-[20rem]">
-            Elige un proyecto para ver sus indicadores de producción
-          </p>
-        </div>
-      </div>
-    );
+        ),
+      },
+    ],
+    []
+  );
+
+  if (!selectedProjectId) {
+    return null;
   }
 
   if (loadingData) {
@@ -182,7 +252,7 @@ export default function KPIsPage() {
           <Skeleton className="h-10 w-[18rem]" />
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          {Array.from({ length: 4 }).map((_, i) => (
+          {Array.from({ length: 6 }).map((_, i) => (
             <Card key={`sk-${i}`}>
               <CardContent className="pt-4 space-y-2">
                 <Skeleton className="h-4 w-24" />
@@ -213,6 +283,7 @@ export default function KPIsPage() {
             <SelectValue placeholder="Seleccionar proyecto" />
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value="all">Todos los proyectos</SelectItem>
             {projects.map((p) => (
               <SelectItem key={p.id} value={p.id}>
                 {p.name}
@@ -256,11 +327,28 @@ export default function KPIsPage() {
             <span className="text-2xl font-semibold">{weekProductionTotal}</span>
           </CardContent>
         </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <p className="text-sm text-gray-500 font-semibold">Tasa diaria promedio</p>
+            <div className="flex items-center gap-1 mt-1">
+              <span className="text-2xl font-semibold">{dailyRate}</span>
+              <span className="text-sm text-gray-400 font-semibold">uds/día</span>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <p className="text-sm text-gray-500 font-semibold">Tasa despacho</p>
+            <div className="mt-1">
+              <span className="text-2xl font-semibold">{deliveryRate}%</span>
+              <Progress value={deliveryRate} className="h-2 mt-2" />
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Charts */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        {/* Bar Chart — Production per week */}
         <Card>
           <CardContent className="pt-4">
             <p className="text-sm text-gray-500 font-semibold mb-4">Producción por semana</p>
@@ -283,7 +371,6 @@ export default function KPIsPage() {
           </CardContent>
         </Card>
 
-        {/* Line Chart — Cumulative production */}
         <Card>
           <CardContent className="pt-4">
             <p className="text-sm text-gray-500 font-semibold mb-4">Producción acumulada</p>
@@ -330,47 +417,33 @@ export default function KPIsPage() {
         </Card>
       </div>
 
-      {/* Stock Table */}
+      {/* Stock Table — DataTable with CSV export */}
       <div className="mb-8">
         <h2 className="text-xl font-semibold mb-4">Stock por variable</h2>
-        {stockData.length === 0 ? (
-          <p className="text-sm text-gray-500">Sin variables registradas</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-gris rounded-xl">
-                <TableHead>Variable</TableHead>
-                <TableHead>Producido</TableHead>
-                <TableHead>Despachado</TableHead>
-                <TableHead>Stock</TableHead>
-                <TableHead>Requerido</TableHead>
-                <TableHead>% Avance</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {stockData.map((row) => (
-                <TableRow
-                  key={row.variableId}
-                  className="bg-white hover:bg-gray-100/50 transition-colors"
-                >
-                  <TableCell className="font-semibold">{row.variableName}</TableCell>
-                  <TableCell className="font-semibold text-gray-600">{row.produced}</TableCell>
-                  <TableCell className="font-semibold text-gray-600">{row.dispatched}</TableCell>
-                  <TableCell className="font-semibold">
-                    <span className={row.stock < 0 ? "text-red-600" : ""}>{row.stock}</span>
-                  </TableCell>
-                  <TableCell className="font-semibold text-gray-600">{row.required}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <Progress value={row.percentage} className="h-2 w-20" />
-                      <span className="text-xs font-semibold text-gray-500">{row.percentage}%</span>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
+        <DataTable
+          columns={stockColumns}
+          data={stockData}
+          showPeriodFilter={false}
+          showSearch={false}
+          csvExport={{
+            filename: `stock-${isAllProjects ? "global" : selectedProject?.code ?? "proyecto"}`,
+            headers: ["Variable", "Producido", "Despachado", "Stock", "Requerido", "% Avance"],
+            rowMapper: (row) => {
+              const r = row as StockRow;
+              return [
+                r.variableName,
+                String(r.produced),
+                String(r.dispatched),
+                String(r.stock),
+                String(r.required),
+                `${r.percentage}%`,
+              ];
+            },
+          }}
+          emptyIcon={<IconChartBar className="size-8 text-gray-400" />}
+          emptyTitle="Sin variables registradas"
+          emptyDescription="Agrega productos y variables al proyecto para ver stock"
+        />
       </div>
 
       {/* Progress by product */}
@@ -391,7 +464,6 @@ export default function KPIsPage() {
                 )
               );
 
-              // Simple progress: average of variable percentages
               const relatedStock = stockData.filter((s) =>
                 productVars.some((v) => v.id === s.variableId)
               );

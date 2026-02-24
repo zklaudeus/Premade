@@ -9,13 +9,7 @@ const isWin = process.platform === "win32";
 // 1. Spawn firebase emulators
 const emulators = spawn(
   isWin ? "firebase.cmd" : "firebase",
-  [
-    "emulators:start",
-    "--only",
-    "auth,firestore,functions",
-    "--import=./data",
-    "--export-on-exit",
-  ],
+  ["emulators:start", "--only", "auth,firestore,functions", "--import=./data", "--export-on-exit"],
   { stdio: "inherit", shell: true }
 );
 

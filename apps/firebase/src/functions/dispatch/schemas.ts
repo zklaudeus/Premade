@@ -1,14 +1,18 @@
 import { z } from "zod";
 
+const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha debe tener formato YYYY-MM-DD");
+
 export const createDispatchEntrySchema = z.object({
   projectId: z.string().min(1),
   productId: z.string().min(1),
   variableId: z.string().min(1),
-  date: z.string().min(1),
+  date: dateStr,
   quantity: z.number().positive("Debe ser mayor a 0"),
   dispatchMode: z.enum(["complete", "panels"]).optional().default("panels"),
   housesDispatched: z.number().optional(),
   destination: z.string().optional(),
+  guideNumber: z.string().optional(),
+  invoiced: z.boolean().optional().default(false),
   notes: z.string().optional(),
 });
 
@@ -20,12 +24,27 @@ const bulkDispatchItem = z.object({
 export const bulkCreateDispatchSchema = z.object({
   projectId: z.string().min(1),
   productId: z.string().min(1),
-  date: z.string().min(1),
+  date: dateStr,
   mode: z.enum(["complete", "panels"]),
   houses: z.number().positive().optional(),
   items: z.array(bulkDispatchItem).optional(),
   destination: z.string().optional(),
+  guideNumber: z.string().optional(),
+  invoiced: z.boolean().optional().default(false),
   notes: z.string().optional(),
+});
+
+export const updateDispatchEntrySchema = z.object({
+  entryId: z.string().min(1),
+  quantity: z.number().positive("Debe ser mayor a 0").optional(),
+  destination: z.string().optional(),
+  guideNumber: z.string().optional(),
+  invoiced: z.boolean().optional(),
+  notes: z.string().optional(),
+});
+
+export const deleteDispatchEntrySchema = z.object({
+  entryId: z.string().min(1),
 });
 
 export const getDispatchEntriesSchema = z.object({

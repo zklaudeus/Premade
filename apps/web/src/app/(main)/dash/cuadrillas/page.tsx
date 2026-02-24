@@ -1,5 +1,6 @@
 "use client";
 
+import { DataTable } from "@/components/DataTable";
 import { useCrewStore } from "@/stores/crew-store";
 import type { Crew } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
@@ -12,16 +13,9 @@ import {
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
 import { Skeleton } from "@premade/ui/components/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@premade/ui/components/table";
 import { IconDots, IconUsers } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { useEffect, useMemo, useState } from "react";
 import { CuadrillaDialog } from "./_components/CuadrillaDialog";
 import { DeleteCuadrillaDialog } from "./_components/DeleteCuadrillaDialog";
 
@@ -61,6 +55,79 @@ export default function CuadrillasPage() {
     setDeleteDialogOpen(true);
   }
 
+  const columns = useMemo<ColumnDef<Crew, unknown>[]>(
+    () => [
+      {
+        accessorKey: "name",
+        header: "Nombre",
+      },
+      {
+        accessorKey: "status",
+        header: "Estado",
+        cell: ({ row }) => {
+          const status = STATUS_CONFIG[row.original.status] ?? STATUS_CONFIG.active;
+          return <Badge variant={status.variant}>{status.label}</Badge>;
+        },
+      },
+      {
+        id: "actions",
+        header: () => <span className="text-right block">Acciones</span>,
+        cell: ({ row }) => {
+          const crew = row.original;
+          return (
+            <div className="text-right">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Acciones de cuadrilla"
+                    className="size-8 cursor-pointer"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <IconDots className="size-4 text-gray-500" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleEdit(crew);
+                    }}
+                  >
+                    Editar
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleStatus(crew);
+                    }}
+                  >
+                    {crew.status === "active" ? "Desactivar" : "Activar"}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="cursor-pointer text-red-600 focus:text-red-600"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteClick(crew);
+                    }}
+                  >
+                    Eliminar
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          );
+        },
+        enableSorting: false,
+      },
+    ],
+    []
+  );
+
   if (loading) {
     return (
       <div>
@@ -86,73 +153,28 @@ export default function CuadrillasPage() {
         </Button>
       </div>
 
-      {crews.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="rounded-full bg-gris p-4 mb-4">
-            <IconUsers className="size-8 text-gray-400" />
-          </div>
-          <h3 className="text-lg font-semibold mb-1">Sin cuadrillas</h3>
-          <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">
-            Crea tu primera cuadrilla para asignar producción
-          </p>
+      <DataTable
+        columns={columns}
+        data={crews}
+        showPeriodFilter={false}
+        showSearch={false}
+        csvExport={{
+          filename: "cuadrillas",
+          headers: ["Nombre", "Estado"],
+          rowMapper: (row) => {
+            const c = row as Crew;
+            return [c.name, c.status === "active" ? "Activa" : "Inactiva"];
+          },
+        }}
+        emptyIcon={<IconUsers className="size-8 text-gray-400" />}
+        emptyTitle="Sin cuadrillas"
+        emptyDescription="Crea tu primera cuadrilla para asignar producción"
+        emptyAction={
           <Button onClick={handleCreate} className="cursor-pointer">
             Crear cuadrilla
           </Button>
-        </div>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-gris rounded-xl">
-              <TableHead>Nombre</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {crews.map((crew) => {
-              const status = STATUS_CONFIG[crew.status] ?? STATUS_CONFIG.active;
-              return (
-                <TableRow key={crew.id} className="bg-white hover:bg-gray-100/50 transition-colors">
-                  <TableCell className="font-semibold">{crew.name}</TableCell>
-                  <TableCell>
-                    <Badge variant={status.variant}>{status.label}</Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="size-8 cursor-pointer">
-                          <IconDots className="size-4 text-gray-500" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          className="cursor-pointer"
-                          onClick={() => handleEdit(crew)}
-                        >
-                          Editar
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="cursor-pointer"
-                          onClick={() => handleToggleStatus(crew)}
-                        >
-                          {crew.status === "active" ? "Desactivar" : "Activar"}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className="cursor-pointer text-red-600 focus:text-red-600"
-                          onClick={() => handleDeleteClick(crew)}
-                        >
-                          Eliminar
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      )}
+        }
+      />
 
       <CuadrillaDialog open={dialogOpen} onOpenChange={setDialogOpen} crew={editingCrew} />
 

@@ -29,7 +29,7 @@ async function seedUser() {
   }
 
   // Check if user already exists
-  const listRes = await fetch(
+  const _listRes = await fetch(
     `${AUTH_URL}/identitytoolkit.googleapis.com/v1/projects/premad-e743b/accounts:lookup`,
     {
       method: "POST",

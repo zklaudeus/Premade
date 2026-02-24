@@ -1,5 +1,6 @@
 "use client";
 
+import { DataTable } from "@/components/DataTable";
 import { formatCLP } from "@/lib/format";
 import { useBillingStore } from "@/stores/billing-store";
 import { useCrewStore } from "@/stores/crew-store";
@@ -16,6 +17,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@premade/ui/components/dialog";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+} from "@premade/ui/components/drawer";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,7 +47,8 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
-import { IconDots, IconReceipt } from "@tabler/icons-react";
+import { IconDots, IconPrinter, IconReceipt } from "@tabler/icons-react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -51,7 +59,7 @@ const STATUS_CONFIG = {
 } as const satisfies Record<string, { label: string; className: string }>;
 
 export default function FacturacionPage() {
-  const { entries, loading, generating, fetchEntries, generateReport, updateStatus } =
+  const { entries, loading, generating, fetchEntries, generateReport, updateStatus, deleteEntry } =
     useBillingStore();
   const { projects, fetchProjects } = useProjectStore();
   const { crews, fetchCrews } = useCrewStore();
@@ -71,9 +79,12 @@ export default function FacturacionPage() {
   // Status change confirmation
   const [confirmAction, setConfirmAction] = useState<{
     id: string;
-    status: string;
+    status: "draft" | "approved" | "paid";
     label: string;
   } | null>(null);
+
+  // Delete confirmation
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchProjects();
@@ -111,12 +122,10 @@ export default function FacturacionPage() {
       endDate: genEndDate,
     });
     if (success) {
-      // Refresh list
       const filters: Record<string, string> = {};
       if (projectFilter && projectFilter !== "all") filters.projectId = projectFilter;
       if (crewFilter && crewFilter !== "all") filters.crewId = crewFilter;
       fetchEntries(filters);
-      // Reset form
       setGenProjectId("");
       setGenCrewId("");
       setGenStartDate("");
@@ -124,10 +133,145 @@ export default function FacturacionPage() {
     }
   }
 
-  async function handleUpdateStatus(id: string, status: string) {
+  async function handleUpdateStatus(id: string, status: "draft" | "approved" | "paid") {
     await updateStatus(id, status);
     setConfirmAction(null);
   }
+
+  async function handleDelete(id: string) {
+    await deleteEntry(id);
+    setDeleteConfirmId(null);
+  }
+
+  const columns = useMemo<ColumnDef<BillingEntry, unknown>[]>(
+    () => [
+      {
+        accessorKey: "projectId",
+        header: "Proyecto",
+        cell: ({ row }) => projectMap[row.original.projectId] ?? row.original.projectId,
+      },
+      {
+        accessorKey: "crewId",
+        header: "Cuadrilla",
+        cell: ({ row }) => (
+          <span className="text-gray-600">
+            {crewMap[row.original.crewId] ?? row.original.crewId}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "period",
+        header: "Período",
+        cell: ({ row }) => <span className="text-gray-600">{row.original.period}</span>,
+      },
+      {
+        accessorKey: "totalAmount",
+        header: "Total",
+        cell: ({ row }) => formatCLP(row.original.totalAmount),
+      },
+      {
+        accessorKey: "status",
+        header: "Estado",
+        cell: ({ row }) => {
+          const status = STATUS_CONFIG[row.original.status] ?? STATUS_CONFIG.draft;
+          return <Badge className={status.className}>{status.label}</Badge>;
+        },
+      },
+      {
+        id: "actions",
+        header: () => <span className="text-right block">Acciones</span>,
+        cell: ({ row }) => {
+          const entry = row.original;
+          return (
+            <div className="text-right">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 cursor-pointer"
+                    aria-label="Acciones del informe"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <IconDots className="size-4 text-gray-500" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedEntry(entry);
+                    }}
+                  >
+                    Ver detalle
+                  </DropdownMenuItem>
+                  {entry.status === "draft" && (
+                    <DropdownMenuItem
+                      className="cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmAction({
+                          id: entry.id,
+                          status: "approved",
+                          label: "aprobar",
+                        });
+                      }}
+                    >
+                      Aprobar
+                    </DropdownMenuItem>
+                  )}
+                  {entry.status === "approved" && (
+                    <DropdownMenuItem
+                      className="cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmAction({
+                          id: entry.id,
+                          status: "paid",
+                          label: "marcar como pagado",
+                        });
+                      }}
+                    >
+                      Marcar pagado
+                    </DropdownMenuItem>
+                  )}
+                  {entry.status === "approved" && (
+                    <DropdownMenuItem
+                      className="cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmAction({
+                          id: entry.id,
+                          status: "draft",
+                          label: "revertir a borrador",
+                        });
+                      }}
+                    >
+                      Revertir a borrador
+                    </DropdownMenuItem>
+                  )}
+                  {entry.status !== "paid" && (
+                    <DropdownMenuItem
+                      className="cursor-pointer text-red-600"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteConfirmId(entry.id);
+                      }}
+                    >
+                      Eliminar
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          );
+        },
+        enableSorting: false,
+      },
+    ],
+    [projectMap, crewMap]
+  );
 
   if (loading && entries.length === 0) {
     return (
@@ -221,169 +365,93 @@ export default function FacturacionPage() {
         </CardContent>
       </Card>
 
-      {/* Filters */}
-      <div className="flex items-center gap-3 mb-4">
-        <Select value={projectFilter} onValueChange={setProjectFilter}>
-          <SelectTrigger variant="gris" className="w-[14rem]">
-            <SelectValue placeholder="Todos los proyectos" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los proyectos</SelectItem>
-            {projects.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={crewFilter} onValueChange={setCrewFilter}>
-          <SelectTrigger variant="gris" className="w-[14rem]">
-            <SelectValue placeholder="Todas las cuadrillas" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas las cuadrillas</SelectItem>
-            {crews.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Billing Entries Table */}
-      {entries.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="rounded-full bg-gris p-4 mb-4">
-            <IconReceipt className="size-8 text-gray-400" />
+      {/* Summary Card */}
+      {entries.length > 0 && (
+        <div className="flex justify-end mb-4">
+          <div className="text-right">
+            <p className="text-sm text-gray-500 font-semibold">Total general</p>
+            <p className="text-2xl font-semibold">{formatCLP(totalAmount)}</p>
           </div>
-          <h3 className="text-lg font-semibold mb-1">Sin informes de facturación</h3>
-          <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">
-            Genera tu primer informe seleccionando proyecto, cuadrilla y período
-          </p>
         </div>
-      ) : (
-        <>
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-gris rounded-xl">
-                <TableHead>Proyecto</TableHead>
-                <TableHead>Cuadrilla</TableHead>
-                <TableHead>Período</TableHead>
-                <TableHead>Total</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead className="text-right">Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {entries.map((entry) => {
-                const status = STATUS_CONFIG[entry.status] ?? STATUS_CONFIG.draft;
-                return (
-                  <TableRow
-                    key={entry.id}
-                    className="bg-white hover:bg-gray-100/50 cursor-pointer transition-colors"
-                    onClick={() => setSelectedEntry(entry)}
-                  >
-                    <TableCell className="font-semibold">
-                      {projectMap[entry.projectId] ?? entry.projectId}
-                    </TableCell>
-                    <TableCell className="font-semibold text-gray-600">
-                      {crewMap[entry.crewId] ?? entry.crewId}
-                    </TableCell>
-                    <TableCell className="font-semibold text-gray-600">{entry.period}</TableCell>
-                    <TableCell className="font-semibold">{formatCLP(entry.totalAmount)}</TableCell>
-                    <TableCell>
-                      <Badge className={status.className}>{status.label}</Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8 cursor-pointer"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <IconDots className="size-4 text-gray-500" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            className="cursor-pointer"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedEntry(entry);
-                            }}
-                          >
-                            Ver detalle
-                          </DropdownMenuItem>
-                          {entry.status === "draft" && (
-                            <DropdownMenuItem
-                              className="cursor-pointer"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setConfirmAction({
-                                  id: entry.id,
-                                  status: "approved",
-                                  label: "aprobar",
-                                });
-                              }}
-                            >
-                              Aprobar
-                            </DropdownMenuItem>
-                          )}
-                          {entry.status === "approved" && (
-                            <DropdownMenuItem
-                              className="cursor-pointer"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setConfirmAction({
-                                  id: entry.id,
-                                  status: "paid",
-                                  label: "marcar como pagado",
-                                });
-                              }}
-                            >
-                              Marcar pagado
-                            </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-
-          {/* Summary */}
-          <div className="flex justify-end mt-4">
-            <div className="text-right">
-              <p className="text-sm text-gray-500 font-semibold">Total general</p>
-              <p className="text-2xl font-semibold">{formatCLP(totalAmount)}</p>
-            </div>
-          </div>
-        </>
       )}
 
-      {/* Detail Panel */}
-      {selectedEntry && (
-        <div className="mt-8">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold">Detalle del informe</h2>
+      {/* Billing Entries DataTable */}
+      <DataTable
+        columns={columns}
+        data={entries}
+        showPeriodFilter={false}
+        onRowClick={(entry) => setSelectedEntry(entry)}
+        csvExport={{
+          filename: "facturacion",
+          headers: ["Proyecto", "Cuadrilla", "Período", "Total", "Estado"],
+          rowMapper: (row) => {
+            const e = row as BillingEntry;
+            return [
+              projectMap[e.projectId] ?? e.projectId,
+              crewMap[e.crewId] ?? e.crewId,
+              e.period,
+              formatCLP(e.totalAmount),
+              STATUS_CONFIG[e.status]?.label ?? e.status,
+            ];
+          },
+        }}
+        emptyIcon={<IconReceipt className="size-8 text-gray-400" />}
+        emptyTitle="Sin informes de facturación"
+        emptyDescription="Genera tu primer informe seleccionando proyecto, cuadrilla y período"
+        toolbar={
+          <>
+            <Select value={projectFilter} onValueChange={setProjectFilter}>
+              <SelectTrigger variant="gris" className="w-[14rem]">
+                <SelectValue placeholder="Todos los proyectos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos los proyectos</SelectItem>
+                {projects.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={crewFilter} onValueChange={setCrewFilter}>
+              <SelectTrigger variant="gris" className="w-[14rem]">
+                <SelectValue placeholder="Todas las cuadrillas" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas las cuadrillas</SelectItem>
+                {crews.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        }
+      />
+
+      {/* Detail Drawer */}
+      <Drawer
+        direction="right"
+        open={selectedEntry !== null}
+        onOpenChange={(open) => !open && setSelectedEntry(null)}
+      >
+        <DrawerContent className="h-full w-full max-w-[32rem] ml-auto">
+          <DrawerHeader className="flex items-center justify-between">
+            <DrawerTitle className="text-lg font-semibold">Detalle del informe</DrawerTitle>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setSelectedEntry(null)}
-              className="cursor-pointer"
+              className="cursor-pointer gap-1.5"
+              onClick={() => window.print()}
             >
-              Cerrar detalle
+              <IconPrinter className="size-4" />
+              Imprimir
             </Button>
-          </div>
-
-          <Card>
-            <CardContent className="pt-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          </DrawerHeader>
+          {selectedEntry && (
+            <div className="px-4 overflow-y-auto hide-scrollbar print-area">
+              <div className="grid grid-cols-2 gap-4 mb-6">
                 <div>
                   <p className="text-xs text-gray-500 font-semibold">Proyecto</p>
                   <p className="text-sm font-semibold">
@@ -413,7 +481,8 @@ export default function FacturacionPage() {
                   <TableRow className="bg-gris rounded-xl">
                     <TableHead>Variable</TableHead>
                     <TableHead>Cantidad</TableHead>
-                    <TableHead>Costo unit.</TableHead>
+                    <TableHead>m²</TableHead>
+                    <TableHead>Tarifa/m²</TableHead>
                     <TableHead className="text-right">Subtotal</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -426,7 +495,10 @@ export default function FacturacionPage() {
                       <TableCell className="font-semibold">{item.variableName}</TableCell>
                       <TableCell className="font-semibold text-gray-600">{item.quantity}</TableCell>
                       <TableCell className="font-semibold text-gray-600">
-                        {formatCLP(item.unitCost)}
+                        {item.m2 ?? "—"}
+                      </TableCell>
+                      <TableCell className="font-semibold text-gray-600">
+                        {item.ratePerM2 ? formatCLP(item.ratePerM2) : "—"}
                       </TableCell>
                       <TableCell className="text-right font-semibold">
                         {formatCLP(item.subtotal)}
@@ -442,10 +514,10 @@ export default function FacturacionPage() {
                   <p className="text-2xl font-semibold">{formatCLP(selectedEntry.totalAmount)}</p>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            </div>
+          )}
+        </DrawerContent>
+      </Drawer>
 
       {/* Status change confirmation dialog */}
       <Dialog
@@ -475,6 +547,38 @@ export default function FacturacionPage() {
               className="cursor-pointer"
             >
               Confirmar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete confirmation dialog */}
+      <Dialog
+        open={deleteConfirmId !== null}
+        onOpenChange={(open) => !open && setDeleteConfirmId(null)}
+      >
+        <DialogContent className="max-w-[28rem]">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold">Eliminar informe</DialogTitle>
+            <DialogDescription className="text-sm text-gray-500">
+              ¿Estás seguro de eliminar este informe de facturación? Esta acción no se puede
+              deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteConfirmId(null)}
+              className="cursor-pointer"
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}
+              className="cursor-pointer"
+            >
+              Eliminar
             </Button>
           </DialogFooter>
         </DialogContent>

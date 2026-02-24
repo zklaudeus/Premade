@@ -28,6 +28,7 @@ import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 interface ProduccionDrawerProps {
   open: boolean;
@@ -52,7 +53,7 @@ export function ProduccionDrawer({ open, onOpenChange, onSuccess }: ProduccionDr
   const [projectId, setProjectId] = useState("");
   const [productId, setProductId] = useState("");
   const [crewId, setCrewId] = useState("");
-  const [workTypeId, setWorkTypeId] = useState("");
+  const [workTypeId, _setWorkTypeId] = useState("");
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [notes, setNotes] = useState("");
   const [bulkMode, setBulkMode] = useState(false);
@@ -125,6 +126,7 @@ export function ProduccionDrawer({ open, onOpenChange, onSuccess }: ProduccionDr
         .filter((r) => !Number.isNaN(r.quantity) && r.quantity > 0);
 
       if (items.length === 0) {
+        toast.error("Ingresa al menos una variable con cantidad válida");
         setIsSubmitting(false);
         return;
       }
@@ -141,6 +143,7 @@ export function ProduccionDrawer({ open, onOpenChange, onSuccess }: ProduccionDr
     } else {
       const qty = Number.parseInt(quantity, 10);
       if (Number.isNaN(qty) || qty <= 0) {
+        toast.error("La cantidad debe ser mayor a 0");
         setIsSubmitting(false);
         return;
       }
@@ -184,7 +187,7 @@ export function ProduccionDrawer({ open, onOpenChange, onSuccess }: ProduccionDr
                   <SelectValue placeholder="Seleccionar proyecto" />
                 </SelectTrigger>
                 <SelectContent>
-                  {projects.map((p) => (
+                  {projects.filter((p) => p.status === "active").map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.name}
                     </SelectItem>

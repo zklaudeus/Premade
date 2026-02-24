@@ -7,6 +7,7 @@ import { devtools } from "zustand/middleware";
 interface WorkTypeStore {
   workTypes: WorkType[];
   loading: boolean;
+  error: string | null;
   fetchWorkTypes: () => Promise<void>;
   createWorkType: (data: CreateWorkTypeRequest) => Promise<boolean>;
   updateWorkType: (data: UpdateWorkTypeRequest) => Promise<boolean>;
@@ -17,18 +18,22 @@ export const useWorkTypeStore = create<WorkTypeStore>()(
   devtools((set, get) => ({
     workTypes: [],
     loading: false,
+    error: null,
 
     fetchWorkTypes: async () => {
-      set({ loading: true });
+      set({ loading: true, error: null });
       try {
         const response = await callFunction<WorkType[]>("getWorkTypesFn");
         if (response.error) {
           toast.error(response.error);
+          set({ error: response.error });
           return;
         }
         set({ workTypes: response.data ?? [] });
       } catch {
-        toast.error("Error al cargar tipos de trabajo");
+        const msg = "Error al cargar tipos de trabajo";
+        toast.error(msg);
+        set({ error: msg });
       } finally {
         set({ loading: false });
       }
@@ -81,5 +86,5 @@ export const useWorkTypeStore = create<WorkTypeStore>()(
         return false;
       }
     },
-  })),
+  }))
 );

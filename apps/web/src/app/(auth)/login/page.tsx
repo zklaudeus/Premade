@@ -52,7 +52,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-[#f5f5f7] flex items-center justify-center px-4">
       <div className="w-full max-w-[24rem] rounded-xl bg-white p-6 shadow-sm">
         <div className="mb-6">
-          <h1 className="text-xl font-semibold tracking-tight">Premade</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Premad</h1>
           <p className="text-sm text-gray-500 mt-1">Inicia sesión para continuar</p>
         </div>
 

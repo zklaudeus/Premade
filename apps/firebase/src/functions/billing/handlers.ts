@@ -2,6 +2,7 @@ import type { FunctionResponse } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import {
+  deleteBillingSchema,
   generateBillingSchema,
   getBillingEntriesSchema,
   updateBillingStatusSchema,
@@ -9,42 +10,67 @@ import {
 
 const COLLECTION = "billingEntries";
 
+// Valid status transitions: draft→approved, approved→paid. No reversals from paid.
+const VALID_TRANSITIONS: Record<string, string[]> = {
+  draft: ["approved", "paid"],
+  approved: ["paid", "draft"],
+  paid: [],
+};
+
 export async function generateBillingReport(
   data: unknown,
-  userId: string
+  userId: string,
 ): Promise<FunctionResponse<any>> {
   const parsed = generateBillingSchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
-  const { projectId, crewId, period } = parsed.data;
+  const { projectId, crewId, startDate, endDate } = parsed.data;
+  const period = `${startDate} — ${endDate}`;
 
   try {
-    // Get production entries for this project + crew + period (YYYY-MM)
+    // Check for duplicate billing report (same project + crew + period)
+    const existingSnap = await db
+      .collection(COLLECTION)
+      .where("projectId", "==", projectId)
+      .where("crewId", "==", crewId)
+      .where("period", "==", period)
+      .limit(1)
+      .get();
+    if (!existingSnap.empty) {
+      return { data: null, error: "Ya existe un informe para este proyecto, cuadrilla y período" };
+    }
+
+    // Get production entries for this project + crew in date range
     const productionSnap = await db
       .collection("productionEntries")
       .where("projectId", "==", projectId)
       .where("crewId", "==", crewId)
-      .where("date", ">=", `${period}-01`)
-      .where("date", "<=", `${period}-31`)
+      .where("date", ">=", startDate)
+      .where("date", "<=", endDate)
       .get();
 
     if (productionSnap.empty) {
       return { data: null, error: "No hay registros de producción para este período" };
     }
 
-    // Aggregate quantities by variableId
-    const variableMap = new Map<string, { quantity: number; variableId: string }>();
+    // Aggregate quantities by variableId + workTypeId (composite key)
+    const variableMap = new Map<
+      string,
+      { quantity: number; variableId: string; workTypeId?: string }
+    >();
     for (const doc of productionSnap.docs) {
       const entry = doc.data();
-      const existing = variableMap.get(entry.variableId);
+      const key = `${entry.variableId}__${entry.workTypeId ?? "none"}`;
+      const existing = variableMap.get(key);
       if (existing) {
         existing.quantity += entry.quantity;
       } else {
-        variableMap.set(entry.variableId, {
+        variableMap.set(key, {
           variableId: entry.variableId,
           quantity: entry.quantity,
+          workTypeId: entry.workTypeId,
         });
       }
     }
@@ -56,35 +82,68 @@ export async function generateBillingReport(
       .collection("products")
       .get();
 
-    // Collect all variables from all products
-    const variableDetails = new Map<string, { name: string; unitCost: number }>();
-    for (const productDoc of productsSnap.docs) {
-      const varsSnap = await productDoc.ref.collection("variables").get();
+    // Collect variable details (name, m2, workTypeIds)
+    const variableDetails = new Map<
+      string,
+      { name: string; m2: number; workTypeIds: string[] }
+    >();
+    const varSnapPromises = productsSnap.docs.map((productDoc) =>
+      productDoc.ref.collection("variables").get(),
+    );
+    const varSnaps = await Promise.all(varSnapPromises);
+    for (const varsSnap of varSnaps) {
       for (const varDoc of varsSnap.docs) {
         const v = varDoc.data();
-        variableDetails.set(varDoc.id, { name: v.name, unitCost: v.unitCost ?? 0 });
+        variableDetails.set(varDoc.id, {
+          name: v.name,
+          m2: v.m2 ?? 0,
+          workTypeIds: v.workTypeIds ?? [],
+        });
       }
     }
 
-    // Build billing items
+    // Get work types to look up ratePerM2
+    const workTypesSnap = await db.collection("workTypes").get();
+    const workTypeRateMap = new Map<string, number>();
+    for (const wtDoc of workTypesSnap.docs) {
+      const wt = wtDoc.data();
+      workTypeRateMap.set(wtDoc.id, wt.ratePerM2 ?? 0);
+    }
+
+    // Build billing items using quantity × m² × ratePerM2
     const items: Array<{
       variableId: string;
       variableName: string;
       quantity: number;
-      unitCost: number;
+      m2: number;
+      ratePerM2: number;
       subtotal: number;
     }> = [];
 
     let totalAmount = 0;
-    for (const [variableId, agg] of variableMap) {
+    for (const [_key, agg] of variableMap) {
+      const { variableId } = agg;
       const details = variableDetails.get(variableId);
-      const unitCost = details?.unitCost ?? 0;
-      const subtotal = agg.quantity * unitCost;
+      const m2 = details?.m2 ?? 0;
+
+      // Find ratePerM2: use workTypeId from production entry, or first workType of the variable
+      let ratePerM2 = 0;
+      if (agg.workTypeId && workTypeRateMap.has(agg.workTypeId)) {
+        ratePerM2 = workTypeRateMap.get(agg.workTypeId) ?? 0;
+      } else if (details?.workTypeIds?.length) {
+        const firstWorkTypeId = details.workTypeIds[0];
+        if (firstWorkTypeId) {
+          ratePerM2 = workTypeRateMap.get(firstWorkTypeId) ?? 0;
+        }
+      }
+
+      const subtotal = agg.quantity * m2 * ratePerM2;
       items.push({
         variableId,
         variableName: details?.name ?? "Variable desconocida",
         quantity: agg.quantity,
-        unitCost,
+        m2,
+        ratePerM2,
         subtotal,
       });
       totalAmount += subtotal;
@@ -117,16 +176,15 @@ export async function getBillingEntries(data: unknown): Promise<FunctionResponse
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
-  const { projectId, crewId, period } = parsed.data;
+  const { projectId, crewId } = parsed.data;
 
   try {
     let query: FirebaseFirestore.Query = db.collection(COLLECTION);
 
     if (projectId) query = query.where("projectId", "==", projectId);
     if (crewId) query = query.where("crewId", "==", crewId);
-    if (period) query = query.where("period", "==", period);
 
-    query = query.orderBy("createdAt", "desc").limit(100);
+    query = query.orderBy("createdAt", "desc").limit(200);
 
     const snapshot = await query.get();
     const entries = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
@@ -139,7 +197,7 @@ export async function getBillingEntries(data: unknown): Promise<FunctionResponse
 
 export async function updateBillingStatus(
   data: unknown,
-  _userId: string
+  _userId: string,
 ): Promise<FunctionResponse<any>> {
   const parsed = updateBillingStatusSchema.safeParse(data);
   if (!parsed.success) {
@@ -153,11 +211,49 @@ export async function updateBillingStatus(
     const doc = await docRef.get();
     if (!doc.exists) return { data: null, error: "Facturación no encontrada" };
 
-    await docRef.update({ status });
+    const currentStatus = doc.data()?.status ?? "draft";
+    const allowed = VALID_TRANSITIONS[currentStatus] ?? [];
+    if (!allowed.includes(status)) {
+      return {
+        data: null,
+        error: `No se puede cambiar de "${currentStatus}" a "${status}"`,
+      };
+    }
+
+    await docRef.update({ status, updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
     return { data: { ...updated.data(), id: updated.id }, error: null };
   } catch (err) {
     console.error("updateBillingStatus error:", err);
     return { data: null, error: "Error al actualizar estado" };
+  }
+}
+
+export async function deleteBillingEntry(
+  data: unknown,
+  _userId: string,
+): Promise<FunctionResponse<{ success: boolean }>> {
+  const parsed = deleteBillingSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const { id } = parsed.data;
+
+  try {
+    const docRef = db.collection(COLLECTION).doc(id);
+    const doc = await docRef.get();
+    if (!doc.exists) return { data: null, error: "Facturación no encontrada" };
+
+    const currentStatus = doc.data()?.status;
+    if (currentStatus === "paid") {
+      return { data: null, error: "No se puede eliminar una facturación ya pagada" };
+    }
+
+    await docRef.delete();
+    return { data: { success: true }, error: null };
+  } catch (err) {
+    console.error("deleteBillingEntry error:", err);
+    return { data: null, error: "Error al eliminar facturación" };
   }
 }

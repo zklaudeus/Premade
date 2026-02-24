@@ -1,11 +1,30 @@
 "use client";
 
+import { DataTable } from "@/components/DataTable";
+import { callFunction } from "@/lib/firebase/functions";
 import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProjectStore } from "@/stores/project-store";
-import type { DispatchEntry } from "@premade/types";
+import type { DispatchEntry, Product, Variable } from "@premade/types";
+import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
 import { Card, CardContent } from "@premade/ui/components/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@premade/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@premade/ui/components/dropdown-menu";
 import { Input } from "@premade/ui/components/input";
+import { Label } from "@premade/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -14,41 +33,31 @@ import {
   SelectValue,
 } from "@premade/ui/components/select";
 import { Skeleton } from "@premade/ui/components/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@premade/ui/components/table";
-import { IconSearch, IconTruck } from "@tabler/icons-react";
-import {
-  type ColumnDef,
-  type SortingState,
-  flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getSortedRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
+import { IconDots, IconTruck } from "@tabler/icons-react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { format, isAfter, parseISO, startOfWeek } from "date-fns";
 import { es } from "date-fns/locale";
-import { useEffect, useMemo, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { DespachoDrawer } from "./_components/DespachoDrawer";
 
-const coreRowModel = getCoreRowModel<DispatchEntry>();
-const filteredRowModel = getFilteredRowModel<DispatchEntry>();
-const sortedRowModel = getSortedRowModel<DispatchEntry>();
-
 export default function DespachosPage() {
-  const { entries, loading, fetchEntries } = useDispatchStore();
+  const { entries, loading, fetchEntries, updateEntry, deleteEntry } = useDispatchStore();
   const { projects, fetchProjects } = useProjectStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [projectFilter, setProjectFilter] = useState<string>("all");
-  const [globalFilter, setGlobalFilter] = useState("");
-  const [sorting, setSorting] = useState<SortingState>([{ id: "date", desc: true }]);
+
+  // Edit state
+  const [editEntry, setEditEntry] = useState<DispatchEntry | null>(null);
+  const [editQty, setEditQty] = useState("");
+  const [editDest, setEditDest] = useState("");
+  const [editGuide, setEditGuide] = useState("");
+  const [editSubmitting, setEditSubmitting] = useState(false);
+
+  // Delete state
+  const [deleteTarget, setDeleteTarget] = useState<DispatchEntry | null>(null);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
 
   useEffect(() => {
     fetchProjects();
@@ -56,9 +65,7 @@ export default function DespachosPage() {
 
   useEffect(() => {
     const filters: Record<string, string> = {};
-    if (projectFilter && projectFilter !== "all") {
-      filters.projectId = projectFilter;
-    }
+    if (projectFilter && projectFilter !== "all") filters.projectId = projectFilter;
     fetchEntries(filters);
   }, [projectFilter, fetchEntries]);
 
@@ -67,6 +74,49 @@ export default function DespachosPage() {
     for (const p of projects) map[p.id] = p.name;
     return map;
   }, [projects]);
+
+  // Build product/variable name maps from entries
+  const [productMap2, setProductMap2] = useState<Record<string, string>>({});
+  const [variableMap, setVariableMap] = useState<Record<string, string>>({});
+
+  const loadProductVariableMaps = useCallback(async () => {
+    const projectIds = [...new Set(entries.map((e) => e.projectId))];
+    const pMap: Record<string, string> = {};
+    const vMap: Record<string, string> = {};
+    try {
+      const productResults = await Promise.all(
+        projectIds.map((pid) =>
+          callFunction<Product[]>("getProductsByProjectFn", { projectId: pid }).then((r) => ({
+            projectId: pid,
+            products: r.data ?? [],
+          })),
+        ),
+      );
+      const varRequests: Array<{ projectId: string; productId: string }> = [];
+      for (const { projectId, products } of productResults) {
+        for (const p of products) {
+          pMap[p.id] = p.name;
+          varRequests.push({ projectId, productId: p.id });
+        }
+      }
+      const varResults = await Promise.all(
+        varRequests.map((req) =>
+          callFunction<Variable[]>("getVariablesByProductFn", req).then((r) => r.data ?? []),
+        ),
+      );
+      for (const vars of varResults) {
+        for (const v of vars) vMap[v.id] = v.name;
+      }
+    } catch {
+      /* silent */
+    }
+    setProductMap2(pMap);
+    setVariableMap(vMap);
+  }, [entries]);
+
+  useEffect(() => {
+    if (entries.length > 0) loadProductVariableMaps();
+  }, [entries.length, loadProductVariableMaps]);
 
   const today = format(new Date(), "yyyy-MM-dd");
   const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
@@ -78,23 +128,21 @@ export default function DespachosPage() {
 
     for (const entry of entries) {
       allTotal += entry.quantity;
-      if (entry.date === today) {
-        todayTotal += entry.quantity;
-      }
+      if (entry.date === today) todayTotal += entry.quantity;
       try {
         const entryDate = parseISO(entry.date);
         if (isAfter(entryDate, weekStart) || entry.date === format(weekStart, "yyyy-MM-dd")) {
           weekTotal += entry.quantity;
         }
       } catch {
-        // skip
+        /* skip */
       }
     }
 
     return { todayTotal, weekTotal, allTotal, totalEntries: entries.length };
   }, [entries, today, weekStart]);
 
-  const columns = useMemo<ColumnDef<DispatchEntry>[]>(
+  const columns = useMemo<ColumnDef<DispatchEntry, unknown>[]>(
     () => [
       {
         accessorKey: "date",
@@ -113,6 +161,20 @@ export default function DespachosPage() {
         cell: ({ row }) => projectMap[row.original.projectId] ?? row.original.projectId,
       },
       {
+        accessorKey: "productId",
+        header: "Producto",
+        cell: ({ row }) => (
+          <span className="text-gray-600">{productMap2[row.original.productId] ?? "—"}</span>
+        ),
+      },
+      {
+        accessorKey: "variableId",
+        header: "Variable",
+        cell: ({ row }) => (
+          <span className="text-gray-600">{variableMap[row.original.variableId] ?? "—"}</span>
+        ),
+      },
+      {
         accessorKey: "destination",
         header: "Destino",
         cell: ({ row }) => (
@@ -127,33 +189,105 @@ export default function DespachosPage() {
         cell: ({ row }) => row.original.quantity,
       },
       {
-        accessorKey: "notes",
-        header: "Notas",
-        cell: ({ row }) => (
-          <span className="text-gray-500 font-semibold">{row.original.notes || "—"}</span>
-        ),
+        accessorKey: "guideNumber",
+        header: "N° Guía",
+        cell: ({ row }) => <span className="text-gray-600">{row.original.guideNumber || "—"}</span>,
+      },
+      {
+        accessorKey: "invoiced",
+        header: "Facturado",
+        cell: ({ row }) =>
+          row.original.invoiced ? (
+            <Badge className="bg-green-50 text-green-700 border-green-200">Sí</Badge>
+          ) : (
+            <span className="text-gray-400">No</span>
+          ),
+      },
+      {
+        id: "actions",
+        header: "",
+        cell: ({ row }) => {
+          const entry = row.original;
+          return (
+            <div className="text-right">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Acciones de despacho"
+                    className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <IconDots className="size-4 text-gray-400" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditEntry(entry);
+                      setEditQty(String(entry.quantity));
+                      setEditDest(entry.destination ?? "");
+                      setEditGuide(entry.guideNumber ?? "");
+                    }}
+                  >
+                    Editar
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="cursor-pointer text-red-600 focus:text-red-600"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeleteTarget(entry);
+                    }}
+                  >
+                    🗑 Eliminar
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          );
+        },
+        enableSorting: false,
       },
     ],
     [projectMap]
   );
 
-  const table = useReactTable({
-    data: entries,
-    columns,
-    state: { sorting, globalFilter },
-    onSortingChange: setSorting,
-    onGlobalFilterChange: setGlobalFilter,
-    getCoreRowModel: coreRowModel,
-    getFilteredRowModel: filteredRowModel,
-    getSortedRowModel: sortedRowModel,
-  });
-
   function handleDrawerSuccess() {
     const filters: Record<string, string> = {};
-    if (projectFilter && projectFilter !== "all") {
-      filters.projectId = projectFilter;
-    }
+    if (projectFilter && projectFilter !== "all") filters.projectId = projectFilter;
     fetchEntries(filters);
+  }
+
+  async function handleEditSave() {
+    if (!editEntry) return;
+    const qty = Number.parseInt(editQty, 10);
+    if (Number.isNaN(qty) || qty <= 0) return;
+    setEditSubmitting(true);
+    const success = await updateEntry(editEntry.id, {
+      quantity: qty,
+      destination: editDest,
+      guideNumber: editGuide,
+    });
+    setEditSubmitting(false);
+    if (success) {
+      setEditEntry(null);
+      handleDrawerSuccess();
+    }
+  }
+
+  async function handleDeleteConfirm() {
+    if (!deleteTarget) return;
+    setDeleteSubmitting(true);
+    const success = await deleteEntry(deleteTarget.id);
+    setDeleteSubmitting(false);
+    if (success) {
+      setDeleteTarget(null);
+      handleDrawerSuccess();
+    }
   }
 
   if (loading && entries.length === 0) {
@@ -171,11 +305,6 @@ export default function DespachosPage() {
                 <Skeleton className="h-8 w-16" />
               </CardContent>
             </Card>
-          ))}
-        </div>
-        <div className="space-y-3">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={`sr-${i}`} className="h-12 w-full" />
           ))}
         </div>
       </div>
@@ -219,88 +348,135 @@ export default function DespachosPage() {
         </Card>
       </div>
 
-      {/* Filters */}
-      <div className="flex items-center gap-3 mb-4">
-        <Select value={projectFilter} onValueChange={setProjectFilter}>
-          <SelectTrigger variant="gris" className="w-[14rem]">
-            <SelectValue placeholder="Todos los proyectos" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los proyectos</SelectItem>
-            {projects.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <div className="relative flex-1 max-w-[20rem]">
-          <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
-          <Input
-            variant="gris"
-            placeholder="Buscar..."
-            value={globalFilter}
-            onChange={(e) => setGlobalFilter(e.target.value)}
-            className="pl-8"
-          />
-        </div>
-      </div>
-
-      {/* Table */}
-      {entries.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="rounded-full bg-gris p-4 mb-4">
-            <IconTruck className="size-8 text-gray-400" />
-          </div>
-          <h3 className="text-lg font-semibold mb-1">Sin despachos registrados</h3>
-          <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">
-            Registra el primer despacho para comenzar a ver datos
-          </p>
+      <DataTable
+        columns={columns}
+        data={entries}
+        showPeriodFilter
+        defaultSorting={[{ id: "date", desc: true }]}
+        csvExport={{
+          filename: "despachos",
+          headers: ["Fecha", "Proyecto", "Destino", "Cantidad", "N° Guía", "Facturado"],
+          rowMapper: (row) => {
+            const r = row as DispatchEntry;
+            return [
+              r.date,
+              projectMap[r.projectId] ?? r.projectId,
+              r.destination ?? "",
+              String(r.quantity),
+              r.guideNumber ?? "",
+              r.invoiced ? "Sí" : "No",
+            ];
+          },
+        }}
+        emptyIcon={<IconTruck className="size-8 text-gray-400" />}
+        emptyTitle="Sin despachos registrados"
+        emptyDescription="Registra el primer despacho para comenzar a ver datos"
+        emptyAction={
           <Button onClick={() => setDrawerOpen(true)} className="cursor-pointer">
             Registrar despacho
           </Button>
-        </div>
-      ) : (
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((hg) => (
-              <TableRow key={hg.id} className="bg-gris rounded-xl">
-                {hg.headers.map((h) => (
-                  <TableHead
-                    key={h.id}
-                    onClick={h.column.getToggleSortingHandler()}
-                    className={h.column.getCanSort() ? "cursor-pointer select-none" : ""}
-                  >
-                    {flexRender(h.column.columnDef.header, h.getContext())}
-                    {h.column.getIsSorted() === "asc"
-                      ? " ↑"
-                      : h.column.getIsSorted() === "desc"
-                        ? " ↓"
-                        : ""}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id} className="bg-white hover:bg-gray-100/50 transition-colors">
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id} className="py-3 font-semibold">
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+        }
+        toolbar={
+          <Select value={projectFilter} onValueChange={setProjectFilter}>
+            <SelectTrigger variant="gris" className="w-[14rem]">
+              <SelectValue placeholder="Todos los proyectos" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los proyectos</SelectItem>
+              {projects.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
 
       <DespachoDrawer
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
         onSuccess={handleDrawerSuccess}
       />
+
+      {/* Edit Dialog */}
+      <Dialog open={!!editEntry} onOpenChange={(o) => !o && setEditEntry(null)}>
+        <DialogContent className="max-w-[24rem]">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold">Editar despacho</DialogTitle>
+            <DialogDescription className="text-sm text-gray-500">
+              Modifica los datos de este despacho
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-gray-600">Cantidad</Label>
+              <Input
+                variant="gris"
+                type="number"
+                min={1}
+                value={editQty}
+                onChange={(e) => setEditQty(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-gray-600">Destino</Label>
+              <Input
+                variant="gris"
+                placeholder="Destino"
+                value={editDest}
+                onChange={(e) => setEditDest(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-gray-600">N° Guía</Label>
+              <Input
+                variant="gris"
+                placeholder="N° guía"
+                value={editGuide}
+                onChange={(e) => setEditGuide(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditEntry(null)} className="cursor-pointer">
+              Cancelar
+            </Button>
+            <Button onClick={handleEditSave} disabled={editSubmitting} className="cursor-pointer">
+              {editSubmitting ? <Loader2 className="size-4 animate-spin" /> : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation */}
+      <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <DialogContent className="max-w-[24rem]">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold">Eliminar despacho</DialogTitle>
+            <DialogDescription className="text-sm text-gray-500">
+              ¿Estás seguro? Esta acción no se puede deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteTarget(null)}
+              className="cursor-pointer"
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteConfirm}
+              disabled={deleteSubmitting}
+              className="cursor-pointer"
+            >
+              {deleteSubmitting ? <Loader2 className="size-4 animate-spin" /> : "Eliminar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

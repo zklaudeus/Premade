@@ -2,6 +2,7 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 import {
   createProduct,
   createVariable,
+  deleteProduct,
   deleteVariable,
   getProductsByProject,
   getVariablesByProduct,
@@ -9,23 +10,25 @@ import {
   updateVariable,
 } from "./handlers.ts";
 
+const callOpts = { region: "us-central1" as const, cors: true };
+
 // ─── Products ───────────────────────────────────────────────
 
-export const createProductFn = onCall({ region: "us-central1" }, async (request) => {
+export const createProductFn = onCall(callOpts, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Debes iniciar sesión");
   }
   return createProduct(request.data, request.auth.uid);
 });
 
-export const getProductsByProjectFn = onCall({ region: "us-central1" }, async (request) => {
+export const getProductsByProjectFn = onCall(callOpts, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Debes iniciar sesión");
   }
   return getProductsByProject(request.data);
 });
 
-export const updateProductFn = onCall({ region: "us-central1" }, async (request) => {
+export const updateProductFn = onCall(callOpts, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Debes iniciar sesión");
   }
@@ -34,30 +37,37 @@ export const updateProductFn = onCall({ region: "us-central1" }, async (request)
 
 // ─── Variables ──────────────────────────────────────────────
 
-export const createVariableFn = onCall({ region: "us-central1" }, async (request) => {
+export const createVariableFn = onCall(callOpts, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Debes iniciar sesión");
   }
   return createVariable(request.data, request.auth.uid);
 });
 
-export const getVariablesByProductFn = onCall({ region: "us-central1" }, async (request) => {
+export const getVariablesByProductFn = onCall(callOpts, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Debes iniciar sesión");
   }
   return getVariablesByProduct(request.data);
 });
 
-export const updateVariableFn = onCall({ region: "us-central1" }, async (request) => {
+export const updateVariableFn = onCall(callOpts, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Debes iniciar sesión");
   }
   return updateVariable(request.data, request.auth.uid);
 });
 
-export const deleteVariableFn = onCall({ region: "us-central1" }, async (request) => {
+export const deleteVariableFn = onCall(callOpts, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Debes iniciar sesión");
   }
   return deleteVariable(request.data, request.auth.uid);
+});
+
+export const deleteProductFn = onCall(callOpts, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Debes iniciar sesión");
+  }
+  return deleteProduct(request.data, request.auth.uid);
 });

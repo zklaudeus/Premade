@@ -4,10 +4,38 @@ import { db } from "../../lib/firebase.ts";
 import {
   bulkCreateProductionEntrySchema,
   createProductionEntrySchema,
+  deleteProductionEntrySchema,
   getProductionEntriesSchema,
+  updateProductionEntrySchema,
 } from "./schemas.ts";
 
 const COLLECTION = "productionEntries";
+const MAX_BATCH_SIZE = 400;
+
+/** Validate that project, product, variable, and crew exist */
+async function validateFKs(
+  projectId: string,
+  productId: string,
+  variableId: string,
+  crewId: string,
+): Promise<string | null> {
+  const [projectDoc, varDoc, crewDoc] = await Promise.all([
+    db.collection("projects").doc(projectId).get(),
+    db
+      .collection("projects")
+      .doc(projectId)
+      .collection("products")
+      .doc(productId)
+      .collection("variables")
+      .doc(variableId)
+      .get(),
+    db.collection("crews").doc(crewId).get(),
+  ]);
+  if (!projectDoc.exists) return "Proyecto no encontrado";
+  if (!varDoc.exists) return "Variable no encontrada";
+  if (!crewDoc.exists) return "Cuadrilla no encontrada";
+  return null;
+}
 
 export async function createProductionEntry(
   data: unknown,
@@ -19,6 +47,28 @@ export async function createProductionEntry(
   }
 
   try {
+    // FK validation
+    const fkErr = await validateFKs(
+      parsed.data.projectId,
+      parsed.data.productId,
+      parsed.data.variableId,
+      parsed.data.crewId,
+    );
+    if (fkErr) return { data: null, error: fkErr };
+
+    // Duplicate check
+    const dupSnap = await db
+      .collection(COLLECTION)
+      .where("projectId", "==", parsed.data.projectId)
+      .where("variableId", "==", parsed.data.variableId)
+      .where("crewId", "==", parsed.data.crewId)
+      .where("date", "==", parsed.data.date)
+      .limit(1)
+      .get();
+    if (!dupSnap.empty) {
+      return { data: null, error: "Ya existe un registro para esta variable, cuadrilla y fecha" };
+    }
+
     const docRef = db.collection(COLLECTION).doc();
     const entry = {
       id: docRef.id,
@@ -46,6 +96,65 @@ export async function bulkCreateProductionEntries(
   const { projectId, productId, crewId, workTypeId, date, items, notes } = parsed.data;
 
   try {
+    if (items.length > MAX_BATCH_SIZE) {
+      return {
+        data: null,
+        error: `Máximo ${MAX_BATCH_SIZE} items por lote (recibidos: ${items.length})`,
+      };
+    }
+
+    // FK validation: check project, crew, and each variable exist
+    const [projectDoc, crewDoc] = await Promise.all([
+      db.collection("projects").doc(projectId).get(),
+      db.collection("crews").doc(crewId).get(),
+    ]);
+    if (!projectDoc.exists) return { data: null, error: "Proyecto no encontrado" };
+    if (!crewDoc.exists) return { data: null, error: "Cuadrilla no encontrada" };
+
+    const varChecks = await Promise.all(
+      items.map((item) =>
+        db
+          .collection("projects")
+          .doc(projectId)
+          .collection("products")
+          .doc(productId)
+          .collection("variables")
+          .doc(item.variableId)
+          .get(),
+      ),
+    );
+    for (let i = 0; i < varChecks.length; i++) {
+      const check = varChecks[i];
+      const item = items[i];
+      if (check && !check.exists) {
+        return { data: null, error: `Variable "${item?.variableId}" no encontrada` };
+      }
+    }
+
+    // Duplicate check: any item with same variableId + crewId + date already existing?
+    const dupChecks = await Promise.all(
+      items.map((item) =>
+        db
+          .collection(COLLECTION)
+          .where("projectId", "==", projectId)
+          .where("variableId", "==", item.variableId)
+          .where("crewId", "==", crewId)
+          .where("date", "==", date)
+          .limit(1)
+          .get(),
+      ),
+    );
+    for (let i = 0; i < dupChecks.length; i++) {
+      const check = dupChecks[i];
+      const item = items[i];
+      if (check && !check.empty) {
+        return {
+          data: null,
+          error: `Ya existe registro para variable "${item?.variableId}" en esta fecha y cuadrilla`,
+        };
+      }
+    }
+
     const batch = db.batch();
     for (const item of items) {
       const docRef = db.collection(COLLECTION).doc();
@@ -95,5 +204,75 @@ export async function getProductionEntries(data: unknown): Promise<FunctionRespo
   } catch (err) {
     console.error("getProductionEntries error:", err);
     return { data: null, error: "Error al obtener registros de producción" };
+  }
+}
+
+export async function updateProductionEntry(data: unknown): Promise<FunctionResponse<any>> {
+  const parsed = updateProductionEntrySchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const { entryId, ...updates } = parsed.data;
+
+  try {
+    const docRef = db.collection(COLLECTION).doc(entryId);
+    const doc = await docRef.get();
+    if (!doc.exists) {
+      return { data: null, error: "Registro no encontrado" };
+    }
+
+    // If quantity reduced, check it won't cause negative stock
+    if (updates.quantity !== undefined) {
+      const current = doc.data();
+      const reduction = (current?.quantity ?? 0) - updates.quantity;
+      if (reduction > 0) {
+        // Check if reducing production by this amount would make stock negative
+        const [prodSnap, dispSnap] = await Promise.all([
+          db.collection(COLLECTION)
+            .where("projectId", "==", current?.projectId)
+            .where("variableId", "==", current?.variableId)
+            .get(),
+          db.collection("dispatchEntries")
+            .where("projectId", "==", current?.projectId)
+            .where("variableId", "==", current?.variableId)
+            .get(),
+        ]);
+        let totalProduced = 0;
+        for (const d of prodSnap.docs) totalProduced += d.data().quantity ?? 0;
+        let totalDispatched = 0;
+        for (const d of dispSnap.docs) totalDispatched += d.data().quantity ?? 0;
+        const newProduced = totalProduced - reduction;
+        if (newProduced < totalDispatched) {
+          return {
+            data: null,
+            error: `No se puede reducir: stock quedaría en ${newProduced - totalDispatched} (despachado: ${totalDispatched})`,
+          };
+        }
+      }
+    }
+
+    await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
+    return { data: { id: entryId, ...doc.data(), ...updates }, error: null };
+  } catch (err) {
+    console.error("updateProductionEntry error:", err);
+    return { data: null, error: "Error al actualizar registro" };
+  }
+}
+
+export async function deleteProductionEntry(
+  data: unknown
+): Promise<FunctionResponse<{ id: string }>> {
+  const parsed = deleteProductionEntrySchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  try {
+    await db.collection(COLLECTION).doc(parsed.data.entryId).delete();
+    return { data: { id: parsed.data.entryId }, error: null };
+  } catch (err) {
+    console.error("deleteProductionEntry error:", err);
+    return { data: null, error: "Error al eliminar registro" };
   }
 }

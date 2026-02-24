@@ -13,6 +13,7 @@ interface DeleteVariableRequest {
 interface VariableStore {
   variables: Variable[];
   loading: boolean;
+  error: string | null;
   fetchVariables: (projectId: string, productId: string) => Promise<void>;
   fetchAllVariablesForProject: (projectId: string, productIds: string[]) => Promise<Variable[]>;
   createVariable: (data: CreateVariableRequest) => Promise<boolean>;
@@ -24,9 +25,10 @@ export const useVariableStore = create<VariableStore>()(
   devtools((set, get) => ({
     variables: [],
     loading: false,
+    error: null,
 
     fetchVariables: async (projectId, productId) => {
-      set({ loading: true });
+      set({ loading: true, error: null });
       try {
         const response = await callFunction<Variable[]>("getVariablesByProductFn", {
           projectId,
@@ -34,11 +36,14 @@ export const useVariableStore = create<VariableStore>()(
         });
         if (response.error) {
           toast.error(response.error);
+          set({ error: response.error });
           return;
         }
         set({ variables: response.data ?? [] });
       } catch {
-        toast.error("Error al cargar variables");
+        const msg = "Error al cargar variables";
+        toast.error(msg);
+        set({ error: msg });
       } finally {
         set({ loading: false });
       }
@@ -46,12 +51,16 @@ export const useVariableStore = create<VariableStore>()(
 
     fetchAllVariablesForProject: async (projectId, productIds) => {
       try {
+        const results = await Promise.all(
+          productIds.map((productId) =>
+            callFunction<Variable[]>("getVariablesByProductFn", {
+              projectId,
+              productId,
+            }),
+          ),
+        );
         const allVars: Variable[] = [];
-        for (const productId of productIds) {
-          const response = await callFunction<Variable[]>("getVariablesByProductFn", {
-            projectId,
-            productId,
-          });
+        for (const response of results) {
           if (response.data) {
             allVars.push(...response.data);
           }

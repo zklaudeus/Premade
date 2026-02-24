@@ -25,6 +25,7 @@ import {
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 interface DespachoDrawerProps {
   open: boolean;
@@ -80,6 +81,7 @@ export function DespachoDrawer({ open, onOpenChange, onSuccess }: DespachoDrawer
 
     const qty = Number.parseInt(quantity, 10);
     if (Number.isNaN(qty) || qty <= 0) {
+      toast.error("La cantidad debe ser mayor a 0");
       setIsSubmitting(false);
       return;
     }
@@ -121,7 +123,7 @@ export function DespachoDrawer({ open, onOpenChange, onSuccess }: DespachoDrawer
                   <SelectValue placeholder="Seleccionar proyecto" />
                 </SelectTrigger>
                 <SelectContent>
-                  {projects.map((p) => (
+                  {projects.filter((p) => p.status === "active").map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.name}
                     </SelectItem>

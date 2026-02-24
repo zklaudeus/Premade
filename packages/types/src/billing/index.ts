@@ -16,17 +16,23 @@ export interface BillingItem {
   variableId: string;
   variableName: string;
   quantity: number;
-  unitCost: number;
+  m2: number;
+  ratePerM2: number;
   subtotal: number;
 }
 
 export interface GenerateBillingRequest {
   projectId: string;
   crewId: string;
-  period: string;
+  startDate: string;
+  endDate: string;
 }
 
 export interface UpdateBillingStatusRequest {
   id: string;
   status: "draft" | "approved" | "paid";
+}
+
+export interface DeleteBillingRequest {
+  id: string;
 }

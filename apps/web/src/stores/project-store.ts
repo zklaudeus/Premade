@@ -7,27 +7,33 @@ import { devtools } from "zustand/middleware";
 interface ProjectStore {
   projects: Project[];
   loading: boolean;
+  error: string | null;
   fetchProjects: () => Promise<void>;
   createProject: (data: CreateProjectRequest) => Promise<boolean>;
   updateProject: (data: UpdateProjectRequest) => Promise<boolean>;
+  deleteProject: (id: string) => Promise<boolean>;
 }
 
 export const useProjectStore = create<ProjectStore>()(
   devtools((set, get) => ({
     projects: [],
     loading: false,
+    error: null,
 
     fetchProjects: async () => {
-      set({ loading: true });
+      set({ loading: true, error: null });
       try {
         const response = await callFunction<Project[]>("getProjectsFn");
         if (response.error) {
           toast.error(response.error);
+          set({ error: response.error });
           return;
         }
         set({ projects: response.data ?? [] });
       } catch {
-        toast.error("Error al cargar proyectos");
+        const msg = "Error al cargar proyectos";
+        toast.error(msg);
+        set({ error: msg });
       } finally {
         set({ loading: false });
       }
@@ -61,6 +67,22 @@ export const useProjectStore = create<ProjectStore>()(
         return true;
       } catch {
         toast.error("Error al actualizar proyecto");
+        return false;
+      }
+    },
+
+    deleteProject: async (id) => {
+      try {
+        const response = await callFunction<{ success: boolean }>("deleteProjectFn", { id });
+        if (response.error) {
+          toast.error(response.error);
+          return false;
+        }
+        toast.success("Proyecto eliminado");
+        await get().fetchProjects();
+        return true;
+      } catch {
+        toast.error("Error al eliminar proyecto");
         return false;
       }
     },

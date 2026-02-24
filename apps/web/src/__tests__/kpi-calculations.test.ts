@@ -18,6 +18,7 @@ function makeVariable(overrides: Partial<Variable> & { id: string }): Variable {
     requiredPerUnit: 10,
     unitCost: 5000,
     unit: "un",
+    workTypeIds: [],
     createdAt: ts,
     ...overrides,
   };
@@ -47,6 +48,7 @@ function makeDispatch(
     projectId: "proj-1",
     productId: "prod-1",
     date: "2026-01-15",
+    dispatchMode: "panels",
     createdBy: "user-1",
     createdAt: ts,
     ...overrides,

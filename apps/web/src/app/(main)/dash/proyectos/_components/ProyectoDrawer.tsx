@@ -16,6 +16,7 @@ import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 interface ProyectoDrawerProps {
   open: boolean;
@@ -61,6 +62,7 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
 
     const houses = Number.parseInt(totalHouses, 10);
     if (Number.isNaN(houses) || houses <= 0) {
+      toast.error("Ingresa un número de casas válido");
       setIsSubmitting(false);
       return;
     }

@@ -5,6 +5,7 @@ export const createProductSchema = z.object({
   name: z.string().min(1, "El nombre es requerido").max(100),
   code: z.string().min(1, "El código es requerido").max(20),
   quantity: z.number().int().positive("Debe ser mayor a 0"),
+  price: z.number().nonnegative().optional(),
 });
 
 export const updateProductSchema = z.object({
@@ -13,6 +14,7 @@ export const updateProductSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   code: z.string().min(1).max(20).optional(),
   quantity: z.number().int().positive().optional(),
+  price: z.number().nonnegative().optional(),
   status: z.enum(["active", "completed"]).optional(),
 });
 
@@ -23,8 +25,10 @@ export const createVariableSchema = z.object({
   code: z.string().min(1, "El código es requerido").max(20),
   requiredPerUnit: z.number().positive("Debe ser mayor a 0"),
   unitCost: z.number().nonnegative("El costo no puede ser negativo"),
+  m2: z.number().nonnegative().optional(),
+  price: z.number().nonnegative().optional(),
   unit: z.string().min(1, "La unidad es requerida").max(20),
-  workTypeIds: z.array(z.string().min(1)).default([]),
+  workTypeIds: z.array(z.string().min(1)).min(1, "Debe tener al menos un tipo de trabajo"),
 });
 
 export const updateVariableSchema = z.object({
@@ -35,6 +39,8 @@ export const updateVariableSchema = z.object({
   code: z.string().min(1).max(20).optional(),
   requiredPerUnit: z.number().positive().optional(),
   unitCost: z.number().nonnegative().optional(),
+  m2: z.number().nonnegative().optional(),
+  price: z.number().nonnegative().optional(),
   unit: z.string().min(1).max(20).optional(),
   workTypeIds: z.array(z.string().min(1)).optional(),
 });
@@ -43,4 +49,18 @@ export const deleteVariableSchema = z.object({
   projectId: z.string().min(1),
   productId: z.string().min(1),
   variableId: z.string().min(1),
+});
+
+export const getProductsByProjectSchema = z.object({
+  projectId: z.string().min(1, "projectId es requerido"),
+});
+
+export const getVariablesByProductSchema = z.object({
+  projectId: z.string().min(1, "projectId es requerido"),
+  productId: z.string().min(1, "productId es requerido"),
+});
+
+export const deleteProductSchema = z.object({
+  projectId: z.string().min(1),
+  productId: z.string().min(1),
 });

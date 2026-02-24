@@ -5,9 +5,9 @@ import type { Product, ProductionEntry, Project, Variable } from "@premade/types
 import {
   Drawer,
   DrawerContent,
+  DrawerDescription,
   DrawerHeader,
   DrawerTitle,
-  DrawerDescription,
 } from "@premade/ui/components/drawer";
 import { Progress } from "@premade/ui/components/progress";
 import {
@@ -221,7 +221,8 @@ function ProductsView({
   setProjectFilter: (v: string) => void;
 }) {
   const productStats = useMemo(() => {
-    const filteredProjects = projectFilter === "all" ? projects : projects.filter((p) => p.id === projectFilter);
+    const filteredProjects =
+      projectFilter === "all" ? projects : projects.filter((p) => p.id === projectFilter);
 
     const stats: Array<{
       id: string;
@@ -239,22 +240,31 @@ function ProductsView({
     for (const project of filteredProjects) {
       const products = allProducts.get(project.id) ?? [];
       for (const product of products) {
-        const pVars = allVariables.filter((v) => v.productId === product.id && v.projectId === project.id);
+        const pVars = allVariables.filter(
+          (v) => v.productId === product.id && v.projectId === project.id
+        );
         const costPerUnit = pVars.reduce((s, v) => s + v.unitCost * v.requiredPerUnit, 0);
-        const pProd = prodEntries.filter((e) => e.productId === product.id && e.projectId === project.id);
+        const pProd = prodEntries.filter(
+          (e) => e.productId === product.id && e.projectId === project.id
+        );
         const totalProduced = pProd.reduce((s, e) => s + e.quantity, 0);
 
         // Casas equivalentes
         let casasEquiv = product.quantity > 0 ? Number.POSITIVE_INFINITY : 0;
         for (const v of pVars) {
-          const varProd = pProd.filter((e) => e.variableId === v.id).reduce((s, e) => s + e.quantity, 0);
+          const varProd = pProd
+            .filter((e) => e.variableId === v.id)
+            .reduce((s, e) => s + e.quantity, 0);
           const eq = v.requiredPerUnit > 0 ? varProd / v.requiredPerUnit : Number.POSITIVE_INFINITY;
           casasEquiv = Math.min(casasEquiv, eq);
         }
         if (!Number.isFinite(casasEquiv)) casasEquiv = 0;
         casasEquiv = Math.floor(casasEquiv);
 
-        const progress = product.quantity > 0 ? Math.min(100, Math.round((casasEquiv / product.quantity) * 100)) : 0;
+        const progress =
+          product.quantity > 0
+            ? Math.min(100, Math.round((casasEquiv / product.quantity) * 100))
+            : 0;
 
         stats.push({
           id: product.id,
@@ -285,7 +295,9 @@ function ProductsView({
           <SelectContent>
             <SelectItem value="all">Todos los proyectos</SelectItem>
             {projects.map((p) => (
-              <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+              <SelectItem key={p.id} value={p.id}>
+                {p.name}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -357,7 +369,10 @@ function ProductionView({
   setProjectFilter: (v: string) => void;
 }) {
   const filtered = useMemo(() => {
-    const entries = projectFilter === "all" ? prodEntries : prodEntries.filter((e) => e.projectId === projectFilter);
+    const entries =
+      projectFilter === "all"
+        ? prodEntries
+        : prodEntries.filter((e) => e.projectId === projectFilter);
 
     // Group by date
     const byDate = new Map<string, { total: number; byProject: Map<string, number> }>();
@@ -397,7 +412,9 @@ function ProductionView({
           <SelectContent>
             <SelectItem value="all">Todos los proyectos</SelectItem>
             {projects.map((p) => (
-              <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+              <SelectItem key={p.id} value={p.id}>
+                {p.name}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>

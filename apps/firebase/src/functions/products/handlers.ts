@@ -4,7 +4,10 @@ import { db } from "../../lib/firebase.ts";
 import {
   createProductSchema,
   createVariableSchema,
+  deleteProductSchema,
   deleteVariableSchema,
+  getProductsByProjectSchema,
+  getVariablesByProductSchema,
   updateProductSchema,
   updateVariableSchema,
 } from "./schemas.ts";
@@ -59,14 +62,12 @@ export async function createProduct(
 }
 
 export async function getProductsByProject(data: unknown): Promise<FunctionResponse<any[]>> {
-  const projectId =
-    typeof data === "object" && data !== null && "projectId" in data
-      ? (data as { projectId: string }).projectId
-      : null;
-
-  if (!projectId) {
-    return { data: null, error: "projectId es requerido" };
+  const parsed = getProductsByProjectSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
+
+  const { projectId } = parsed.data;
 
   try {
     const snapshot = await productsCollection(projectId).orderBy("createdAt", "desc").get();
@@ -105,7 +106,7 @@ export async function updateProduct(
       return { data: null, error: "Producto no encontrado" };
     }
 
-    await docRef.update(updates);
+    await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
     return { data: { ...updated.data(), id: updated.id }, error: null };
   } catch (err) {
@@ -150,12 +151,12 @@ export async function createVariable(
 }
 
 export async function getVariablesByProduct(data: unknown): Promise<FunctionResponse<any[]>> {
-  const obj = typeof data === "object" && data !== null ? (data as Record<string, string>) : {};
-  const { projectId, productId } = obj;
-
-  if (!projectId || !productId) {
-    return { data: null, error: "projectId y productId son requeridos" };
+  const parsed = getVariablesByProductSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
+
+  const { projectId, productId } = parsed.data;
 
   try {
     const snapshot = await variablesCollection(projectId, productId)
@@ -196,7 +197,7 @@ export async function updateVariable(
       return { data: null, error: "Variable no encontrada" };
     }
 
-    await docRef.update(updates);
+    await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
     return { data: { ...updated.data(), id: updated.id }, error: null };
   } catch (err) {
@@ -227,10 +228,67 @@ export async function deleteVariable(
       return { data: null, error: "Variable no encontrada" };
     }
 
+    // Cascade delete: remove production & dispatch entries referencing this variable
+    const [prodSnap, dispSnap] = await Promise.all([
+      db.collection("productionEntries").where("variableId", "==", variableId).get(),
+      db.collection("dispatchEntries").where("variableId", "==", variableId).get(),
+    ]);
+    const cascadeRefs = [...prodSnap.docs.map((d) => d.ref), ...dispSnap.docs.map((d) => d.ref)];
+    for (let i = 0; i < cascadeRefs.length; i += 400) {
+      const chunk = cascadeRefs.slice(i, i + 400);
+      const batch = db.batch();
+      for (const ref of chunk) batch.delete(ref);
+      await batch.commit();
+    }
+
     await docRef.delete();
     return { data: { success: true }, error: null };
   } catch (err) {
     console.error("deleteVariable error:", err);
     return { data: null, error: "Error al eliminar la variable" };
+  }
+}
+
+export async function deleteProduct(
+  data: unknown,
+  _userId: string,
+): Promise<FunctionResponse<{ success: boolean }>> {
+  const parsed = deleteProductSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const { projectId, productId } = parsed.data;
+
+  try {
+    const docRef = productsCollection(projectId).doc(productId);
+    const doc = await docRef.get();
+    if (!doc.exists) return { data: null, error: "Producto no encontrado" };
+
+    // Cascade delete: remove production & dispatch entries referencing this product
+    const [prodSnap, dispSnap] = await Promise.all([
+      db.collection("productionEntries").where("productId", "==", productId).get(),
+      db.collection("dispatchEntries").where("productId", "==", productId).get(),
+    ]);
+
+    // Delete subcollection variables + cascade refs in chunked batches
+    const varsSnap = await docRef.collection("variables").get();
+    const allRefs = [
+      ...varsSnap.docs.map((d) => d.ref),
+      ...prodSnap.docs.map((d) => d.ref),
+      ...dispSnap.docs.map((d) => d.ref),
+      docRef,
+    ];
+    for (let i = 0; i < allRefs.length; i += 400) {
+      const chunk = allRefs.slice(i, i + 400);
+      const batch = db.batch();
+      for (const ref of chunk) batch.delete(ref);
+      await batch.commit();
+    }
+
+    return { data: { success: true }, error: null };
+  } catch (err) {
+    console.error("deleteProduct error:", err);
+    return { data: null, error: "Error al eliminar el producto" };
   }
 }

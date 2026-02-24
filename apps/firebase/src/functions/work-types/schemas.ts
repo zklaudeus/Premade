@@ -2,11 +2,13 @@ import { z } from "zod";
 
 export const createWorkTypeSchema = z.object({
   name: z.string().min(1, "El nombre es requerido").max(100),
+  ratePerM2: z.number().nonnegative("La tarifa no puede ser negativa").optional(),
 });
 
 export const updateWorkTypeSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(100).optional(),
+  ratePerM2: z.number().nonnegative().optional(),
   status: z.enum(["active", "inactive"]).optional(),
 });
 

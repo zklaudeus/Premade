@@ -1,0 +1,47 @@
+import type { FunctionResponse } from "@premade/types";
+import { auth } from "../../lib/firebase.ts";
+import { setUserRoleSchema } from "./schemas.ts";
+
+export type UserRole = "admin" | "operator";
+
+/** Extract role from custom claims (defaults to "operator") */
+export function getUserRole(token: Record<string, unknown>): UserRole {
+  return token.role === "admin" ? "admin" : "operator";
+}
+
+export async function setUserRole(
+  data: unknown,
+  _callerUid: string,
+): Promise<FunctionResponse<{ success: boolean }>> {
+  const parsed = setUserRoleSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const { targetUserId, role } = parsed.data;
+
+  try {
+    await auth.setCustomUserClaims(targetUserId, { role });
+    return { data: { success: true }, error: null };
+  } catch (err) {
+    console.error("setUserRole error:", err);
+    return { data: null, error: "Error al asignar rol" };
+  }
+}
+
+export async function getUsers(): Promise<
+  FunctionResponse<Array<{ uid: string; email: string; role: UserRole }>>
+> {
+  try {
+    const listResult = await auth.listUsers(100);
+    const users = listResult.users.map((u) => ({
+      uid: u.uid,
+      email: u.email ?? "",
+      role: getUserRole(u.customClaims ?? {}),
+    }));
+    return { data: users, error: null };
+  } catch (err) {
+    console.error("getUsers error:", err);
+    return { data: null, error: "Error al obtener usuarios" };
+  }
+}

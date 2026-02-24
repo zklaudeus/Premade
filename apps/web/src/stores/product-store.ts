@@ -7,27 +7,33 @@ import { devtools } from "zustand/middleware";
 interface ProductStore {
   products: Product[];
   loading: boolean;
+  error: string | null;
   fetchProducts: (projectId: string) => Promise<void>;
   createProduct: (data: CreateProductRequest) => Promise<boolean>;
   updateProduct: (data: UpdateProductRequest) => Promise<boolean>;
+  deleteProduct: (projectId: string, productId: string) => Promise<boolean>;
 }
 
 export const useProductStore = create<ProductStore>()(
   devtools((set, get) => ({
     products: [],
     loading: false,
+    error: null,
 
     fetchProducts: async (projectId) => {
-      set({ loading: true });
+      set({ loading: true, error: null });
       try {
         const response = await callFunction<Product[]>("getProductsByProjectFn", { projectId });
         if (response.error) {
           toast.error(response.error);
+          set({ error: response.error });
           return;
         }
         set({ products: response.data ?? [] });
       } catch {
-        toast.error("Error al cargar productos");
+        const msg = "Error al cargar productos";
+        toast.error(msg);
+        set({ error: msg });
       } finally {
         set({ loading: false });
       }
@@ -61,6 +67,25 @@ export const useProductStore = create<ProductStore>()(
         return true;
       } catch {
         toast.error("Error al actualizar producto");
+        return false;
+      }
+    },
+
+    deleteProduct: async (projectId, productId) => {
+      try {
+        const response = await callFunction<{ success: boolean }>("deleteProductFn", {
+          projectId,
+          productId,
+        });
+        if (response.error) {
+          toast.error(response.error);
+          return false;
+        }
+        toast.success("Producto eliminado");
+        await get().fetchProducts(projectId);
+        return true;
+      } catch {
+        toast.error("Error al eliminar producto");
         return false;
       }
     },

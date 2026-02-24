@@ -14,36 +14,40 @@ interface GenerateReportRequest {
 interface GetBillingFilters {
   projectId?: string;
   crewId?: string;
-  startDate?: string;
-  endDate?: string;
 }
 
 interface BillingStore {
   entries: BillingEntry[];
   loading: boolean;
+  error: string | null;
   generating: boolean;
   fetchEntries: (filters?: GetBillingFilters) => Promise<void>;
   generateReport: (data: GenerateReportRequest) => Promise<boolean>;
-  updateStatus: (id: string, status: string) => Promise<boolean>;
+  updateStatus: (id: string, status: "draft" | "approved" | "paid") => Promise<boolean>;
+  deleteEntry: (id: string) => Promise<boolean>;
 }
 
 export const useBillingStore = create<BillingStore>()(
   devtools((set, get) => ({
     entries: [],
     loading: false,
+    error: null,
     generating: false,
 
     fetchEntries: async (filters) => {
-      set({ loading: true });
+      set({ loading: true, error: null });
       try {
         const response = await callFunction<BillingEntry[]>("getBillingEntriesFn", filters ?? {});
         if (response.error) {
           toast.error(response.error);
+          set({ error: response.error });
           return;
         }
         set({ entries: response.data ?? [] });
       } catch {
-        toast.error("Error al cargar facturación");
+        const msg = "Error al cargar facturación";
+        toast.error(msg);
+        set({ error: msg });
       } finally {
         set({ loading: false });
       }
@@ -58,6 +62,7 @@ export const useBillingStore = create<BillingStore>()(
           return false;
         }
         toast.success("Informe generado");
+        await get().fetchEntries();
         return true;
       } catch {
         toast.error("Error al generar informe");
@@ -80,10 +85,26 @@ export const useBillingStore = create<BillingStore>()(
         };
         toast.success(statusLabels[status] ?? "Estado actualizado");
         const entries = get().entries.map((e) => (e.id === id ? { ...e, status } : e));
-        set({ entries: entries as BillingEntry[] });
+        set({ entries });
         return true;
       } catch {
         toast.error("Error al actualizar estado");
+        return false;
+      }
+    },
+
+    deleteEntry: async (id) => {
+      try {
+        const response = await callFunction<{ success: boolean }>("deleteBillingEntryFn", { id });
+        if (response.error) {
+          toast.error(response.error);
+          return false;
+        }
+        toast.success("Informe eliminado");
+        set({ entries: get().entries.filter((e) => e.id !== id) });
+        return true;
+      } catch {
+        toast.error("Error al eliminar informe");
         return false;
       }
     },

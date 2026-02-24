@@ -7,7 +7,7 @@ const COLLECTION = "workTypes";
 
 export async function createWorkType(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = createWorkTypeSchema.safeParse(data);
   if (!parsed.success) {
@@ -43,7 +43,7 @@ export async function getWorkTypes(): Promise<FunctionResponse<any[]>> {
 
 export async function updateWorkType(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = updateWorkTypeSchema.safeParse(data);
   if (!parsed.success) {
@@ -57,7 +57,7 @@ export async function updateWorkType(
     const doc = await docRef.get();
     if (!doc.exists) return { data: null, error: "Tipo de trabajo no encontrado" };
 
-    await docRef.update(updates);
+    await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
     return { data: { ...updated.data(), id: updated.id }, error: null };
   } catch (err) {
@@ -68,7 +68,7 @@ export async function updateWorkType(
 
 export async function deleteWorkType(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<{ success: boolean }>> {
   const parsed = deleteWorkTypeSchema.safeParse(data);
   if (!parsed.success) {

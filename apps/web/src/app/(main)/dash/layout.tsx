@@ -41,14 +41,12 @@ export default function DashLayout({
       {/* Top header */}
       <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-sm border-b border-gray-100">
         <div className="max-w-[64rem] mx-auto px-6 flex items-center justify-between h-12">
-          <h1 className="text-base font-semibold tracking-tight">Premade</h1>
+          <h1 className="text-base font-semibold tracking-tight">Premad</h1>
           <NavUser />
         </div>
       </header>
       {/* Content */}
-      <main className="max-w-[64rem] mx-auto px-6 py-8">
-        {children}
-      </main>
+      <main className="max-w-[64rem] mx-auto px-6 py-8">{children}</main>
     </div>
   );
 }

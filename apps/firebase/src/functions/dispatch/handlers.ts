@@ -1,9 +1,48 @@
 import type { FunctionResponse } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
-import { bulkCreateDispatchSchema, createDispatchEntrySchema, getDispatchEntriesSchema } from "./schemas.ts";
+import {
+  bulkCreateDispatchSchema,
+  createDispatchEntrySchema,
+  deleteDispatchEntrySchema,
+  getDispatchEntriesSchema,
+  updateDispatchEntrySchema,
+} from "./schemas.ts";
 
 const COLLECTION = "dispatchEntries";
+const MAX_BATCH_SIZE = 400;
+
+/** Check that dispatching `qty` more of a variable won't exceed production totals */
+async function checkStock(
+  projectId: string,
+  variableId: string,
+  additionalQty: number,
+): Promise<string | null> {
+  const [prodSnap, dispSnap] = await Promise.all([
+    db
+      .collection("productionEntries")
+      .where("projectId", "==", projectId)
+      .where("variableId", "==", variableId)
+      .get(),
+    db
+      .collection(COLLECTION)
+      .where("projectId", "==", projectId)
+      .where("variableId", "==", variableId)
+      .get(),
+  ]);
+
+  let totalProduced = 0;
+  for (const doc of prodSnap.docs) totalProduced += doc.data().quantity ?? 0;
+
+  let totalDispatched = 0;
+  for (const doc of dispSnap.docs) totalDispatched += doc.data().quantity ?? 0;
+
+  const available = totalProduced - totalDispatched;
+  if (additionalQty > available) {
+    return `Stock insuficiente: disponible ${available}, solicitado ${additionalQty}`;
+  }
+  return null;
+}
 
 export async function createDispatchEntry(
   data: unknown,
@@ -15,10 +54,30 @@ export async function createDispatchEntry(
   }
 
   try {
+    // FK validation
+    const [projectDoc, variableSnap] = await Promise.all([
+      db.collection("projects").doc(parsed.data.projectId).get(),
+      db
+        .collection("projects")
+        .doc(parsed.data.projectId)
+        .collection("products")
+        .doc(parsed.data.productId)
+        .collection("variables")
+        .doc(parsed.data.variableId)
+        .get(),
+    ]);
+    if (!projectDoc.exists) return { data: null, error: "Proyecto no encontrado" };
+    if (!variableSnap.exists) return { data: null, error: "Variable no encontrada" };
+
+    // Stock validation
+    const stockErr = await checkStock(parsed.data.projectId, parsed.data.variableId, parsed.data.quantity);
+    if (stockErr) return { data: null, error: stockErr };
+
     const docRef = db.collection(COLLECTION).doc();
     const entry = {
       id: docRef.id,
       ...parsed.data,
+      invoiced: parsed.data.invoiced ?? false,
       createdBy: userId,
       createdAt: FieldValue.serverTimestamp(),
     };
@@ -39,9 +98,24 @@ export async function bulkCreateDispatch(
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
-  const { projectId, productId, date, mode, houses, items, destination, notes } = parsed.data;
+  const {
+    projectId,
+    productId,
+    date,
+    mode,
+    houses,
+    items,
+    destination,
+    guideNumber,
+    invoiced,
+    notes,
+  } = parsed.data;
 
   try {
+    // FK validation: project must exist
+    const projectDoc = await db.collection("projects").doc(projectId).get();
+    if (!projectDoc.exists) return { data: null, error: "Proyecto no encontrado" };
+
     if (mode === "complete") {
       // "Complete house" mode — look up all variables for this product
       // and calculate quantities based on requiredPerUnit × houses
@@ -56,6 +130,15 @@ export async function bulkCreateDispatch(
 
       if (varsSnap.empty) {
         return { data: null, error: "Este producto no tiene paneles configurados" };
+      }
+
+      // Stock validation for each variable first
+      for (const varDoc of varsSnap.docs) {
+        const variable = varDoc.data();
+        const qty = (variable.requiredPerUnit ?? 0) * houses;
+        if (qty <= 0) continue;
+        const stockErr = await checkStock(projectId, varDoc.id, qty);
+        if (stockErr) return { data: null, error: stockErr };
       }
 
       const batch = db.batch();
@@ -74,6 +157,8 @@ export async function bulkCreateDispatch(
           dispatchMode: "complete",
           housesDispatched: houses,
           destination: destination ?? "",
+          guideNumber: guideNumber ?? "",
+          invoiced: invoiced ?? false,
           notes: notes ?? "",
           createdBy: userId,
           createdAt: FieldValue.serverTimestamp(),
@@ -88,6 +173,19 @@ export async function bulkCreateDispatch(
       return { data: null, error: "Debes incluir al menos un panel" };
     }
 
+    if (items.length > MAX_BATCH_SIZE) {
+      return {
+        data: null,
+        error: `Máximo ${MAX_BATCH_SIZE} items por lote (recibidos: ${items.length})`,
+      };
+    }
+
+    // Stock validation for each item
+    for (const item of items) {
+      const stockErr = await checkStock(projectId, item.variableId, item.quantity);
+      if (stockErr) return { data: null, error: stockErr };
+    }
+
     const batch = db.batch();
     for (const item of items) {
       const docRef = db.collection(COLLECTION).doc();
@@ -100,6 +198,8 @@ export async function bulkCreateDispatch(
         quantity: item.quantity,
         dispatchMode: "panels",
         destination: destination ?? "",
+        guideNumber: guideNumber ?? "",
+        invoiced: invoiced ?? false,
         notes: notes ?? "",
         createdBy: userId,
         createdAt: FieldValue.serverTimestamp(),
@@ -136,5 +236,55 @@ export async function getDispatchEntries(data: unknown): Promise<FunctionRespons
   } catch (err) {
     console.error("getDispatchEntries error:", err);
     return { data: null, error: "Error al obtener despachos" };
+  }
+}
+
+export async function updateDispatchEntry(data: unknown): Promise<FunctionResponse<any>> {
+  const parsed = updateDispatchEntrySchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const { entryId, ...updates } = parsed.data;
+
+  try {
+    const docRef = db.collection(COLLECTION).doc(entryId);
+    const doc = await docRef.get();
+    if (!doc.exists) {
+      return { data: null, error: "Registro no encontrado" };
+    }
+
+    // If quantity changed, validate stock
+    if (updates.quantity !== undefined) {
+      const current = doc.data();
+      const diff = updates.quantity - (current?.quantity ?? 0);
+      if (diff > 0) {
+        const stockErr = await checkStock(current?.projectId, current?.variableId, diff);
+        if (stockErr) return { data: null, error: stockErr };
+      }
+    }
+
+    await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
+    return { data: { id: entryId, ...doc.data(), ...updates }, error: null };
+  } catch (err) {
+    console.error("updateDispatchEntry error:", err);
+    return { data: null, error: "Error al actualizar despacho" };
+  }
+}
+
+export async function deleteDispatchEntry(
+  data: unknown
+): Promise<FunctionResponse<{ id: string }>> {
+  const parsed = deleteDispatchEntrySchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  try {
+    await db.collection(COLLECTION).doc(parsed.data.entryId).delete();
+    return { data: { id: parsed.data.entryId }, error: null };
+  } catch (err) {
+    console.error("deleteDispatchEntry error:", err);
+    return { data: null, error: "Error al eliminar despacho" };
   }
 }

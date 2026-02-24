@@ -1,9 +1,9 @@
 "use client";
 
 import { useCrewStore } from "@/stores/crew-store";
+import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProductStore } from "@/stores/product-store";
 import { useProductionStore } from "@/stores/production-store";
-import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
 import { Button } from "@premade/ui/components/button";
@@ -23,7 +23,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@premade/ui/components/select";
-import { IconArrowLeft, IconBox, IconHammer, IconHome, IconTruck } from "@tabler/icons-react";
+import { Switch } from "@premade/ui/components/switch";
+import { IconArrowLeft, IconBox, IconHome } from "@tabler/icons-react";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -69,9 +70,13 @@ export function EntryWizardDialog({
   const [crewId, setCrewId] = useState("");
   const [housesCount, setHousesCount] = useState("");
   const [rows, setRows] = useState<QuantityRow[]>([]);
+  const [guideNumber, setGuideNumber] = useState("");
+  const [invoiced, setInvoiced] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const dateStr = defaultDate ? format(defaultDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd");
+  const dateStr = defaultDate
+    ? format(defaultDate, "yyyy-MM-dd")
+    : format(new Date(), "yyyy-MM-dd");
 
   // Calculated panel preview for "complete" mode
   const housesParsed = Number.parseInt(housesCount, 10) || 0;
@@ -94,6 +99,8 @@ export function EntryWizardDialog({
       setCrewId("");
       setHousesCount("");
       setRows([]);
+      setGuideNumber("");
+      setInvoiced(false);
     }
   }, [open]);
 
@@ -207,6 +214,8 @@ export function EntryWizardDialog({
         date: dateStr,
         mode: "complete",
         houses: housesParsed,
+        guideNumber: guideNumber.trim() || undefined,
+        invoiced,
       });
     } else {
       // Paneles individuales
@@ -229,6 +238,8 @@ export function EntryWizardDialog({
         date: dateStr,
         mode: "panels",
         items,
+        guideNumber: guideNumber.trim() || undefined,
+        invoiced,
       });
     }
 
@@ -266,15 +277,14 @@ export function EntryWizardDialog({
               <button
                 type="button"
                 onClick={goBack}
+                aria-label="Volver atrás"
                 className="size-7 flex items-center justify-center rounded-lg hover:bg-gris transition-colors cursor-pointer -ml-1"
               >
                 <IconArrowLeft className="size-4 text-gray-500" />
               </button>
             )}
             <div>
-              <DialogTitle className="text-lg font-semibold">
-                {getStepTitle()}
-              </DialogTitle>
+              <DialogTitle className="text-lg font-semibold">{getStepTitle()}</DialogTitle>
               <DialogDescription className="text-sm text-gray-500">
                 {format(defaultDate ?? new Date(), "dd/MM/yyyy")}
               </DialogDescription>
@@ -291,7 +301,7 @@ export function EntryWizardDialog({
                 onClick={() => selectType("produccion")}
                 className="flex flex-col items-center gap-3 p-6 rounded-xl border border-gray-200 hover:border-gray-300 hover:bg-gris transition-colors cursor-pointer"
               >
-                <IconHammer className="size-8 text-gray-500" />
+                <img src="/produccion.png" alt="Producción" className="w-20" />
                 <span className="text-sm font-semibold">Producción</span>
               </button>
               <button
@@ -299,7 +309,7 @@ export function EntryWizardDialog({
                 onClick={() => selectType("despacho")}
                 className="flex flex-col items-center gap-3 p-6 rounded-xl border border-gray-200 hover:border-gray-300 hover:bg-gris transition-colors cursor-pointer"
               >
-                <IconTruck className="size-8 text-gray-500" />
+                <img src="/despacho.png" alt="Despacho" className="w-20" />
                 <span className="text-sm font-semibold">Despacho</span>
               </button>
             </div>
@@ -316,7 +326,9 @@ export function EntryWizardDialog({
                 <IconHome className="size-8 text-gray-500" />
                 <div className="text-center">
                   <span className="text-sm font-semibold block">Casa completa</span>
-                  <span className="text-xs text-gray-400 mt-1 block">Calcula paneles automáticamente</span>
+                  <span className="text-xs text-gray-400 mt-1 block">
+                    Calcula paneles automáticamente
+                  </span>
                 </div>
               </button>
               <button
@@ -327,7 +339,9 @@ export function EntryWizardDialog({
                 <IconBox className="size-8 text-gray-500" />
                 <div className="text-center">
                   <span className="text-sm font-semibold block">Paneles individuales</span>
-                  <span className="text-xs text-gray-400 mt-1 block">Ingresa cantidades por panel</span>
+                  <span className="text-xs text-gray-400 mt-1 block">
+                    Ingresa cantidades por panel
+                  </span>
                 </div>
               </button>
             </div>
@@ -432,9 +446,7 @@ export function EntryWizardDialog({
                             <span className="text-sm font-semibold text-gray-600">
                               {item.variableCode} — {item.variableName}
                             </span>
-                            <span className="text-sm font-semibold">
-                              {item.calculatedQty}
-                            </span>
+                            <span className="text-sm font-semibold">{item.calculatedQty}</span>
                           </div>
                         ))}
                       </div>
@@ -476,6 +488,25 @@ export function EntryWizardDialog({
                       No hay variables configuradas para este producto
                     </p>
                   )}
+                </div>
+              )}
+
+              {/* Dispatch extra fields: N° Guía + Facturado */}
+              {entryType === "despacho" && (
+                <div className="space-y-3 pt-2 border-t border-gray-200">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-gray-600">N° de guía</Label>
+                    <Input
+                      variant="gris"
+                      placeholder="Ej: 001234"
+                      value={guideNumber}
+                      onChange={(e) => setGuideNumber(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold text-gray-600">¿Facturado?</Label>
+                    <Switch checked={invoiced} onCheckedChange={setInvoiced} />
+                  </div>
                 </div>
               )}
 
