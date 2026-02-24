@@ -41,6 +41,6 @@ export const deleteProductionEntrySchema = z.object({
 export const getProductionEntriesSchema = z.object({
   projectId: z.string().optional(),
   crewId: z.string().optional(),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
+  startDate: dateStr.optional(),
+  endDate: dateStr.optional(),
 });

@@ -9,6 +9,7 @@ export interface Product {
   price?: number;
   status: "active" | "completed";
   createdAt: FirestoreTimestamp;
+  updatedAt?: FirestoreTimestamp;
 }
 
 export interface CreateProductRequest {
@@ -42,6 +43,7 @@ export interface Variable {
   unit: string;
   workTypeIds: string[];
   createdAt: FirestoreTimestamp;
+  updatedAt?: FirestoreTimestamp;
 }
 
 export interface CreateVariableRequest {

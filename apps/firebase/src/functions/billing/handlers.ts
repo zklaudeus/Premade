@@ -30,6 +30,18 @@ export async function generateBillingReport(
   const period = `${startDate} — ${endDate}`;
 
   try {
+    // FK validation: verify project and crew exist
+    const [projectDoc, crewDoc] = await Promise.all([
+      db.collection("projects").doc(projectId).get(),
+      db.collection("crews").doc(crewId).get(),
+    ]);
+    if (!projectDoc.exists) {
+      return { data: null, error: "Proyecto no encontrado" };
+    }
+    if (!crewDoc.exists) {
+      return { data: null, error: "Cuadrilla no encontrada" };
+    }
+
     // Check for duplicate billing report (same project + crew + period)
     const existingSnap = await db
       .collection(COLLECTION)

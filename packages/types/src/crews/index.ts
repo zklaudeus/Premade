@@ -5,6 +5,7 @@ export interface Crew {
   name: string;
   status: "active" | "inactive";
   createdAt: FirestoreTimestamp;
+  updatedAt?: FirestoreTimestamp;
 }
 
 export interface CreateCrewRequest {

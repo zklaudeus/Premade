@@ -281,7 +281,13 @@ export async function deleteDispatchEntry(
   }
 
   try {
-    await db.collection(COLLECTION).doc(parsed.data.entryId).delete();
+    const docRef = db.collection(COLLECTION).doc(parsed.data.entryId);
+    const doc = await docRef.get();
+    if (!doc.exists) {
+      return { data: null, error: "Despacho no encontrado" };
+    }
+
+    await docRef.delete();
     return { data: { id: parsed.data.entryId }, error: null };
   } catch (err) {
     console.error("deleteDispatchEntry error:", err);

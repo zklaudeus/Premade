@@ -42,6 +42,12 @@ export async function createProduct(
   const { projectId, ...rest } = parsed.data;
 
   try {
+    // FK validation: verify project exists
+    const projectDoc = await db.collection("projects").doc(projectId).get();
+    if (!projectDoc.exists) {
+      return { data: null, error: "Proyecto no encontrado" };
+    }
+
     const docRef = productsCollection(projectId).doc();
     const product = {
       id: docRef.id,
@@ -132,6 +138,12 @@ export async function createVariable(
   const { projectId, productId, ...rest } = parsed.data;
 
   try {
+    // FK validation: verify product exists under project
+    const productDoc = await productsCollection(projectId).doc(productId).get();
+    if (!productDoc.exists) {
+      return { data: null, error: "Producto no encontrado" };
+    }
+
     const docRef = variablesCollection(projectId, productId).doc();
     const variable = {
       id: docRef.id,

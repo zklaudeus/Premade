@@ -15,6 +15,7 @@ export interface DispatchEntry {
   notes?: string;
   createdBy: string;
   createdAt: FirestoreTimestamp;
+  updatedAt?: FirestoreTimestamp;
 }
 
 export interface CreateDispatchEntryRequest {

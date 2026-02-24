@@ -7,6 +7,7 @@ export interface WorkType {
   ratePerM2: number;
   status: "active" | "inactive";
   createdAt: FirestoreTimestamp;
+  updatedAt?: FirestoreTimestamp;
 }
 
 export interface CreateWorkTypeRequest {

@@ -49,6 +49,6 @@ export const deleteDispatchEntrySchema = z.object({
 
 export const getDispatchEntriesSchema = z.object({
   projectId: z.string().optional(),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
+  startDate: dateStr.optional(),
+  endDate: dateStr.optional(),
 });

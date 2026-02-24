@@ -80,6 +80,19 @@ export async function deleteWorkType(
     const doc = await docRef.get();
     if (!doc.exists) return { data: null, error: "Tipo de trabajo no encontrado" };
 
+    // Check for production entries referencing this work type
+    const prodSnap = await db
+      .collection("productionEntries")
+      .where("workTypeId", "==", parsed.data.id)
+      .limit(1)
+      .get();
+    if (!prodSnap.empty) {
+      return {
+        data: null,
+        error: "No se puede eliminar: hay registros de producción con este tipo de trabajo",
+      };
+    }
+
     await docRef.delete();
     return { data: { success: true }, error: null };
   } catch (err) {

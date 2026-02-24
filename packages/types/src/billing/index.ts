@@ -10,6 +10,7 @@ export interface BillingEntry {
   status: "draft" | "approved" | "paid";
   createdBy: string;
   createdAt: FirestoreTimestamp;
+  updatedAt?: FirestoreTimestamp;
 }
 
 export interface BillingItem {
