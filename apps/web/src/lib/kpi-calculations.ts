@@ -124,7 +124,7 @@ export function calculateProductionValue(
 ): number {
   const costMap: Record<string, number> = {};
   for (const v of variables) {
-    costMap[v.id] = v.unitCost;
+    costMap[v.id] = v.price ?? 0;
   }
 
   let total = 0;

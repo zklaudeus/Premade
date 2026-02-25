@@ -32,6 +32,8 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
   const [code, setCode] = useState("");
   const [client, setClient] = useState("");
   const [totalHouses, setTotalHouses] = useState("");
+  const [purchaseOrderQty, setPurchaseOrderQty] = useState("");
+  const [purchaseOrderPrice, setPurchaseOrderPrice] = useState("");
   const [startDate, setStartDate] = useState("");
   const [targetEndDate, setTargetEndDate] = useState("");
 
@@ -43,7 +45,9 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
       setName(project.name);
       setCode(project.code);
       setClient(project.client);
-      setTotalHouses(String(project.totalHouses));
+      setTotalHouses(project.totalHouses ? String(project.totalHouses) : "");
+      setPurchaseOrderQty(project.purchaseOrderQty ? String(project.purchaseOrderQty) : "");
+      setPurchaseOrderPrice(project.purchaseOrderPrice ? String(project.purchaseOrderPrice) : "");
       setStartDate(project.startDate);
       setTargetEndDate(project.targetEndDate);
     } else {
@@ -51,6 +55,8 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
       setCode("");
       setClient("");
       setTotalHouses("");
+      setPurchaseOrderQty("");
+      setPurchaseOrderPrice("");
       setStartDate("");
       setTargetEndDate("");
     }
@@ -60,34 +66,62 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
     e.preventDefault();
     setIsSubmitting(true);
 
-    const houses = Number.parseInt(totalHouses, 10);
-    if (Number.isNaN(houses) || houses <= 0) {
-      toast.error("Ingresa un número de casas válido");
+    if (!name.trim() || !code.trim()) {
+      toast.error("Nombre y código son obligatorios");
       setIsSubmitting(false);
       return;
     }
 
-    let success = false;
+    const houses = totalHouses ? Number.parseInt(totalHouses, 10) : undefined;
+    if (totalHouses && (Number.isNaN(houses) || (houses !== undefined && houses <= 0))) {
+      toast.error("Ingresa un número de casas válido");
+      setIsSubmitting(false);
+      return;
+    }
+    const poQty = purchaseOrderQty ? Number.parseInt(purchaseOrderQty, 10) : undefined;
+    if (purchaseOrderQty && (Number.isNaN(poQty) || (poQty !== undefined && poQty < 0))) {
+      toast.error("Ingresa una cantidad de OC válida");
+      setIsSubmitting(false);
+      return;
+    }
+    const poPrice = purchaseOrderPrice ? Number.parseInt(purchaseOrderPrice, 10) : undefined;
+    if (purchaseOrderPrice && (Number.isNaN(poPrice) || (poPrice !== undefined && poPrice < 0))) {
+      toast.error("Ingresa un precio de OC válido");
+      setIsSubmitting(false);
+      return;
+    }
+    if (startDate && targetEndDate && targetEndDate < startDate) {
+      toast.error("La fecha objetivo debe ser posterior a la fecha de inicio");
+      setIsSubmitting(false);
+      return;
+    }
+
+    let success: boolean = false;
 
     if (isEditing) {
       success = await updateProject({
         id: project.id,
-        name,
-        code,
-        client,
-        totalHouses: houses,
-        startDate,
-        targetEndDate,
+        name: name.trim(),
+        code: code.trim(),
+        ...(client.trim() && { client: client.trim() }),
+        ...(houses && { totalHouses: houses }),
+        ...(poQty !== undefined && { purchaseOrderQty: poQty }),
+        ...(poPrice !== undefined && { purchaseOrderPrice: poPrice }),
+        ...(startDate && { startDate }),
+        ...(targetEndDate && { targetEndDate }),
       });
     } else {
-      success = await createProject({
-        name,
-        code,
-        client,
-        totalHouses: houses,
-        startDate,
-        targetEndDate,
+      const projectId = await createProject({
+        name: name.trim(),
+        code: code.trim(),
+        ...(client.trim() && { client: client.trim() }),
+        ...(houses && { totalHouses: houses }),
+        ...(poQty !== undefined && { purchaseOrderQty: poQty }),
+        ...(poPrice !== undefined && { purchaseOrderPrice: poPrice }),
+        ...(startDate && { startDate }),
+        ...(targetEndDate && { targetEndDate }),
       });
+      success = projectId !== null;
     }
 
     setIsSubmitting(false);
@@ -133,18 +167,21 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Cliente</Label>
+              <Label className="text-xs font-semibold text-gray-600">
+                Cliente <span className="text-gray-400">(opcional)</span>
+              </Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Constructora Norte"
                 value={client}
                 onChange={(e) => setClient(e.target.value)}
-                required
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Total de casas</Label>
+              <Label className="text-xs font-semibold text-gray-600">
+                Total de casas <span className="text-gray-400">(opcional)</span>
+              </Label>
               <Input
                 variant="gris"
                 type="number"
@@ -152,29 +189,59 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
                 value={totalHouses}
                 onChange={(e) => setTotalHouses(e.target.value)}
                 min="1"
-                required
               />
             </div>
 
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-gray-600">
+                  Cantidad OC <span className="text-gray-400">(opcional)</span>
+                </Label>
+                <Input
+                  variant="gris"
+                  type="number"
+                  min={0}
+                  placeholder="Ej: 100"
+                  value={purchaseOrderQty}
+                  onChange={(e) => setPurchaseOrderQty(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-gray-600">
+                  Precio OC <span className="text-gray-400">(opcional)</span>
+                </Label>
+                <Input
+                  variant="gris"
+                  type="number"
+                  min={0}
+                  placeholder="Ej: 5000000"
+                  value={purchaseOrderPrice}
+                  onChange={(e) => setPurchaseOrderPrice(e.target.value)}
+                />
+              </div>
+            </div>
+
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Fecha de inicio</Label>
+              <Label className="text-xs font-semibold text-gray-600">
+                Fecha de inicio <span className="text-gray-400">(opcional)</span>
+              </Label>
               <Input
                 variant="gris"
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                required
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Fecha objetivo</Label>
+              <Label className="text-xs font-semibold text-gray-600">
+                Fecha objetivo <span className="text-gray-400">(opcional)</span>
+              </Label>
               <Input
                 variant="gris"
                 type="date"
                 value={targetEndDate}
                 onChange={(e) => setTargetEndDate(e.target.value)}
-                required
               />
             </div>
           </div>

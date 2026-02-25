@@ -16,7 +16,6 @@ function makeVariable(overrides: Partial<Variable> & { id: string }): Variable {
     name: "Panel A",
     code: "PA",
     requiredPerUnit: 10,
-    unitCost: 5000,
     unit: "un",
     workTypeIds: [],
     createdAt: ts,
@@ -185,14 +184,14 @@ describe("calculateCompletionPercentage", () => {
 // ────────────────────────────────────────────────────────────
 describe("calculateProductionValue", () => {
   it("returns 0 with no entries", () => {
-    const vars = [makeVariable({ id: "v1", unitCost: 5000 })];
+    const vars = [makeVariable({ id: "v1", price: 5000 })];
     expect(calculateProductionValue([], vars)).toBe(0);
   });
 
   it("calculates total value correctly", () => {
     const vars = [
-      makeVariable({ id: "v1", unitCost: 5000 }),
-      makeVariable({ id: "v2", unitCost: 3000 }),
+      makeVariable({ id: "v1", price: 5000 }),
+      makeVariable({ id: "v2", price: 3000 }),
     ];
     const entries = [
       makeProd({ variableId: "v1", quantity: 10 }), // 10 * 5000 = 50000
@@ -202,7 +201,7 @@ describe("calculateProductionValue", () => {
   });
 
   it("ignores entries for unknown variables (cost=0)", () => {
-    const vars = [makeVariable({ id: "v1", unitCost: 5000 })];
+    const vars = [makeVariable({ id: "v1", price: 5000 })];
     const entries = [
       makeProd({ variableId: "v1", quantity: 10 }),
       makeProd({ variableId: "v-unknown", quantity: 100 }),

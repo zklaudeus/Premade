@@ -196,13 +196,13 @@ export function ProduccionDrawer({ open, onOpenChange, onSuccess }: ProduccionDr
               </Select>
             </div>
 
-            {/* Producto */}
+            {/* Tipología */}
             {projectId && (
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-600">Producto</Label>
+                <Label className="text-xs font-semibold text-gray-600">Tipología</Label>
                 <Select value={productId} onValueChange={setProductId}>
                   <SelectTrigger variant="gris">
-                    <SelectValue placeholder="Seleccionar producto" />
+                    <SelectValue placeholder="Seleccionar tipología" />
                   </SelectTrigger>
                   <SelectContent>
                     {products.map((p) => (

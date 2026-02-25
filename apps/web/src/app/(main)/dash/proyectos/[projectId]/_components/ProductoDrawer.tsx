@@ -28,14 +28,15 @@ interface VarRow {
   name: string;
   code: string;
   requiredPerUnit: string;
-  unitCost: string;
+  m2: string;
+  price: string;
   workTypeIds: string[];
   expanded: boolean;
   deleted?: boolean;
 }
 
 function emptyRow(): VarRow {
-  return { name: "", code: "", requiredPerUnit: "", unitCost: "", workTypeIds: [], expanded: true };
+  return { name: "", code: "", requiredPerUnit: "", m2: "", price: "", workTypeIds: [], expanded: true };
 }
 
 function varToRow(v: Variable): VarRow {
@@ -44,14 +45,15 @@ function varToRow(v: Variable): VarRow {
     name: v.name,
     code: v.code,
     requiredPerUnit: String(v.requiredPerUnit),
-    unitCost: String(v.unitCost),
+    m2: v.m2 ? String(v.m2) : "",
+    price: v.price ? String(v.price) : "",
     workTypeIds: v.workTypeIds ?? [],
     expanded: false,
   };
 }
 
-// ─── Inline variable item ───
-function VariableItem({
+// ─── Inline component item ───
+function ComponentItem({
   row,
   index,
   allWorkTypes,
@@ -98,7 +100,7 @@ function VariableItem({
         className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer"
       >
         <span className="text-sm font-semibold text-gray-800 truncate">
-          {row.name || row.code || `Panel ${index + 1}`}
+          {row.name || row.code || `Componente ${index + 1}`}
           {row.code && row.name ? <span className="text-gray-400 ml-2">{row.code}</span> : null}
         </span>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -124,7 +126,7 @@ function VariableItem({
               <Label className="text-xs font-semibold text-gray-600">Nombre</Label>
               <Input
                 variant="gris"
-                placeholder="Ej: Panel muro"
+                placeholder="Ej: Muro exterior"
                 value={row.name}
                 onChange={(e) => onChange(index, "name", e.target.value)}
                 required
@@ -134,7 +136,7 @@ function VariableItem({
               <Label className="text-xs font-semibold text-gray-600">Código</Label>
               <Input
                 variant="gris"
-                placeholder="Ej: P1"
+                placeholder="Ej: ME-01"
                 value={row.code}
                 onChange={(e) => onChange(index, "code", e.target.value)}
                 required
@@ -143,7 +145,7 @@ function VariableItem({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-gray-600">Req/casa</Label>
+              <Label className="text-xs font-semibold text-gray-600">Req/unidad</Label>
               <Input
                 variant="gris"
                 type="number"
@@ -156,15 +158,28 @@ function VariableItem({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-gray-600">Costo mt²</Label>
+              <Label className="text-xs font-semibold text-gray-600">m² por unidad</Label>
+              <Input
+                variant="gris"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="Ej: 12.5"
+                value={row.m2}
+                onChange={(e) => onChange(index, "m2", e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold text-gray-600">Precio por unidad</Label>
               <Input
                 variant="gris"
                 type="number"
                 min="0"
-                placeholder="45000"
-                value={row.unitCost}
-                onChange={(e) => onChange(index, "unitCost", e.target.value)}
-                required
+                placeholder="Ej: 85000"
+                value={row.price}
+                onChange={(e) => onChange(index, "price", e.target.value)}
               />
             </div>
           </div>
@@ -263,7 +278,7 @@ function VariableItem({
             className="flex items-center gap-1 text-xs font-semibold text-red-500 hover:text-red-600 cursor-pointer transition-colors"
           >
             <IconTrash className="size-3.5" />
-            Eliminar panel
+            Eliminar componente
           </button>
         </div>
       )}
@@ -295,6 +310,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [quantity, setQuantity] = useState("");
+  const [costPerM2, setCostPerM2] = useState("");
   const [varRows, setVarRows] = useState<VarRow[]>([]);
 
   const isEditing = product !== null;
@@ -322,11 +338,13 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
         setName(product.name);
         setCode(product.code);
         setQuantity(String(product.quantity));
+        setCostPerM2(product.costPerM2 ? String(product.costPerM2) : "");
         loadVars();
       } else {
         setName("");
         setCode("");
         setQuantity("");
+        setCostPerM2("");
         setVarRows([emptyRow()]);
       }
     }
@@ -360,7 +378,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
     setVarRows((prev) => prev.map((r, i) => (i === index ? { ...r, expanded: !r.expanded } : r)));
   }
 
-  function addPanel() {
+  function addComponent() {
     setVarRows((prev) => [...prev, emptyRow()]);
   }
 
@@ -399,48 +417,55 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
     }
 
     let productId = product?.id ?? "";
+    const costM2Val = costPerM2 ? Number.parseFloat(costPerM2) : undefined;
 
-    // 1. Save product
+    // 1. Save tipología
     if (isEditing) {
-      const success = await updateProduct({ projectId, productId, name, code, quantity: qty });
+      const success = await updateProduct({
+        projectId,
+        productId,
+        name,
+        code,
+        quantity: qty,
+        costPerM2: costM2Val && !Number.isNaN(costM2Val) ? costM2Val : undefined,
+      });
       if (!success) {
         setIsSubmitting(false);
         return;
       }
     } else {
-      const success = await createProduct({ projectId, name, code, quantity: qty });
-      if (!success) {
+      const newId = await createProduct({
+        projectId,
+        name,
+        code,
+        quantity: qty,
+        costPerM2: costM2Val && !Number.isNaN(costM2Val) ? costM2Val : undefined,
+      });
+      if (!newId) {
         setIsSubmitting(false);
         return;
       }
-      // We need the new product ID — re-fetch to get it
-      // The store re-fetches after create, so the newest product is available
-      // But we don't have the ID directly. Let's use a workaround: fetch and find by code
-      const { products } = useProductStore.getState();
-      const created = products.find((p) => p.code === code && p.name === name);
-      if (!created) {
-        setIsSubmitting(false);
-        return;
-      }
-      productId = created.id;
+      productId = newId;
     }
 
-    // 2. Save variables — create/update/delete
+    // 2. Save components — create/update/delete
     const activeRows = varRows.filter((r) => !r.deleted);
     const deletedRows = varRows.filter((r) => r.deleted && r.id);
 
-    // Delete removed variables
+    // Delete removed components
     for (const row of deletedRows) {
       if (row.id) {
         await deleteVariable({ projectId, productId, variableId: row.id });
       }
     }
 
-    // Create or update each variable
+    // Create or update each component
     for (const row of activeRows) {
       const reqPerUnit = Number.parseFloat(row.requiredPerUnit);
-      const cost = Number.parseFloat(row.unitCost);
-      if (!row.name || !row.code || Number.isNaN(reqPerUnit) || Number.isNaN(cost)) continue;
+      if (!row.name || !row.code || Number.isNaN(reqPerUnit)) continue;
+
+      const m2Val = row.m2 ? Number.parseFloat(row.m2) : undefined;
+      const priceVal = row.price ? Number.parseFloat(row.price) : undefined;
 
       if (row.id) {
         // Update existing
@@ -451,7 +476,8 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
           name: row.name,
           code: row.code,
           requiredPerUnit: reqPerUnit,
-          unitCost: cost,
+          m2: m2Val && !Number.isNaN(m2Val) ? m2Val : undefined,
+          price: priceVal && !Number.isNaN(priceVal) ? priceVal : undefined,
           unit: "mt2",
           workTypeIds: row.workTypeIds,
         });
@@ -463,7 +489,8 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
           name: row.name,
           code: row.code,
           requiredPerUnit: reqPerUnit,
-          unitCost: cost,
+          m2: m2Val && !Number.isNaN(m2Val) ? m2Val : undefined,
+          price: priceVal && !Number.isNaN(priceVal) ? priceVal : undefined,
           unit: "mt2",
           workTypeIds: row.workTypeIds,
         });
@@ -481,20 +508,20 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
       <DrawerContent className="h-full w-full max-w-[28rem] ml-auto">
         <DrawerHeader>
           <DrawerTitle className="text-lg font-semibold">
-            {isEditing ? "Editar producto" : "Crear producto"}
+            {isEditing ? "Editar tipología" : "Crear tipología"}
           </DrawerTitle>
           <DrawerDescription className="text-sm text-gray-500">
             {isEditing
-              ? "Modifica datos del producto y sus paneles"
-              : "Crea un tipo de casa y define sus paneles"}
+              ? "Modifica datos de la tipología y sus componentes"
+              : "Crea una tipología de edificación y define sus componentes"}
           </DrawerDescription>
         </DrawerHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
           <div className="px-4 space-y-4 overflow-y-auto hide-scrollbar flex-1">
-            {/* ─── Product fields ─── */}
+            {/* ─── Tipología fields ─── */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Nombre del producto</Label>
+              <Label className="text-xs font-semibold text-gray-600">Nombre de la tipología</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Valquiria"
@@ -529,34 +556,38 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
               </div>
             </div>
 
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-gray-600">Costo por m²</Label>
+              <Input
+                variant="gris"
+                type="number"
+                min="0"
+                placeholder="Ej: 35000"
+                value={costPerM2}
+                onChange={(e) => setCostPerM2(e.target.value)}
+              />
+            </div>
+
             <Separator className="bg-gray-200" />
 
-            {/* ─── Variables (panels) ─── */}
+            {/* ─── Components ─── */}
             <div>
               <div className="flex items-center justify-between mb-3">
                 <Label className="text-xs font-semibold text-gray-600">
-                  Paneles ({visibleRows.length})
+                  Componentes ({visibleRows.length})
                 </Label>
-                <button
-                  type="button"
-                  onClick={addPanel}
-                  className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer transition-colors"
-                >
-                  <IconPlus className="size-3.5" />
-                  Agregar panel
-                </button>
               </div>
 
               <div className="space-y-2">
                 {visibleRows.length === 0 ? (
                   <button
                     type="button"
-                    onClick={addPanel}
+                    onClick={addComponent}
                     className="w-full py-8 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-300 transition-colors cursor-pointer flex flex-col items-center gap-2"
                   >
                     <IconPlus className="size-5 text-gray-400" />
                     <span className="text-sm font-semibold text-gray-400">
-                      Agregar primer panel
+                      Agregar primer componente
                     </span>
                   </button>
                 ) : (
@@ -574,7 +605,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
                       }
                     }
                     return (
-                      <VariableItem
+                      <ComponentItem
                         key={row.id ?? `new-${realIndex}`}
                         row={row}
                         index={realIndex}
@@ -589,6 +620,18 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
                   })
                 )}
               </div>
+
+              {/* Add component button — below the last component */}
+              {visibleRows.length > 0 && (
+                <button
+                  type="button"
+                  onClick={addComponent}
+                  className="mt-2 w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-300 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <IconPlus className="size-4 text-gray-400" />
+                  <span className="text-xs font-semibold text-gray-400">Agregar componente</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -601,7 +644,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
               ) : isEditing ? (
                 "Guardar cambios"
               ) : (
-                "Crear producto"
+                "Crear tipología"
               )}
             </Button>
             <DrawerClose asChild>

@@ -10,7 +10,7 @@ import { useMockData } from "@/stores/mock-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
-import type { Product, Variable } from "@premade/types";
+import type { Product, Project, Variable } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
 import {
@@ -38,7 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
-import { IconArrowLeft, IconBox, IconDots, IconDownload } from "@tabler/icons-react";
+import { IconArrowLeft, IconBox, IconDots, IconDownload, IconPencil } from "@tabler/icons-react";
 import { Loader2 } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
@@ -47,6 +47,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ProductionDispatchChart } from "../../_components/ActivityCharts";
 import { ProductoDrawer } from "./_components/ProductoDrawer";
+import { ProyectoDrawer } from "../_components/ProyectoDrawer";
 
 const PRODUCT_STATUS = {
   active: { label: "Activo", variant: "default" as const },
@@ -75,6 +76,7 @@ export default function ProjectDetailPage() {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editProjectOpen, setEditProjectOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
@@ -206,7 +208,7 @@ export default function ProjectDetailPage() {
     for (const e of invoicedDisp) totalInvoicedValue += e.quantity * getPrice(e);
 
     const varCostMap = new Map<string, number>();
-    for (const v of effectiveVars) if (v.unitCost) varCostMap.set(v.id, v.unitCost);
+    for (const v of effectiveVars) if (v.price) varCostMap.set(v.id, v.price);
     let fabCost = 0;
     for (const e of filteredProd) fabCost += e.quantity * (varCostMap.get(e.variableId) ?? 0);
 
@@ -422,18 +424,41 @@ export default function ProjectDetailPage() {
 
       <div className="flex items-center gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">{project.name}</h1>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 cursor-pointer"
+          onClick={() => setEditProjectOpen(true)}
+          aria-label="Editar proyecto"
+        >
+          <IconPencil className="size-4 text-gray-500" />
+        </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-6 text-sm">
         <span className="font-semibold text-gray-500">
           Código: <span className="text-gray-900">{project.code}</span>
         </span>
-        <span className="font-semibold text-gray-500">
-          Cliente: <span className="text-gray-900">{project.client}</span>
-        </span>
-        <span className="font-semibold text-gray-500">
-          Casas: <span className="text-gray-900">{project.totalHouses}</span>
-        </span>
+        {project.client && (
+          <span className="font-semibold text-gray-500">
+            Cliente: <span className="text-gray-900">{project.client}</span>
+          </span>
+        )}
+        {project.totalHouses > 0 && (
+          <span className="font-semibold text-gray-500">
+            Casas: <span className="text-gray-900">{project.totalHouses}</span>
+          </span>
+        )}
+        {(project as Project).purchaseOrderQty ? (
+          <span className="font-semibold text-gray-500">
+            Cantidad OC: <span className="text-gray-900">{(project as Project).purchaseOrderQty}</span>
+          </span>
+        ) : null}
+        {(project as Project).purchaseOrderPrice ? (
+          <span className="font-semibold text-gray-500">
+            Precio OC: <span className="text-gray-900">{formatCLP((project as Project).purchaseOrderPrice ?? 0)}</span>
+          </span>
+        ) : null}
       </div>
 
       <Separator className="bg-gray-200" />
@@ -441,9 +466,9 @@ export default function ProjectDetailPage() {
       {/* Products section — DataTable */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Productos</h2>
+          <h2 className="text-lg font-semibold">Tipologías edificación</h2>
           <Button onClick={handleCreate} className="cursor-pointer">
-            + Crear producto
+            + Crear tipología
           </Button>
         </div>
 
@@ -461,11 +486,11 @@ export default function ProjectDetailPage() {
             showSearch={false}
             onRowClick={(product) => handleEdit(product)}
             emptyIcon={<IconBox className="size-8 text-gray-400" />}
-            emptyTitle="Sin productos"
-            emptyDescription="Agrega modelos de casa para definir sus paneles y requisitos"
+            emptyTitle="Sin tipologías"
+            emptyDescription="Agrega tipologías de edificación para definir sus componentes y requisitos"
             emptyAction={
               <Button onClick={handleCreate} className="cursor-pointer">
-                Crear producto
+                Crear tipología
               </Button>
             }
           />
@@ -504,10 +529,10 @@ export default function ProjectDetailPage() {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <KpiCard label="Paneles fabricados" value={projectKpis.totalProducido} />
-          <KpiCard label="Paneles despachados" value={projectKpis.totalDespachado} />
+          <KpiCard label="Componentes fabricados" value={projectKpis.totalProducido} />
+          <KpiCard label="Componentes despachados" value={projectKpis.totalDespachado} />
           <KpiCard label="Stock" value={projectKpis.stock} />
-          <KpiCard label="Productos" value={effectiveProducts.length} />
+          <KpiCard label="Tipologías" value={effectiveProducts.length} />
           {projectKpis.m2Prod > 0 && <KpiCard label="m² producidos" value={projectKpis.m2Prod} />}
           {projectKpis.m2Disp > 0 && <KpiCard label="m² despachados" value={projectKpis.m2Disp} />}
           <KpiCard label="Costo fabricación" value={formatCLP(projectKpis.fabCost)} />
@@ -592,7 +617,7 @@ export default function ProjectDetailPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-gris rounded-xl">
-                    <TableHead>Producto (casa)</TableHead>
+                    <TableHead>Tipología</TableHead>
                     <TableHead className="text-right">Fabricadas</TableHead>
                     <TableHead className="text-right">Objetivo</TableHead>
                     <TableHead className="text-right">%</TableHead>
@@ -634,13 +659,19 @@ export default function ProjectDetailPage() {
         projectId={projectId}
       />
 
+      <ProyectoDrawer
+        open={editProjectOpen}
+        onOpenChange={setEditProjectOpen}
+        project={project as Project}
+      />
+
       {/* Delete Product Confirmation */}
       <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <DialogContent className="max-w-[24rem]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold">Eliminar producto</DialogTitle>
+            <DialogTitle className="text-lg font-semibold">Eliminar tipología</DialogTitle>
             <DialogDescription className="text-sm text-gray-500">
-              ¿Eliminar <span className="font-semibold text-gray-900">{deleteTarget?.name}</span>? Se borrarán todas sus variables. Esta acción no se puede deshacer.
+              ¿Eliminar <span className="font-semibold text-gray-900">{deleteTarget?.name}</span>? Se borrarán todos sus componentes. Esta acción no se puede deshacer.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

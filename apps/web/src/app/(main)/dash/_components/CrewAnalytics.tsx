@@ -311,11 +311,11 @@ export function CrewAnalytics({
                   </div>
                 )}
 
-                {/* Top panels, work types, products, projects */}
+                {/* Top components, work types, tipologías, projects */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <RankingColumn title="Paneles más producidos" items={crew.topPanels} />
+                  <RankingColumn title="Componentes más producidos" items={crew.topPanels} />
                   <WorkTypeRankingColumn title="Tipos de trabajo" items={crew.topWorkTypes} />
-                  <RankingColumn title="Productos/Casas" items={crew.topProducts} />
+                  <RankingColumn title="Tipologías/Casas" items={crew.topProducts} />
                   <RankingColumn title="Proyectos" items={crew.topProjects} />
                 </div>
 
@@ -364,7 +364,7 @@ export function CrewAnalytics({
                 {crew.topWorkTypes.length > 0 && (
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2">
-                      Paneles por tipo de trabajo
+                      Componentes por tipo de trabajo
                     </p>
                     <ResponsiveContainer width="100%" height={140}>
                       <BarChart data={crew.topWorkTypes} layout="vertical">

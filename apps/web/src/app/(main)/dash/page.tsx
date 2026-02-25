@@ -352,7 +352,7 @@ export default function DashPage() {
     0
   );
 
-  // Fabrication cost = Σ(unitCost * requiredPerUnit) per product unit × product.quantity
+  // Fabrication cost = costPerM2 * Σ(m2 * requiredPerUnit) per product unit × product.quantity
   const totalFabCost = useMemo(() => {
     let total = 0;
     for (const [projectId, products] of effectiveProducts) {
@@ -360,8 +360,8 @@ export default function DashPage() {
         const pVars = effectiveVariables.filter(
           (v) => v.productId === product.id && v.projectId === projectId
         );
-        const costPerUnit = pVars.reduce((s, v) => s + v.unitCost * v.requiredPerUnit, 0);
-        total += costPerUnit * product.quantity;
+        const m2PerUnit = pVars.reduce((s, v) => s + (v.m2 ?? 0) * v.requiredPerUnit, 0);
+        total += (product.costPerM2 ?? 0) * m2PerUnit * product.quantity;
       }
     }
     return total;
@@ -413,7 +413,7 @@ export default function DashPage() {
     return map;
   }, [filteredProdKpi, varWorkTypeMapEffective]);
 
-  // ─── Casas fabricadas por proyecto / producto ───────────────
+  // ─── Casas fabricadas por proyecto / tipología ───────────────
   // For each product: casas = min across variables of floor(produced / requiredPerUnit)
   const casasFabricadas = useMemo(() => {
     // Build production totals per variableId
@@ -515,7 +515,7 @@ export default function DashPage() {
   const exportProdCsv = useCallback(() => {
     exportToCsv(
       "produccion",
-      ["Fecha", "Proyecto", "Producto", "Panel", "Cuadrilla", "Cantidad"],
+      ["Fecha", "Proyecto", "Tipología", "Componente", "Cuadrilla", "Cantidad"],
       filteredProd.map((e) => [
         e.date,
         projectMap.get(e.projectId) ?? "",
@@ -530,7 +530,7 @@ export default function DashPage() {
   const exportDispCsv = useCallback(() => {
     exportToCsv(
       "despachos",
-      ["Fecha", "Proyecto", "Producto", "Panel", "Cantidad", "N° Guía", "Facturado", "Destino"],
+      ["Fecha", "Proyecto", "Tipología", "Componente", "Cantidad", "N° Guía", "Facturado", "Destino"],
       filteredDisp.map((e) => [
         e.date,
         projectMap.get(e.projectId) ?? "",
@@ -728,8 +728,8 @@ export default function DashPage() {
                           date: e.date,
                           tipo: "Producción",
                           proyecto: projectMap.get(e.projectId) ?? "",
-                          producto: productMap.get(e.productId) ?? "",
-                          panel: variableMap.get(e.variableId) ?? "",
+                          tipologia: productMap.get(e.productId) ?? "",
+                          componente: variableMap.get(e.variableId) ?? "",
                           cuadrilla: crewMap.get(e.crewId) ?? "",
                           cantidad: String(e.quantity),
                         })),
@@ -737,21 +737,21 @@ export default function DashPage() {
                           date: e.date,
                           tipo: "Despacho",
                           proyecto: projectMap.get(e.projectId) ?? "",
-                          producto: productMap.get(e.productId) ?? "",
-                          panel: variableMap.get(e.variableId) ?? "",
+                          tipologia: productMap.get(e.productId) ?? "",
+                          componente: variableMap.get(e.variableId) ?? "",
                           cuadrilla: "",
                           cantidad: String(e.quantity),
                         })),
                       ].sort((a, b) => b.date.localeCompare(a.date));
                       exportToCsv(
                         "general",
-                        ["Fecha", "Tipo", "Proyecto", "Producto", "Panel", "Cuadrilla", "Cantidad"],
+                        ["Fecha", "Tipo", "Proyecto", "Tipología", "Componente", "Cuadrilla", "Cantidad"],
                         all.map((r) => [
                           r.date,
                           r.tipo,
                           r.proyecto,
-                          r.producto,
-                          r.panel,
+                          r.tipologia,
+                          r.componente,
                           r.cuadrilla,
                           r.cantidad,
                         ])
@@ -777,7 +777,7 @@ export default function DashPage() {
                       <TableHead>Fecha</TableHead>
                       <TableHead>Tipo</TableHead>
                       <TableHead>Proyecto</TableHead>
-                      <TableHead>Panel</TableHead>
+                      <TableHead>Componente</TableHead>
                       <TableHead className="text-right">Cantidad</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -908,7 +908,7 @@ export default function DashPage() {
                       <TableHeader>
                         <TableRow className="bg-gris rounded-xl">
                           <TableHead>Proyecto</TableHead>
-                          <TableHead>Producto (casa)</TableHead>
+                          <TableHead>Tipología</TableHead>
                           <TableHead className="text-right">Fabricadas</TableHead>
                           <TableHead className="text-right">Objetivo</TableHead>
                           <TableHead className="text-right">%</TableHead>
@@ -995,8 +995,8 @@ export default function DashPage() {
                     <TableRow className="bg-gris rounded-xl">
                       <TableHead>Fecha</TableHead>
                       <TableHead>Proyecto</TableHead>
-                      <TableHead>Producto</TableHead>
-                      <TableHead>Panel</TableHead>
+                      <TableHead>Tipología</TableHead>
+                      <TableHead>Componente</TableHead>
                       <TableHead>Cuadrilla</TableHead>
                       <TableHead className="text-right">Cantidad</TableHead>
                     </TableRow>
@@ -1077,7 +1077,7 @@ export default function DashPage() {
                     <TableRow className="bg-gris rounded-xl">
                       <TableHead>Fecha</TableHead>
                       <TableHead>Proyecto</TableHead>
-                      <TableHead>Panel</TableHead>
+                      <TableHead>Componente</TableHead>
                       <TableHead className="text-right">Cantidad</TableHead>
                       <TableHead>N° Guía</TableHead>
                       <TableHead>Facturado</TableHead>
@@ -1203,7 +1203,7 @@ export default function DashPage() {
                       <span className="text-sm font-semibold text-gray-800">{wt.name}</span>
                       {qty > 0 && (
                         <span className="text-xs font-semibold text-gray-400">
-                          {qty} paneles producidos
+                          {qty} componentes producidos
                         </span>
                       )}
                     </div>
@@ -1333,15 +1333,15 @@ export default function DashPage() {
               onClick={() => openAnalytics("projects")}
             />
             <KpiCard
-              label="Paneles fabricados"
+              label="Componentes fabricados"
               value={totalProd}
-              subtitle={totalM2Prod > 0 ? `${totalM2Prod.toFixed(1)} m²` : "paneles"}
+              subtitle={totalM2Prod > 0 ? `${totalM2Prod.toFixed(1)} m²` : "componentes"}
               onClick={() => openAnalytics("production")}
             />
             <KpiCard
-              label="Paneles despachados"
+              label="Componentes despachados"
               value={totalDisp}
-              subtitle={totalM2Disp > 0 ? `${totalM2Disp.toFixed(1)} m²` : "paneles"}
+              subtitle={totalM2Disp > 0 ? `${totalM2Disp.toFixed(1)} m²` : "componentes"}
             />
             <KpiCard
               label="Stock"
@@ -1349,7 +1349,7 @@ export default function DashPage() {
               subtitle="Fabricado − despachado"
             />
             <KpiCard
-              label="Productos"
+              label="Tipologías"
               value={flatProducts.length}
               subtitle={`Objetivo: ${totalObjective} unidades`}
               onClick={() => openAnalytics("products")}
@@ -1357,12 +1357,12 @@ export default function DashPage() {
             <KpiCard
               label="Costo fabricación"
               value={formatCLP(totalFabCost)}
-              subtitle="Σ costo paneles × cantidad"
+              subtitle="Σ costo componentes × cantidad"
             />
             <KpiCard
               label="Facturado"
               value={formatCLP(totalInvoicedValue)}
-              subtitle={`${totalInvoicedQty} paneles facturados`}
+              subtitle={`${totalInvoicedQty} componentes facturados`}
             />
             <KpiCard
               label="Valor despachos"

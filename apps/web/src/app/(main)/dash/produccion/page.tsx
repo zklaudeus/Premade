@@ -211,14 +211,14 @@ export default function ProduccionPage() {
       },
       {
         accessorKey: "productId",
-        header: "Producto",
+        header: "Tipología",
         cell: ({ row }) => (
           <span className="text-gray-600">{effectiveProductMap[row.original.productId] ?? "—"}</span>
         ),
       },
       {
         accessorKey: "variableId",
-        header: "Variable",
+        header: "Componente",
         cell: ({ row }) => (
           <span className="text-gray-600">{effectiveVariableMap[row.original.variableId] ?? "—"}</span>
         ),

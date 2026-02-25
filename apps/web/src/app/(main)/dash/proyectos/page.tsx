@@ -214,7 +214,7 @@ export default function ProyectosPage() {
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold">Eliminar proyecto</DialogTitle>
             <DialogDescription className="text-sm text-gray-500">
-              ¿Eliminar <span className="font-semibold text-gray-900">{deleteTarget?.name}</span>? Se borrarán todos los productos, producción y despachos asociados. Esta acción no se puede deshacer.
+              ¿Eliminar <span className="font-semibold text-gray-900">{deleteTarget?.name}</span>? Se borrarán todas las tipologías, producción y despachos asociados. Esta acción no se puede deshacer.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

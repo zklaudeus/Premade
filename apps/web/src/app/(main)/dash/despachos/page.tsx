@@ -122,7 +122,7 @@ export default function DespachosPage() {
       for (const vars of varResults) {
         for (const v of vars) {
           vMap[v.id] = v.name;
-          vpMap[v.id] = v.price ?? v.unitCost ?? 0;
+          vpMap[v.id] = v.price ?? 0;
         }
       }
     } catch {
@@ -159,7 +159,7 @@ export default function DespachosPage() {
   const effectiveVariablePriceMap = useMemo(() => {
     const base = { ...variablePriceMap };
     if (hasMock && mockData) {
-      for (const v of mockData.allVariables) base[v.id] = v.price ?? v.unitCost ?? 0;
+      for (const v of mockData.allVariables) base[v.id] = v.price ?? 0;
     }
     return base;
   }, [variablePriceMap, hasMock, mockData]);
@@ -217,14 +217,14 @@ export default function DespachosPage() {
       },
       {
         accessorKey: "productId",
-        header: "Producto",
+        header: "Tipología",
         cell: ({ row }) => (
           <span className="text-gray-600">{effectiveProductMap[row.original.productId] ?? "—"}</span>
         ),
       },
       {
         accessorKey: "variableId",
-        header: "Variable",
+        header: "Componente",
         cell: ({ row }) => (
           <span className="text-gray-600">{effectiveVariableMap[row.original.variableId] ?? "—"}</span>
         ),

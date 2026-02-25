@@ -470,15 +470,15 @@ export default function KPIsPage() {
           }}
           emptyIcon={<IconChartBar className="size-8 text-gray-400" />}
           emptyTitle="Sin variables registradas"
-          emptyDescription="Agrega productos y variables al proyecto para ver stock"
+          emptyDescription="Agrega tipologías y componentes al proyecto para ver stock"
         />
       </div>
 
       {/* Progress by product */}
       <div>
-        <h2 className="text-xl font-semibold mb-4">Progreso por producto</h2>
+        <h2 className="text-xl font-semibold mb-4">Progreso por tipología</h2>
         {effectiveProducts.length === 0 ? (
-          <p className="text-sm text-gray-500">Sin productos registrados</p>
+          <p className="text-sm text-gray-500">Sin tipologías registradas</p>
         ) : (
           <div className="space-y-3">
             {effectiveProducts.map((product) => {

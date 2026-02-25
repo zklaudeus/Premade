@@ -6,6 +6,7 @@ export const createProductSchema = z.object({
   code: z.string().min(1, "El código es requerido").max(20),
   quantity: z.number().int().positive("Debe ser mayor a 0"),
   price: z.number().nonnegative().optional(),
+  costPerM2: z.number().nonnegative().optional(),
 });
 
 export const updateProductSchema = z.object({
@@ -15,6 +16,7 @@ export const updateProductSchema = z.object({
   code: z.string().min(1).max(20).optional(),
   quantity: z.number().int().positive().optional(),
   price: z.number().nonnegative().optional(),
+  costPerM2: z.number().nonnegative().optional(),
   status: z.enum(["active", "completed"]).optional(),
 });
 
@@ -24,11 +26,11 @@ export const createVariableSchema = z.object({
   name: z.string().min(1, "El nombre es requerido").max(100),
   code: z.string().min(1, "El código es requerido").max(20),
   requiredPerUnit: z.number().positive("Debe ser mayor a 0"),
-  unitCost: z.number().nonnegative("El costo no puede ser negativo"),
+  unitCost: z.number().nonnegative().optional().default(0),
   m2: z.number().nonnegative().optional(),
   price: z.number().nonnegative().optional(),
   unit: z.string().min(1, "La unidad es requerida").max(20),
-  workTypeIds: z.array(z.string().min(1)).min(1, "Debe tener al menos un tipo de trabajo"),
+  workTypeIds: z.array(z.string().min(1)).default([]),
 });
 
 export const updateVariableSchema = z.object({

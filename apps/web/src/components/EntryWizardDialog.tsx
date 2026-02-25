@@ -165,7 +165,7 @@ export function EntryWizardDialog({
 
   function goToQuantities() {
     if (!projectId || !productId) {
-      toast.error("Selecciona proyecto y producto");
+      toast.error("Selecciona proyecto y tipología");
       return;
     }
     if (entryType === "produccion" && !crewId) {
@@ -327,7 +327,7 @@ export function EntryWizardDialog({
                 <div className="text-center">
                   <span className="text-sm font-semibold block">Casa completa</span>
                   <span className="text-xs text-gray-400 mt-1 block">
-                    Calcula paneles automáticamente
+                    Calcula componentes automáticamente
                   </span>
                 </div>
               </button>
@@ -338,9 +338,9 @@ export function EntryWizardDialog({
               >
                 <IconBox className="size-8 text-gray-500" />
                 <div className="text-center">
-                  <span className="text-sm font-semibold block">Paneles individuales</span>
+                  <span className="text-sm font-semibold block">Componentes individuales</span>
                   <span className="text-xs text-gray-400 mt-1 block">
-                    Ingresa cantidades por panel
+                    Ingresa cantidades por componente
                   </span>
                 </div>
               </button>
@@ -370,10 +370,10 @@ export function EntryWizardDialog({
 
               {projectId && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-gray-600">Producto</Label>
+                  <Label className="text-xs font-semibold text-gray-600">Tipología</Label>
                   <Select value={productId} onValueChange={setProductId}>
                     <SelectTrigger variant="gris">
-                      <SelectValue placeholder="Seleccionar producto" />
+                      <SelectValue placeholder="Seleccionar tipología" />
                     </SelectTrigger>
                     <SelectContent>
                       {products.map((p) => (
@@ -438,7 +438,7 @@ export function EntryWizardDialog({
                   {housesParsed > 0 && completePreview.length > 0 && (
                     <div className="space-y-2">
                       <p className="text-xs font-semibold text-gray-500">
-                        Paneles a despachar ({housesParsed} {housesParsed === 1 ? "casa" : "casas"})
+                        Componentes a despachar ({housesParsed} {housesParsed === 1 ? "casa" : "casas"})
                       </p>
                       <div className="bg-gris rounded-xl p-3 space-y-1.5">
                         {completePreview.map((item) => (
@@ -455,13 +455,13 @@ export function EntryWizardDialog({
 
                   {rows.length === 0 && (
                     <p className="text-sm text-gray-400 text-center py-4">
-                      No hay variables configuradas para este producto
+                      No hay componentes configurados para esta tipología
                     </p>
                   )}
                 </>
               )}
 
-              {/* Production or Paneles mode — editable rows */}
+              {/* Production or Componentes mode — editable rows */}
               {(entryType === "produccion" || dispatchMode === "panels") && (
                 <div className="space-y-2 max-h-[20rem] overflow-y-auto hide-scrollbar">
                   {rows.map((row) => (
@@ -485,7 +485,7 @@ export function EntryWizardDialog({
                   ))}
                   {rows.length === 0 && (
                     <p className="text-sm text-gray-400 text-center py-4">
-                      No hay variables configuradas para este producto
+                      No hay componentes configurados para esta tipología
                     </p>
                   )}
                 </div>

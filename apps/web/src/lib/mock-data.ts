@@ -1,6 +1,6 @@
 /**
  * MOCK DATA — Solo para pruebas locales (NO subir a GitHub)
- * 4 proyectos ficticios, 3 casas c/u, 10+ paneles por casa
+ * 4 proyectos ficticios, 3 casas c/u, 10+ componentes por casa
  * Variables: fabricación, revestimiento, aislación
  * 1 mes de producción y despacho
  * Seeded random para resultados consistentes
@@ -151,9 +151,9 @@ export const mockProductsByProject = new Map<string, Product[]>([
   ["proj-4", makeProducts("proj-4", ["Torre A - Piso Tipo", "Torre B - Piso Tipo", "Penthouse"])],
 ]);
 
-// ─── Variables (paneles) — 10+ per product ──────────────────
+// ─── Variables (componentes) — 10+ per product ──────────────────
 
-const panelNames = [
+const componentNames = [
   "Muro frontal",
   "Muro posterior",
   "Muro lateral izq",
@@ -163,9 +163,9 @@ const panelNames = [
   "Cielo planta 1",
   "Cielo planta 2",
   "Piso estructural",
-  "Panel baño",
-  "Panel cocina",
-  "Panel escalera",
+  "Componente baño",
+  "Componente cocina",
+  "Componente escalera",
 ];
 
 function makeVariables(
@@ -173,21 +173,19 @@ function makeVariables(
   productId: string,
   productIndex: number
 ): VariableWithContext[] {
-  const count = 10 + productIndex * 2; // 10, 12, 14 panels
-  return panelNames.slice(0, count).map((name, i) => {
+  const count = 10 + productIndex * 2; // 10, 12, 14 components
+  return componentNames.slice(0, count).map((name, i) => {
     // Assign work types in rotation
     const workTypeId = i % 3 === 0 ? "wt-fab" : i % 3 === 1 ? "wt-rev" : "wt-ais";
     const requiredPerUnit = 2 + Math.floor(rand() * 4); // 2-5 per unit
-    const unitCost = 8000 + Math.floor(rand() * 15000); // $8,000 - $23,000
     const m2 = 1.5 + Math.round(rand() * 5 * 10) / 10; // 1.5 - 6.5 m²
-    const varPrice = rand() < 0.4 ? 12000 + Math.floor(rand() * 18000) : undefined; // Some have per-variable price
+    const varPrice = 12000 + Math.floor(rand() * 18000); // per-variable price
 
     return {
       id: `${productId}-var-${i + 1}`,
       name,
       code: `PNL-${(i + 1).toString().padStart(2, "0")}`,
       requiredPerUnit,
-      unitCost,
       m2,
       price: varPrice,
       unit: "mt²",

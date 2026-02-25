@@ -9,7 +9,7 @@ interface ProductStore {
   loading: boolean;
   error: string | null;
   fetchProducts: (projectId: string) => Promise<void>;
-  createProduct: (data: CreateProductRequest) => Promise<boolean>;
+  createProduct: (data: CreateProductRequest) => Promise<string | null>;
   updateProduct: (data: UpdateProductRequest) => Promise<boolean>;
   deleteProduct: (projectId: string, productId: string) => Promise<boolean>;
 }
@@ -31,7 +31,7 @@ export const useProductStore = create<ProductStore>()(
         }
         set({ products: response.data ?? [] });
       } catch {
-        const msg = "Error al cargar productos";
+        const msg = "Error al cargar tipologías";
         toast.error(msg);
         set({ error: msg });
       } finally {
@@ -44,14 +44,14 @@ export const useProductStore = create<ProductStore>()(
         const response = await callFunction<Product>("createProductFn", data);
         if (response.error) {
           toast.error(response.error);
-          return false;
+          return null;
         }
-        toast.success("Producto creado");
+        toast.success("Tipología creada");
         await get().fetchProducts(data.projectId);
-        return true;
+        return response.data?.id ?? null;
       } catch {
-        toast.error("Error al crear producto");
-        return false;
+        toast.error("Error al crear tipología");
+        return null;
       }
     },
 
@@ -62,11 +62,11 @@ export const useProductStore = create<ProductStore>()(
           toast.error(response.error);
           return false;
         }
-        toast.success("Producto actualizado");
+        toast.success("Tipología actualizada");
         await get().fetchProducts(data.projectId);
         return true;
       } catch {
-        toast.error("Error al actualizar producto");
+        toast.error("Error al actualizar tipología");
         return false;
       }
     },
@@ -81,11 +81,11 @@ export const useProductStore = create<ProductStore>()(
           toast.error(response.error);
           return false;
         }
-        toast.success("Producto eliminado");
+        toast.success("Tipología eliminada");
         await get().fetchProducts(projectId);
         return true;
       } catch {
-        toast.error("Error al eliminar producto");
+        toast.error("Error al eliminar tipología");
         return false;
       }
     },

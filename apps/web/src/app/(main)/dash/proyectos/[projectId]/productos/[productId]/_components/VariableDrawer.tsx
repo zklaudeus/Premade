@@ -38,7 +38,6 @@ export function VariableDrawer({
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [requiredPerUnit, setRequiredPerUnit] = useState("");
-  const [unitCost, setUnitCost] = useState("");
   const [unit, setUnit] = useState("");
 
   const isEditing = variable !== null;
@@ -49,13 +48,11 @@ export function VariableDrawer({
       setName(variable.name);
       setCode(variable.code);
       setRequiredPerUnit(String(variable.requiredPerUnit));
-      setUnitCost(String(variable.unitCost));
       setUnit(variable.unit);
     } else {
       setName("");
       setCode("");
       setRequiredPerUnit("");
-      setUnitCost("");
       setUnit("");
     }
   }, [variable, open]);
@@ -65,13 +62,8 @@ export function VariableDrawer({
     setIsSubmitting(true);
 
     const reqPerUnit = Number.parseFloat(requiredPerUnit);
-    const cost = Number.parseFloat(unitCost);
 
     if (Number.isNaN(reqPerUnit) || reqPerUnit <= 0) {
-      setIsSubmitting(false);
-      return;
-    }
-    if (Number.isNaN(cost) || cost < 0) {
       setIsSubmitting(false);
       return;
     }
@@ -86,7 +78,6 @@ export function VariableDrawer({
         name,
         code,
         requiredPerUnit: reqPerUnit,
-        unitCost: cost,
         unit,
       });
     } else {
@@ -96,7 +87,6 @@ export function VariableDrawer({
         name,
         code,
         requiredPerUnit: reqPerUnit,
-        unitCost: cost,
         unit,
         workTypeIds: [],
       });
@@ -113,22 +103,22 @@ export function VariableDrawer({
       <DrawerContent className="h-full w-full max-w-[28rem] ml-auto">
         <DrawerHeader>
           <DrawerTitle className="text-lg font-semibold">
-            {isEditing ? "Editar variable" : "Crear variable"}
+            {isEditing ? "Editar componente" : "Crear componente"}
           </DrawerTitle>
           <DrawerDescription className="text-sm text-gray-500">
             {isEditing
-              ? "Modifica los datos de la variable"
-              : "Ingresa los datos del nuevo panel o componente"}
+              ? "Modifica los datos del componente"
+              : "Ingresa los datos del nuevo componente"}
           </DrawerDescription>
         </DrawerHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1">
           <div className="px-4 space-y-4 overflow-y-auto hide-scrollbar flex-1">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Nombre del panel</Label>
+              <Label className="text-xs font-semibold text-gray-600">Nombre del componente</Label>
               <Input
                 variant="gris"
-                placeholder="Ej: Panel muro exterior"
+                placeholder="Ej: Muro exterior"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -161,20 +151,6 @@ export function VariableDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Costo unitario (CLP)</Label>
-              <Input
-                variant="gris"
-                type="number"
-                step="1"
-                placeholder="Ej: 45000"
-                value={unitCost}
-                onChange={(e) => setUnitCost(e.target.value)}
-                min="0"
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-gray-600">Unidad de medida</Label>
               <Input
                 variant="gris"
@@ -195,7 +171,7 @@ export function VariableDrawer({
               ) : isEditing ? (
                 "Guardar cambios"
               ) : (
-                "Crear variable"
+                "Crear componente"
               )}
             </Button>
             <DrawerClose asChild>

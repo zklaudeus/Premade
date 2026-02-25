@@ -263,11 +263,11 @@ function ExpandedDetail({
           <p className="font-semibold text-gray-900 truncate">{projectName}</p>
         </div>
         <div>
-          <span className="font-semibold text-gray-500">Producto</span>
+          <span className="font-semibold text-gray-500">Tipología</span>
           <p className="font-semibold text-gray-900 truncate">{productName}</p>
         </div>
         <div>
-          <span className="font-semibold text-gray-500">Panel</span>
+          <span className="font-semibold text-gray-500">Componente</span>
           <p className="font-semibold text-gray-900 truncate">{variableName}</p>
         </div>
         {crewName && (
@@ -282,7 +282,7 @@ function ExpandedDetail({
             <p className="font-semibold text-gray-900">
               {(item.entry as DispatchEntry).dispatchMode === "complete"
                 ? "Casa completa"
-                : "Paneles"}
+                : "Componentes"}
             </p>
           </div>
         )}

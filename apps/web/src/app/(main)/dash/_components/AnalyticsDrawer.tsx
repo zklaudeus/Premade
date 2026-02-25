@@ -52,7 +52,7 @@ interface AnalyticsDrawerProps {
 
 const VIEW_META: Record<AnalyticsView, { title: string; desc: string }> = {
   projects: { title: "Análisis por proyecto", desc: "Producción y progreso por proyecto" },
-  products: { title: "Análisis por producto", desc: "Costos de fabricación y avance" },
+  products: { title: "Análisis por tipología", desc: "Costos de fabricación y avance" },
   production: { title: "Producción por fecha", desc: "Historial de producción diaria" },
 };
 
@@ -131,12 +131,12 @@ function ProjectsView({
       const projectProd = prodEntries.filter((e) => e.projectId === project.id);
       const totalProduced = projectProd.reduce((s, e) => s + e.quantity, 0);
 
-      // Fabrication cost per project = Σ(unitCost * requiredPerUnit * product.quantity)
+      // Fabrication cost per project = costPerM2 * Σ(m2 * requiredPerUnit) * product.quantity
       let totalCost = 0;
       for (const product of products) {
         const pVars = projectVars.filter((v) => v.productId === product.id);
-        const costPerUnit = pVars.reduce((s, v) => s + v.unitCost * v.requiredPerUnit, 0);
-        totalCost += costPerUnit * product.quantity;
+        const m2PerUnit = pVars.reduce((s, v) => s + (v.m2 ?? 0) * v.requiredPerUnit, 0);
+        totalCost += (product.costPerM2 ?? 0) * m2PerUnit * product.quantity;
       }
 
       // Production by date for sparkline idea — just daily totals
@@ -166,7 +166,7 @@ function ProjectsView({
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <p className="text-xs text-gray-500 font-semibold">Productos</p>
+              <p className="text-xs text-gray-500 font-semibold">Tipologías</p>
               <p className="text-lg font-semibold">{p.productCount}</p>
             </div>
             <div>
@@ -243,7 +243,8 @@ function ProductsView({
         const pVars = allVariables.filter(
           (v) => v.productId === product.id && v.projectId === project.id
         );
-        const costPerUnit = pVars.reduce((s, v) => s + v.unitCost * v.requiredPerUnit, 0);
+        const m2PerUnit = pVars.reduce((s, v) => s + (v.m2 ?? 0) * v.requiredPerUnit, 0);
+        const costPerUnit = (product.costPerM2 ?? 0) * m2PerUnit;
         const pProd = prodEntries.filter(
           (e) => e.productId === product.id && e.projectId === project.id
         );
@@ -347,7 +348,7 @@ function ProductsView({
         </div>
       ))}
       {productStats.length === 0 && (
-        <p className="text-sm text-gray-400 text-center py-8">No hay productos</p>
+        <p className="text-sm text-gray-400 text-center py-8">No hay tipologías</p>
       )}
     </div>
   );

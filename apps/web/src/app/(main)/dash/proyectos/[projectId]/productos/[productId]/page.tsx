@@ -122,9 +122,9 @@ export default function ProductDetailPage() {
   if (!product) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
-        <h3 className="text-lg font-semibold mb-1">Producto no encontrado</h3>
+        <h3 className="text-lg font-semibold mb-1">Tipología no encontrada</h3>
         <p className="text-sm text-gray-500 mb-6">
-          El producto que buscas no existe o fue eliminado
+          La tipología que buscas no existe o fue eliminada
         </p>
         <Button
           onClick={() => router.push(`/dash/proyectos/${projectId}`)}
@@ -142,7 +142,7 @@ export default function ProductDetailPage() {
     0
   );
   const valorTotal = variables.reduce(
-    (acc, v) => acc + v.unitCost * v.requiredPerUnit * product.quantity,
+    (acc, v) => acc + (v.m2 ?? 0) * v.requiredPerUnit * product.quantity * (product.costPerM2 ?? 0),
     0
   );
 
@@ -200,7 +200,7 @@ export default function ProductDetailPage() {
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Variables</p>
+            <p className="text-sm text-gray-500 font-semibold">Componentes</p>
             <div className="flex items-center gap-2 mt-1">
               <IconVariable className="size-5 text-gray-500" />
               <span className="text-2xl font-semibold">{totalVariables}</span>
@@ -218,9 +218,9 @@ export default function ProductDetailPage() {
       {/* Variables section */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Variables (paneles)</h2>
+          <h2 className="text-xl font-semibold">Componentes</h2>
           <Button onClick={handleCreate} className="cursor-pointer">
-            + Crear variable
+            + Crear componente
           </Button>
         </div>
 
@@ -235,22 +235,21 @@ export default function ProductDetailPage() {
             <div className="rounded-full bg-gris p-4 mb-4">
               <IconVariable className="size-8 text-gray-400" />
             </div>
-            <h3 className="text-lg font-semibold mb-1">Sin variables</h3>
+            <h3 className="text-lg font-semibold mb-1">Sin componentes</h3>
             <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">
-              Agrega los paneles o componentes que requiere este producto
+              Agrega los componentes que requiere esta tipología
             </p>
             <Button onClick={handleCreate} className="cursor-pointer">
-              Crear variable
+              Crear componente
             </Button>
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow className="bg-gris rounded-xl">
-                <TableHead>Panel</TableHead>
+                <TableHead>Componente</TableHead>
                 <TableHead>Código</TableHead>
                 <TableHead>Req/unidad</TableHead>
-                <TableHead>Costo unit.</TableHead>
                 <TableHead>Unidad</TableHead>
                 <TableHead>Total requerido</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
@@ -265,7 +264,6 @@ export default function ProductDetailPage() {
                   <TableCell className="font-semibold">{variable.name}</TableCell>
                   <TableCell className="font-semibold text-gray-600">{variable.code}</TableCell>
                   <TableCell className="font-semibold">{variable.requiredPerUnit}</TableCell>
-                  <TableCell className="font-semibold">{formatCLP(variable.unitCost)}</TableCell>
                   <TableCell className="font-semibold text-gray-600">{variable.unit}</TableCell>
                   <TableCell className="font-semibold">
                     {(variable.requiredPerUnit * product.quantity).toLocaleString("es-CL")}
@@ -315,7 +313,7 @@ export default function ProductDetailPage() {
       >
         <DialogContent className="max-w-[28rem]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold">Eliminar variable</DialogTitle>
+            <DialogTitle className="text-lg font-semibold">Eliminar componente</DialogTitle>
             <DialogDescription className="text-sm text-gray-500">
               ¿Estás seguro de eliminar &quot;{deletingVariable?.name}&quot;? Esta acción no se
               puede deshacer.

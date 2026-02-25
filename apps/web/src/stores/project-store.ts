@@ -9,7 +9,7 @@ interface ProjectStore {
   loading: boolean;
   error: string | null;
   fetchProjects: () => Promise<void>;
-  createProject: (data: CreateProjectRequest) => Promise<boolean>;
+  createProject: (data: CreateProjectRequest) => Promise<string | null>;
   updateProject: (data: UpdateProjectRequest) => Promise<boolean>;
   deleteProject: (id: string) => Promise<boolean>;
 }
@@ -44,14 +44,14 @@ export const useProjectStore = create<ProjectStore>()(
         const response = await callFunction<Project>("createProjectFn", data);
         if (response.error) {
           toast.error(response.error);
-          return false;
+          return null;
         }
         toast.success("Proyecto creado");
         await get().fetchProjects();
-        return true;
+        return response.data?.id ?? null;
       } catch {
         toast.error("Error al crear proyecto");
-        return false;
+        return null;
       }
     },
 

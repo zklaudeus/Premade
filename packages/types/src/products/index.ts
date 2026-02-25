@@ -7,6 +7,8 @@ export interface Product {
   quantity: number;
   /** Global price per unit (CLP). If set, applies to all variables unless overridden. */
   price?: number;
+  /** Cost per m² (CLP) for this tipología */
+  costPerM2?: number;
   status: "active" | "completed";
   createdAt: FirestoreTimestamp;
   updatedAt?: FirestoreTimestamp;
@@ -18,6 +20,7 @@ export interface CreateProductRequest {
   code: string;
   quantity: number;
   price?: number;
+  costPerM2?: number;
 }
 
 export interface UpdateProductRequest {
@@ -27,6 +30,7 @@ export interface UpdateProductRequest {
   code?: string;
   quantity?: number;
   price?: number;
+  costPerM2?: number;
   status?: "active" | "completed";
 }
 
@@ -35,7 +39,7 @@ export interface Variable {
   name: string;
   code: string;
   requiredPerUnit: number;
-  unitCost: number;
+  unitCost?: number;
   /** Area in m² per panel */
   m2?: number;
   /** Per-variable price override (CLP) */
@@ -52,7 +56,7 @@ export interface CreateVariableRequest {
   name: string;
   code: string;
   requiredPerUnit: number;
-  unitCost: number;
+  unitCost?: number;
   m2?: number;
   price?: number;
   unit: string;

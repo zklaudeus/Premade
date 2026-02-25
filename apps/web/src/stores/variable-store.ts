@@ -79,11 +79,11 @@ export const useVariableStore = create<VariableStore>()(
           toast.error(response.error);
           return false;
         }
-        toast.success("Variable creada");
+        toast.success("Componente creado");
         await get().fetchVariables(data.projectId, data.productId);
         return true;
       } catch {
-        toast.error("Error al crear variable");
+        toast.error("Error al crear componente");
         return false;
       }
     },
@@ -95,11 +95,11 @@ export const useVariableStore = create<VariableStore>()(
           toast.error(response.error);
           return false;
         }
-        toast.success("Variable actualizada");
+        toast.success("Componente actualizado");
         await get().fetchVariables(data.projectId, data.productId);
         return true;
       } catch {
-        toast.error("Error al actualizar variable");
+        toast.error("Error al actualizar componente");
         return false;
       }
     },
@@ -111,11 +111,11 @@ export const useVariableStore = create<VariableStore>()(
           toast.error(response.error);
           return false;
         }
-        toast.success("Variable eliminada");
+        toast.success("Componente eliminado");
         await get().fetchVariables(data.projectId, data.productId);
         return true;
       } catch {
-        toast.error("Error al eliminar variable");
+        toast.error("Error al eliminar componente");
         return false;
       }
     },

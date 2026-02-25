@@ -7,6 +7,8 @@ export interface Project {
   client: string;
   status: "active" | "paused" | "completed";
   totalHouses: number;
+  purchaseOrderQty?: number;
+  purchaseOrderPrice?: number;
   startDate: string;
   targetEndDate: string;
   createdAt: FirestoreTimestamp;
@@ -16,10 +18,12 @@ export interface Project {
 export interface CreateProjectRequest {
   name: string;
   code: string;
-  client: string;
-  totalHouses: number;
-  startDate: string;
-  targetEndDate: string;
+  client?: string;
+  totalHouses?: number;
+  purchaseOrderQty?: number;
+  purchaseOrderPrice?: number;
+  startDate?: string;
+  targetEndDate?: string;
 }
 
 export interface UpdateProjectRequest {
@@ -29,6 +33,8 @@ export interface UpdateProjectRequest {
   client?: string;
   status?: "active" | "paused" | "completed";
   totalHouses?: number;
+  purchaseOrderQty?: number;
+  purchaseOrderPrice?: number;
   startDate?: string;
   targetEndDate?: string;
 }
