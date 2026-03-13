@@ -10,7 +10,7 @@ import {
   updateVariable,
 } from "./handlers.ts";
 
-const callOpts = { region: "us-central1" as const, cors: true };
+const callOpts = { region: "us-central1" as const, cors: true, invoker: "public" as const };
 
 // ─── Products ───────────────────────────────────────────────
 

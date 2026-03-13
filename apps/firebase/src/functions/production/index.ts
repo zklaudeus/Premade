@@ -7,7 +7,7 @@ import {
   updateProductionEntry,
 } from "./handlers.ts";
 
-const callOpts = { region: "us-central1" as const, cors: true };
+const callOpts = { region: "us-central1" as const, cors: true, invoker: "public" as const };
 
 export const createProductionEntryFn = onCall(callOpts, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión");

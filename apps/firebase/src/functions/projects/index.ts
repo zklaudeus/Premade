@@ -2,7 +2,7 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { getUserRole } from "../users/handlers.ts";
 import { createProject, deleteProject, getProjects, updateProject } from "./handlers.ts";
 
-const callOpts = { region: "us-central1" as const, cors: true };
+const callOpts = { region: "us-central1" as const, cors: true, invoker: "public" as const };
 
 export const createProjectFn = onCall(callOpts, async (request) => {
   if (!request.auth) {

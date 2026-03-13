@@ -1,7 +1,7 @@
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { createInvoice, deleteInvoice, getInvoices, updateInvoiceStatus } from "./handlers.ts";
 
-const callOpts = { region: "us-central1" as const, cors: true };
+const callOpts = { region: "us-central1" as const, cors: true, invoker: "public" as const };
 
 export const createInvoiceFn = onCall(callOpts, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión");
