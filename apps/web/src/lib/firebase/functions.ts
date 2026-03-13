@@ -1,6 +1,6 @@
 import { auth, functions } from "@/lib/firebase/client";
 import type { FunctionResponse } from "@premade/types";
-import { type FirebaseError } from "firebase/app";
+import type { FirebaseError } from "firebase/app";
 import { httpsCallable } from "firebase/functions";
 
 /**
