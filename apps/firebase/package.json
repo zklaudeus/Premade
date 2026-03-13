@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "main": "src/index.ts",
+  "main": "dist/index.js",
   "engines": {
     "node": "22"
   },
@@ -12,18 +12,14 @@
     "dev:emulators": "firebase emulators:start --only auth,firestore,functions --import=./data --export-on-exit",
     "seed": "node seed-auth.mjs",
     "build": "tsc",
+    "predeploy": "tsc && node scripts/clean-pkg-for-deploy.mjs",
+    "postdeploy": "node scripts/restore-pkg-after-deploy.mjs",
     "deploy": "firebase deploy --only functions",
     "lint": "biome check ."
   },
   "dependencies": {
-    "@premade/types": "workspace:*",
     "firebase-admin": "^13.6.1",
     "firebase-functions": "^7.0.5",
     "zod": "^4.3.6"
-  },
-  "devDependencies": {
-    "@premade/typescript-config": "workspace:*",
-    "firebase-tools": "^15.6.0",
-    "typescript": "^5.7.0"
   }
 }

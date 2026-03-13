@@ -17,9 +17,6 @@ importers:
 
   apps/firebase:
     dependencies:
-      '@premade/types':
-        specifier: workspace:*
-        version: link:../../packages/types
       firebase-admin:
         specifier: ^13.6.1
         version: 13.6.1(encoding@0.1.13)
@@ -30,8 +27,11 @@ importers:
         specifier: ^4.3.6
         version: 4.3.6
     devDependencies:
+      '@premade/types':
+        specifier: file:../../packages/types
+        version: link:../../packages/types
       '@premade/typescript-config':
-        specifier: workspace:*
+        specifier: file:../../packages/typescript-config
         version: link:../../packages/typescript-config
       firebase-tools:
         specifier: ^15.6.0

@@ -19,8 +19,9 @@
     {
       "source": "apps/firebase",
       "codebase": "default",
-      "ignore": ["node_modules", ".git"],
-      "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run build"]
+      "ignore": ["node_modules", ".git", "src", "scripts"],
+      "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run predeploy"],
+      "postdeploy": ["npm --prefix \"$RESOURCE_DIR\" run postdeploy"]
     }
   ],
   "firestore": {
