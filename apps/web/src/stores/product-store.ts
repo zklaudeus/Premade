@@ -30,7 +30,8 @@ export const useProductStore = create<ProductStore>()(
           return;
         }
         set({ products: response.data ?? [] });
-      } catch {
+      } catch (err) {
+        console.error("[product-store] fetchProducts:", err);
         const msg = "Error al cargar tipologías";
         toast.error(msg);
         set({ error: msg });
@@ -49,7 +50,8 @@ export const useProductStore = create<ProductStore>()(
         toast.success("Tipología creada");
         await get().fetchProducts(data.projectId);
         return response.data?.id ?? null;
-      } catch {
+      } catch (err) {
+        console.error("[product-store] createProduct:", err);
         toast.error("Error al crear tipología");
         return null;
       }
@@ -65,7 +67,8 @@ export const useProductStore = create<ProductStore>()(
         toast.success("Tipología actualizada");
         await get().fetchProducts(data.projectId);
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[product-store] updateProduct:", err);
         toast.error("Error al actualizar tipología");
         return false;
       }
@@ -84,7 +87,8 @@ export const useProductStore = create<ProductStore>()(
         toast.success("Tipología eliminada");
         await get().fetchProducts(projectId);
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[product-store] deleteProduct:", err);
         toast.error("Error al eliminar tipología");
         return false;
       }

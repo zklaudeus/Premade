@@ -71,7 +71,7 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
     <div className="w-full mx-auto p-14">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold">{monthLabelFormatted}</h3>
+        <h3 className="text-lg font-medium">{monthLabelFormatted}</h3>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -92,7 +92,7 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
           <button
             type="button"
             onClick={handleToday}
-            className="ml-1 px-3 py-1 text-xs font-semibold rounded-lg border border-gray-200 hover:bg-gris transition-colors cursor-pointer"
+            className="ml-1 px-3 py-1 text-xs font-medium rounded-lg border border-gray-200 hover:bg-gris transition-colors cursor-pointer"
           >
             Hoy
           </button>
@@ -104,7 +104,7 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
         {/* Weekday headers */}
         <div className="grid grid-cols-7 bg-gris">
           {WEEKDAYS.map((day) => (
-            <div key={day} className="py-2 text-center text-xs font-semibold text-gray-500">
+            <div key={day} className="py-2 text-center text-xs font-medium text-gray-500">
               {day}
             </div>
           ))}
@@ -135,7 +135,7 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
               >
                 <span
                   className={cn(
-                    "text-sm font-semibold",
+                    "text-sm font-medium",
                     !inMonth && "text-gray-300",
                     inMonth && "text-gray-700",
                     today && "text-blue-600 font-bold",
@@ -155,7 +155,7 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
                           height={16}
                           className="shrink-0"
                         />
-                        <span className="text-[10px] font-semibold text-gray-500">
+                        <span className="text-[10px] font-medium text-gray-500">
                           {dayAct.production}
                         </span>
                       </div>
@@ -169,7 +169,7 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
                           height={16}
                           className="shrink-0"
                         />
-                        <span className="text-[10px] font-semibold text-gray-500">
+                        <span className="text-[10px] font-medium text-gray-500">
                           {dayAct.dispatch}
                         </span>
                       </div>

@@ -136,6 +136,7 @@ function makeProducts(projectId: string, houses: string[]): Product[] {
     code: `${projectId.toUpperCase()}-C${i + 1}`,
     quantity: 10 + i * 5, // 10, 15, 20
     price: 150000 + i * 50000, // $150k, $200k, $250k CLP per unit
+    costPerM2: 25000 + i * 5000, // $25k, $30k, $35k CLP/m²
     status: "active" as const,
     createdAt: ts,
   }));

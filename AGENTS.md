@@ -38,41 +38,42 @@ Usuarios con bajo conocimiento técnico. Si algo requiere instrucciones, está m
 - Feedback inmediato (toasts, loading states)
 - Confirmación antes de destruir data
 
-### Tipografía — SF Pro
-Font: SF Pro Display (local files en `public/fonts/`).
+### Tipografía — Open Runde
+Font: Open Runde (local files en `public/fonts/`).
 ```tsx
 // Root layout
 import localFont from "next/font/local";
-const sfPro = localFont({
+const openRunde = localFont({
   src: [
-    { path: "../public/fonts/SF-Pro-Display-Regular.woff2", weight: "400" },
-    { path: "../public/fonts/SF-Pro-Display-Semibold.woff2", weight: "600" },
-    { path: "../public/fonts/SF-Pro-Display-Bold.woff2", weight: "700" },
+    { path: "../../public/fonts/OpenRunde-Regular.woff2", weight: "400" },
+    { path: "../../public/fonts/OpenRunde-Medium.woff2", weight: "500" },
+    { path: "../../public/fonts/OpenRunde-Semibold.woff2", weight: "600" },
+    { path: "../../public/fonts/OpenRunde-Bold.woff2", weight: "700" },
   ],
-  variable: "--font-sf-pro",
+  variable: "--font-open-runde",
 });
 ```
 
-### ⚠️ font-semibold SIEMPRE, font-medium NUNCA
+### ⚠️ font-medium SIEMPRE, font-medium NUNCA
 ```
-✅ font-semibold  — para TODO: labels, valores, celdas de tabla, botones, sidebar items
+✅ font-medium  — para TODO: labels, valores, celdas de tabla, botones, sidebar items
 ❌ font-medium    — NO USAR, se ve débil
 ❌ font-normal    — Solo para body text largo (párrafos de descripción)
 ```
 
 ### Escala tipográfica (copiar exacto)
 ```
-Títulos de página:     text-2xl font-semibold tracking-tight
-Títulos de sección:    text-xl font-semibold
-Labels de KPI:         text-sm font-semibold text-gray-500
-Valores de KPI:        text-2xl font-semibold (o text-3xl para destacar)
-Labels de formulario:  text-xs font-semibold text-gray-600
-Texto de tabla header: text-sm font-semibold text-gray-600
-Texto de tabla celda:  text-sm font-semibold
-Texto de badge:        text-xs font-semibold
+Títulos de página:     text-2xl font-medium tracking-tight
+Títulos de sección:    text-xl font-medium
+Labels de KPI:         text-sm font-medium text-gray-500
+Valores de KPI:        text-2xl font-medium (o text-3xl para destacar)
+Labels de formulario:  text-xs font-medium text-gray-600
+Texto de tabla header: text-sm font-medium text-gray-600
+Texto de tabla celda:  text-sm font-medium
+Texto de badge:        text-xs font-medium
 Descripción/hint:      text-xs text-gray-500
-Placeholder input:     text-sm text-gray-400 font-semibold (via variant="gris")
-Sidebar items:         text-sm font-semibold
+Placeholder input:     text-sm text-gray-400 font-medium (via variant="gris")
+Sidebar items:         text-sm font-medium
 ```
 
 ### Colores — Paleta Gris Dominante
@@ -86,8 +87,8 @@ Sidebar items:         text-sm font-semibold
 **Uso de grises en Tailwind:**
 ```
 Texto principal:       text-gray-900 o text-foreground
-Texto labels KPI:      text-gray-500 font-semibold
-Texto labels form:     text-gray-600 font-semibold
+Texto labels KPI:      text-gray-500 font-medium
+Texto labels form:     text-gray-600 font-medium
 Texto secundario:      text-gray-500
 Texto terciario:       text-gray-400
 Íconos:                text-gray-500 size-5
@@ -127,7 +128,7 @@ Fondo tabla header:    bg-gris rounded-xl
 <aside className="w-70 h-full bg-white rounded-2xl shadow-sm border border-gray-200/50 pt-4 pb-2 overflow-y-auto hide-scrollbar flex flex-col">
   {/* Header — logo */}
   <div className="px-4 mb-4">
-    <h1 className="text-lg font-semibold">Premade</h1>
+    <h1 className="text-lg font-medium">Premade</h1>
   </div>
 
   {/* Nav items */}
@@ -135,7 +136,7 @@ Fondo tabla header:    bg-gris rounded-xl
     <Button
       variant="ghost"
       className={cn(
-        "w-full justify-start gap-3 text-sm font-semibold h-9",
+        "w-full justify-start gap-3 text-sm font-medium h-9",
         isActive && "bg-accent"
       )}
     >
@@ -159,9 +160,9 @@ Fondo tabla header:    bg-gris rounded-xl
 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
   <Card>
     <CardContent className="pt-4">
-      <p className="text-sm text-gray-500 font-semibold">Total producido</p>
+      <p className="text-sm text-gray-500 font-medium">Total producido</p>
       <div className="flex items-center gap-2 mt-1">
-        <span className="text-2xl font-semibold">42</span>
+        <span className="text-2xl font-medium">42</span>
       </div>
     </CardContent>
   </Card>
@@ -171,11 +172,11 @@ Fondo tabla header:    bg-gris rounded-xl
 **Con ícono y divider:**
 ```tsx
 <div className="px-4 py-3">
-  <p className="text-sm text-gray-500 font-semibold">Total órdenes</p>
+  <p className="text-sm text-gray-500 font-medium">Total órdenes</p>
   <div className="flex items-center gap-3 mt-1">
-    <span className="text-2xl font-semibold">{total}</span>
+    <span className="text-2xl font-medium">{total}</span>
     <div className="w-[2px] h-5 bg-gray-300" />
-    <span className="flex items-center gap-1 text-2xl font-semibold">
+    <span className="flex items-center gap-1 text-2xl font-medium">
       <IconCheck className="size-5 text-gray-500" />
       {completed}
     </span>
@@ -201,8 +202,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
   <TableBody>
     {items.map((item) => (
       <TableRow key={item.id} className="bg-white hover:bg-gray-100/50">
-        <TableCell className="font-semibold">{item.name}</TableCell>
-        <TableCell className="font-semibold text-gray-600">{item.code}</TableCell>
+        <TableCell className="font-medium">{item.name}</TableCell>
+        <TableCell className="font-medium text-gray-600">{item.code}</TableCell>
         <TableCell>
           <Badge variant={item.status === "active" ? "default" : "secondary"}>
             {STATUS_LABELS[item.status]}
@@ -252,7 +253,7 @@ function DataTable({ data, columns }) {
         {table.getRowModel().rows.map((row) => (
           <TableRow key={row.id} className="bg-white hover:bg-gray-100/50">
             {row.getVisibleCells().map((cell) => (
-              <TableCell key={cell.id} className="py-3 font-semibold">
+              <TableCell key={cell.id} className="py-3 font-medium">
                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
               </TableCell>
             ))}
@@ -284,7 +285,7 @@ const CUSTOM_BADGES = {
 ### Inputs — variant="gris" SIEMPRE en formularios
 ```tsx
 <div className="space-y-1.5">
-  <Label className="text-xs font-semibold text-gray-600">Nombre del proyecto</Label>
+  <Label className="text-xs font-medium text-gray-600">Nombre del proyecto</Label>
   <Input
     variant="gris"
     placeholder="Ej: Casas Valparaíso"
@@ -294,12 +295,12 @@ const CUSTOM_BADGES = {
 </div>
 ```
 
-Input variant="gris" produce: `bg-gris border-0 text-gray-600 rounded-lg h-auto py-2.5 px-2.5 text-sm font-semibold`
+Input variant="gris" produce: `bg-gris border-0 text-gray-600 rounded-lg h-auto py-2.5 px-2.5 text-sm font-medium`
 
 ### Select — variant="gris" SIEMPRE
 ```tsx
 <div className="space-y-1.5">
-  <Label className="text-xs font-semibold text-gray-600">Cuadrilla</Label>
+  <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
   <Select value={crewId} onValueChange={setCrewId}>
     <SelectTrigger variant="gris">
       <SelectValue placeholder="Seleccionar cuadrilla" />
@@ -321,7 +322,7 @@ Input variant="gris" produce: `bg-gris border-0 text-gray-600 rounded-lg h-auto 
   </DrawerTrigger>
   <DrawerContent className="h-full w-full max-w-[28rem] ml-auto">
     <DrawerHeader>
-      <DrawerTitle className="text-lg font-semibold">Registrar producción</DrawerTitle>
+      <DrawerTitle className="text-lg font-medium">Registrar producción</DrawerTitle>
       <DrawerDescription className="text-sm text-gray-500">
         Ingresa los datos de producción del día
       </DrawerDescription>
@@ -341,7 +342,7 @@ Input variant="gris" produce: `bg-gris border-0 text-gray-600 rounded-lg h-auto 
 <Dialog>
   <DialogContent className="max-w-[28rem]">
     <DialogHeader>
-      <DialogTitle className="text-lg font-semibold">Crear cuadrilla</DialogTitle>
+      <DialogTitle className="text-lg font-medium">Crear cuadrilla</DialogTitle>
       <DialogDescription className="text-sm text-gray-500">
         Agrega una nueva cuadrilla de trabajo
       </DialogDescription>
@@ -370,8 +371,8 @@ Input variant="gris" produce: `bg-gris border-0 text-gray-600 rounded-lg h-auto 
 ```tsx
 <div className="space-y-1">
   <div className="flex justify-between text-xs">
-    <span className="font-semibold text-gray-600">Progreso</span>
-    <span className="font-semibold text-gray-500">72%</span>
+    <span className="font-medium text-gray-600">Progreso</span>
+    <span className="font-medium text-gray-500">72%</span>
   </div>
   <Progress value={72} className="h-2" />
 </div>
@@ -383,7 +384,7 @@ Input variant="gris" produce: `bg-gris border-0 text-gray-600 rounded-lg h-auto 
   <div className="rounded-full bg-gris p-4 mb-4">
     <IconFolderPlus className="size-8 text-gray-400" />
   </div>
-  <h3 className="text-lg font-semibold mb-1">Sin proyectos</h3>
+  <h3 className="text-lg font-medium mb-1">Sin proyectos</h3>
   <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">
     Crea tu primer proyecto para comenzar a registrar producción
   </p>
@@ -435,7 +436,7 @@ La app SOLO tiene login (email + contraseña). Nada más.
 // Card: max-w-[24rem] rounded-xl bg-white p-6 shadow-sm
 // Inputs: h-9 rounded-lg border-gray-200 bg-gray-50 text-sm
 // Botón: w-full h-9 rounded-lg bg-black text-sm text-white
-// Labels: text-xs font-semibold text-gray-600
+// Labels: text-xs font-medium text-gray-600
 ```
 
 ### AuthContext
@@ -544,8 +545,8 @@ Branch: `feat/projects/create-form`
 
 ## NUNCA
 
-- ❌ `font-medium` → usar `font-semibold`
-- ❌ `font-normal` en labels/valores → `font-semibold`
+- ❌ `font-medium` → usar `font-medium`
+- ❌ `font-normal` en labels/valores → `font-medium`
 - ❌ `text-base`, `text-lg` para body → mantener `text-sm` o `text-xs`
 - ❌ `max-w-sm`, `max-w-md`, `max-w-lg` → usar `max-w-[28rem]`, `max-w-96`
 - ❌ Breakpoints `sm:`, `lg:`, `xl:` → solo `md:` para sidebar
@@ -557,10 +558,10 @@ Branch: `feat/projects/create-form`
 
 ## SIEMPRE
 
-- ✅ `font-semibold` en TODO lo visible
-- ✅ `text-gray-500 font-semibold` para labels de KPIs
-- ✅ `text-gray-600 font-semibold` para labels de formularios
-- ✅ `text-gray-600 font-semibold` para texto de celdas secundarias
+- ✅ `font-medium` en TODO lo visible
+- ✅ `text-gray-500 font-medium` para labels de KPIs
+- ✅ `text-gray-600 font-medium` para labels de formularios
+- ✅ `text-gray-600 font-medium` para texto de celdas secundarias
 - ✅ `bg-gris` para inputs, select, tags, hover states
 - ✅ `bg-zinc-50/70` para fondo del dashboard
 - ✅ `bg-white rounded-2xl shadow-sm border border-gray-200/50` para sidebar y cards principales

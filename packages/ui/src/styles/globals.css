@@ -47,7 +47,7 @@
 }
 
 @theme inline {
-  --font-sf-pro: var(--font-sf-pro);
+  --font-open-runde: var(--font-open-runde);
 
   /* Custom colors */
   --color-gris: var(--gris);
@@ -98,7 +98,7 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-sf-pro), system-ui, -apple-system, sans-serif;
+    font-family: var(--font-open-runde), system-ui, -apple-system, sans-serif;
   }
 
   @keyframes shimmer {

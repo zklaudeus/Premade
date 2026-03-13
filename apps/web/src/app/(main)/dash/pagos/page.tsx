@@ -307,16 +307,16 @@ export default function PagosPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Pagos Cuadrillas</h1>
+        <h1 className="text-2xl font-medium tracking-tight">Pagos Cuadrillas</h1>
       </div>
 
       {/* Generate Report Card */}
       <Card className="mb-6">
         <CardContent className="pt-4">
-          <p className="text-sm text-gray-500 font-semibold mb-4">Generar informe</p>
+          <p className="text-sm text-gray-500 font-medium mb-4">Generar informe</p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Proyecto</Label>
+              <Label className="text-xs font-medium text-gray-600">Proyecto</Label>
               <Select value={genProjectId} onValueChange={setGenProjectId}>
                 <SelectTrigger variant="gris">
                   <SelectValue placeholder="Proyecto" />
@@ -331,7 +331,7 @@ export default function PagosPage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Cuadrilla</Label>
+              <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
               <Select value={genCrewId} onValueChange={setGenCrewId}>
                 <SelectTrigger variant="gris">
                   <SelectValue placeholder="Cuadrilla" />
@@ -346,7 +346,7 @@ export default function PagosPage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Desde</Label>
+              <Label className="text-xs font-medium text-gray-600">Desde</Label>
               <Input
                 variant="gris"
                 type="date"
@@ -355,7 +355,7 @@ export default function PagosPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Hasta</Label>
+              <Label className="text-xs font-medium text-gray-600">Hasta</Label>
               <Input
                 variant="gris"
                 type="date"
@@ -385,8 +385,8 @@ export default function PagosPage() {
       {effectiveEntries.length > 0 && (
         <div className="flex justify-end mb-4">
           <div className="text-right">
-            <p className="text-sm text-gray-500 font-semibold">Total general</p>
-            <p className="text-2xl font-semibold">{formatCLP(totalAmount)}</p>
+            <p className="text-sm text-gray-500 font-medium">Total general</p>
+            <p className="text-2xl font-medium">{formatCLP(totalAmount)}</p>
           </div>
         </div>
       )}
@@ -454,7 +454,7 @@ export default function PagosPage() {
       >
         <DrawerContent className="h-full w-full max-w-[32rem] ml-auto">
           <DrawerHeader className="flex items-center justify-between">
-            <DrawerTitle className="text-lg font-semibold">Detalle del informe</DrawerTitle>
+            <DrawerTitle className="text-lg font-medium">Detalle del informe</DrawerTitle>
             <Button
               variant="outline"
               size="sm"
@@ -469,23 +469,23 @@ export default function PagosPage() {
             <div className="px-4 overflow-y-auto hide-scrollbar print-area">
               <div className="grid grid-cols-2 gap-4 mb-6">
                 <div>
-                  <p className="text-xs text-gray-500 font-semibold">Proyecto</p>
-                  <p className="text-sm font-semibold">
+                  <p className="text-xs text-gray-500 font-medium">Proyecto</p>
+                  <p className="text-sm font-medium">
                     {projectMap[selectedEntry.projectId] ?? selectedEntry.projectId}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 font-semibold">Cuadrilla</p>
-                  <p className="text-sm font-semibold">
+                  <p className="text-xs text-gray-500 font-medium">Cuadrilla</p>
+                  <p className="text-sm font-medium">
                     {crewMap[selectedEntry.crewId] ?? selectedEntry.crewId}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 font-semibold">Período</p>
-                  <p className="text-sm font-semibold">{selectedEntry.period}</p>
+                  <p className="text-xs text-gray-500 font-medium">Período</p>
+                  <p className="text-sm font-medium">{selectedEntry.period}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500 font-semibold">Estado</p>
+                  <p className="text-xs text-gray-500 font-medium">Estado</p>
                   <Badge className={STATUS_CONFIG[selectedEntry.status]?.className ?? ""}>
                     {STATUS_CONFIG[selectedEntry.status]?.label ?? selectedEntry.status}
                   </Badge>
@@ -508,15 +508,15 @@ export default function PagosPage() {
                       key={item.variableId}
                       className="bg-white hover:bg-gray-100/50 transition-colors"
                     >
-                      <TableCell className="font-semibold">{item.variableName}</TableCell>
-                      <TableCell className="font-semibold text-gray-600">{item.quantity}</TableCell>
-                      <TableCell className="font-semibold text-gray-600">
+                      <TableCell className="font-medium">{item.variableName}</TableCell>
+                      <TableCell className="font-medium text-gray-600">{item.quantity}</TableCell>
+                      <TableCell className="font-medium text-gray-600">
                         {item.m2 ?? "—"}
                       </TableCell>
-                      <TableCell className="font-semibold text-gray-600">
+                      <TableCell className="font-medium text-gray-600">
                         {item.ratePerM2 ? formatCLP(item.ratePerM2) : "—"}
                       </TableCell>
-                      <TableCell className="text-right font-semibold">
+                      <TableCell className="text-right font-medium">
                         {formatCLP(item.subtotal)}
                       </TableCell>
                     </TableRow>
@@ -526,8 +526,8 @@ export default function PagosPage() {
 
               <div className="flex justify-end mt-4 pt-4 border-t border-gray-200">
                 <div className="text-right">
-                  <p className="text-sm text-gray-500 font-semibold">Total</p>
-                  <p className="text-2xl font-semibold">{formatCLP(selectedEntry.totalAmount)}</p>
+                  <p className="text-sm text-gray-500 font-medium">Total</p>
+                  <p className="text-2xl font-medium">{formatCLP(selectedEntry.totalAmount)}</p>
                 </div>
               </div>
             </div>
@@ -542,7 +542,7 @@ export default function PagosPage() {
       >
         <DialogContent className="max-w-[28rem]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold">Confirmar acción</DialogTitle>
+            <DialogTitle className="text-lg font-medium">Confirmar acción</DialogTitle>
             <DialogDescription className="text-sm text-gray-500">
               ¿Estás seguro de {confirmAction?.label} este informe? Esta acción no se puede
               deshacer.
@@ -575,7 +575,7 @@ export default function PagosPage() {
       >
         <DialogContent className="max-w-[28rem]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold">Eliminar informe</DialogTitle>
+            <DialogTitle className="text-lg font-medium">Eliminar informe</DialogTitle>
             <DialogDescription className="text-sm text-gray-500">
               ¿Estás seguro de eliminar este informe de pago? Esta acción no se puede
               deshacer.

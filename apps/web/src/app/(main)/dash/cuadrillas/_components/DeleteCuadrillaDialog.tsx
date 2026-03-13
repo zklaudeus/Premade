@@ -38,10 +38,10 @@ export function DeleteCuadrillaDialog({ open, onOpenChange, crew }: DeleteCuadri
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[28rem]">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">Eliminar cuadrilla</DialogTitle>
+          <DialogTitle className="text-lg font-medium">Eliminar cuadrilla</DialogTitle>
           <DialogDescription className="text-sm text-gray-500">
             ¿Estás seguro de que deseas eliminar la cuadrilla{" "}
-            <span className="font-semibold text-gray-900">{crew?.name}</span>? Esta acción no se
+            <span className="font-medium text-gray-900">{crew?.name}</span>? Esta acción no se
             puede deshacer.
           </DialogDescription>
         </DialogHeader>

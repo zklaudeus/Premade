@@ -3,6 +3,8 @@
 import {
   IconBuildingFactory2,
   IconCash,
+  IconChartBar,
+  IconFileInvoice,
   IconHome,
   IconLayoutDashboard,
   IconTruck,
@@ -16,6 +18,8 @@ const NAV_LINKS = [
   { href: "/dash/despachos", label: "Despachos", icon: IconTruck },
   { href: "/dash/cuadrillas", label: "Cuadrillas", icon: IconUsers },
   { href: "/dash/pagos", label: "Pagos Cuadrillas", icon: IconCash },
+  { href: "/dash/facturacion", label: "Facturación", icon: IconFileInvoice },
+  { href: "/dash/reportes", label: "Reportes", icon: IconChartBar },
   { href: "/dash/kpis", label: "KPIs", icon: IconLayoutDashboard },
 ];
 
@@ -27,7 +31,7 @@ export function Footer() {
           {/* Logo + tagline */}
           <div className="flex flex-col gap-2">
             <img src="/premad_logo.png" alt="Premade" className="w-28 h-auto" />
-            <p className="text-xs font-semibold text-gray-400 max-w-[16rem]">
+            <p className="text-xs font-medium text-gray-400 max-w-[16rem]">
               Sistema de gestión de producción y facturación para prefabricados
             </p>
           </div>
@@ -38,7 +42,7 @@ export function Footer() {
               <Link
                 key={link.href}
                 href={link.href}
-                className="flex items-center gap-1 text-xs font-semibold text-gray-500 hover:text-gray-900 transition-colors py-1 cursor-pointer"
+                className="flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-gray-900 transition-colors py-1 cursor-pointer"
               >
                 <link.icon className="size-3" />
                 {link.label}
@@ -49,7 +53,7 @@ export function Footer() {
 
         {/* Bottom line */}
         <div className="mt-8 pt-4 border-t border-gray-100 flex items-center justify-between">
-          <p className="text-xs font-semibold text-gray-300">
+          <p className="text-xs font-medium text-gray-300">
             © {new Date().getFullYear()} Premad Producción
           </p>
         </div>

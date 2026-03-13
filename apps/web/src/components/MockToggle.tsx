@@ -11,7 +11,7 @@ export function MockToggle() {
     <button
       type="button"
       onClick={toggleMock}
-      className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+      className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
         useMock
           ? "bg-violet-100 text-violet-700 border border-violet-300"
           : "bg-gris text-gray-500 border border-gray-200"

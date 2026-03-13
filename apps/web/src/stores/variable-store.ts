@@ -40,7 +40,8 @@ export const useVariableStore = create<VariableStore>()(
           return;
         }
         set({ variables: response.data ?? [] });
-      } catch {
+      } catch (err) {
+        console.error("[variable-store] fetchVariables:", err);
         const msg = "Error al cargar variables";
         toast.error(msg);
         set({ error: msg });
@@ -66,7 +67,8 @@ export const useVariableStore = create<VariableStore>()(
           }
         }
         return allVars;
-      } catch {
+      } catch (err) {
+        console.error("[variable-store] fetchAllVariablesForProject:", err);
         toast.error("Error al cargar variables del proyecto");
         return [];
       }
@@ -82,7 +84,8 @@ export const useVariableStore = create<VariableStore>()(
         toast.success("Componente creado");
         await get().fetchVariables(data.projectId, data.productId);
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[variable-store] createVariable:", err);
         toast.error("Error al crear componente");
         return false;
       }
@@ -98,7 +101,8 @@ export const useVariableStore = create<VariableStore>()(
         toast.success("Componente actualizado");
         await get().fetchVariables(data.projectId, data.productId);
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[variable-store] updateVariable:", err);
         toast.error("Error al actualizar componente");
         return false;
       }
@@ -114,7 +118,8 @@ export const useVariableStore = create<VariableStore>()(
         toast.success("Componente eliminado");
         await get().fetchVariables(data.projectId, data.productId);
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[variable-store] deleteVariable:", err);
         toast.error("Error al eliminar componente");
         return false;
       }

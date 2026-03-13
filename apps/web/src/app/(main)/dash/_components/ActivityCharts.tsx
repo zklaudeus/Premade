@@ -33,9 +33,9 @@ function CustomTooltip({
 
   return (
     <div className="bg-white border border-gray-100 rounded-lg shadow-lg px-3 py-2">
-      <p className="text-xs font-semibold text-gris-oscurito mb-1">{label}</p>
+      <p className="text-xs font-medium text-gris-oscurito mb-1">{label}</p>
       {payload.map((entry) => (
-        <div key={entry.dataKey} className="flex items-center gap-2 text-xs font-semibold">
+        <div key={entry.dataKey} className="flex items-center gap-2 text-xs font-medium">
           <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: entry.color }} />
           <span className="text-gris-suave">{LABEL_MAP[entry.dataKey] ?? entry.dataKey}</span>
           <span className="text-gris-oscurito ml-auto">{entry.value}</span>
@@ -88,7 +88,7 @@ export function ProductionDispatchChart({
   if (data.length === 0) {
     return (
       <div className="h-[280px] flex items-center justify-center bg-gris rounded-lg">
-        <p className="text-gris-suave font-semibold text-xs">Sin datos disponibles</p>
+        <p className="text-gris-suave font-medium text-xs">Sin datos disponibles</p>
       </div>
     );
   }
@@ -208,7 +208,7 @@ export function CrewProductionChart({
   if (data.length === 0) {
     return (
       <div className="h-[280px] flex items-center justify-center bg-gris rounded-lg">
-        <p className="text-gris-suave font-semibold text-xs">Sin datos disponibles</p>
+        <p className="text-gris-suave font-medium text-xs">Sin datos disponibles</p>
       </div>
     );
   }
@@ -281,7 +281,7 @@ export function CrewProductionChart({
               className="size-2 rounded-full"
               style={{ backgroundColor: CREW_COLORS[i % CREW_COLORS.length] }}
             />
-            <span className="text-xs font-semibold text-gray-600">{name}</span>
+            <span className="text-xs font-medium text-gray-600">{name}</span>
           </div>
         ))}
       </div>
@@ -304,9 +304,9 @@ function CrewTooltip({
 
   return (
     <div className="bg-white border border-gray-100 rounded-lg shadow-lg px-3 py-2">
-      <p className="text-xs font-semibold text-gris-oscurito mb-1">{label}</p>
+      <p className="text-xs font-medium text-gris-oscurito mb-1">{label}</p>
       {payload.map((entry) => (
-        <div key={entry.dataKey} className="flex items-center gap-2 text-xs font-semibold">
+        <div key={entry.dataKey} className="flex items-center gap-2 text-xs font-medium">
           <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: entry.color }} />
           <span className="text-gris-suave">{entry.dataKey}</span>
           <span className="text-gris-oscurito ml-auto">{entry.value}</span>
@@ -363,7 +363,7 @@ export function DispatchByProjectChart({
   if (data.length === 0) {
     return (
       <div className="h-[280px] flex items-center justify-center bg-gris rounded-lg">
-        <p className="text-gris-suave font-semibold text-xs">Sin datos disponibles</p>
+        <p className="text-gris-suave font-medium text-xs">Sin datos disponibles</p>
       </div>
     );
   }
@@ -436,7 +436,7 @@ export function DispatchByProjectChart({
               className="size-2 rounded-full"
               style={{ backgroundColor: PROJECT_COLORS[i % PROJECT_COLORS.length] }}
             />
-            <span className="text-xs font-semibold text-gray-600">{name}</span>
+            <span className="text-xs font-medium text-gray-600">{name}</span>
           </div>
         ))}
       </div>
@@ -459,9 +459,9 @@ function ProjectTooltip({
 
   return (
     <div className="bg-white border border-gray-100 rounded-lg shadow-lg px-3 py-2">
-      <p className="text-xs font-semibold text-gris-oscurito mb-1">{label}</p>
+      <p className="text-xs font-medium text-gris-oscurito mb-1">{label}</p>
       {payload.map((entry) => (
-        <div key={entry.dataKey} className="flex items-center gap-2 text-xs font-semibold">
+        <div key={entry.dataKey} className="flex items-center gap-2 text-xs font-medium">
           <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: entry.color }} />
           <span className="text-gris-suave">{entry.dataKey}</span>
           <span className="text-gris-oscurito ml-auto">{entry.value}</span>

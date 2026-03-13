@@ -57,5 +57,13 @@ export {
   deleteWorkTypeFn,
 } from "./functions/work-types/index.ts";
 
+// Invoices
+export {
+  createInvoiceFn,
+  getInvoicesFn,
+  updateInvoiceStatusFn,
+  deleteInvoiceFn,
+} from "./functions/invoices/index.ts";
+
 // Users & Roles
 export { setUserRoleFn, getUsersFn } from "./functions/users/index.ts";

@@ -1,11 +1,13 @@
 "use client";
 
+import { callFunction } from "@/lib/firebase/functions";
 import { useCrewStore } from "@/stores/crew-store";
 import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProductStore } from "@/stores/product-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
+import type { DispatchEntry, ProductionEntry } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import {
   Dialog,
@@ -23,7 +25,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@premade/ui/components/select";
-import { Switch } from "@premade/ui/components/switch";
 import { IconArrowLeft, IconBox, IconHome } from "@tabler/icons-react";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
@@ -38,6 +39,7 @@ interface EntryWizardDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultDate?: Date;
+  defaultEntryType?: EntryType;
   onSuccess?: () => void;
 }
 
@@ -53,6 +55,7 @@ export function EntryWizardDialog({
   open,
   onOpenChange,
   defaultDate,
+  defaultEntryType,
   onSuccess,
 }: EntryWizardDialogProps) {
   const { projects } = useProjectStore();
@@ -62,8 +65,13 @@ export function EntryWizardDialog({
   const { bulkCreateEntries: bulkCreateProduction } = useProductionStore();
   const { bulkCreateEntries: bulkCreateDispatch } = useDispatchStore();
 
-  const [step, setStep] = useState<Step>("type");
-  const [entryType, setEntryType] = useState<EntryType | null>(null);
+  const initialStep: Step = defaultEntryType
+    ? defaultEntryType === "despacho"
+      ? "dispatch-mode"
+      : "project"
+    : "type";
+  const [step, setStep] = useState<Step>(initialStep);
+  const [entryType, setEntryType] = useState<EntryType | null>(defaultEntryType ?? null);
   const [dispatchMode, setDispatchMode] = useState<DispatchMode | null>(null);
   const [projectId, setProjectId] = useState("");
   const [productId, setProductId] = useState("");
@@ -71,8 +79,8 @@ export function EntryWizardDialog({
   const [housesCount, setHousesCount] = useState("");
   const [rows, setRows] = useState<QuantityRow[]>([]);
   const [guideNumber, setGuideNumber] = useState("");
-  const [invoiced, setInvoiced] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [stockMap, setStockMap] = useState<Map<string, number>>(new Map());
 
   const dateStr = defaultDate
     ? format(defaultDate, "yyyy-MM-dd")
@@ -91,8 +99,10 @@ export function EntryWizardDialog({
   // Reset on close
   useEffect(() => {
     if (!open) {
-      setStep("type");
-      setEntryType(null);
+      setStep(
+        defaultEntryType ? (defaultEntryType === "despacho" ? "dispatch-mode" : "project") : "type"
+      );
+      setEntryType(defaultEntryType ?? null);
       setDispatchMode(null);
       setProjectId("");
       setProductId("");
@@ -100,9 +110,9 @@ export function EntryWizardDialog({
       setHousesCount("");
       setRows([]);
       setGuideNumber("");
-      setInvoiced(false);
+      setStockMap(new Map());
     }
-  }, [open]);
+  }, [open, defaultEntryType]);
 
   // Cascade: project → products
   useEffect(() => {
@@ -119,6 +129,22 @@ export function EntryWizardDialog({
       fetchVariables(projectId, productId);
     }
   }, [projectId, productId, fetchVariables]);
+
+  useEffect(() => {
+    if (!projectId || entryType !== "despacho") return;
+    (async () => {
+      const [prodRes, dispRes] = await Promise.all([
+        callFunction<ProductionEntry[]>("getProductionEntriesFn", { projectId }),
+        callFunction<DispatchEntry[]>("getDispatchEntriesFn", { projectId }),
+      ]);
+      const prodEntries = prodRes.data ?? [];
+      const dispEntries = dispRes.data ?? [];
+      const map = new Map<string, number>();
+      for (const e of prodEntries) map.set(e.variableId, (map.get(e.variableId) ?? 0) + e.quantity);
+      for (const e of dispEntries) map.set(e.variableId, (map.get(e.variableId) ?? 0) - e.quantity);
+      setStockMap(map);
+    })();
+  }, [projectId, entryType]);
 
   // Auto-populate rows when variables load
   useEffect(() => {
@@ -145,8 +171,10 @@ export function EntryWizardDialog({
     if (step === "quantities") setStep("project");
     else if (step === "project") {
       if (entryType === "despacho") setStep("dispatch-mode");
-      else setStep("type");
-    } else if (step === "dispatch-mode") setStep("type");
+      else if (!defaultEntryType) setStep("type");
+    } else if (step === "dispatch-mode") {
+      if (!defaultEntryType) setStep("type");
+    }
   }
 
   function selectType(type: EntryType) {
@@ -215,7 +243,6 @@ export function EntryWizardDialog({
         mode: "complete",
         houses: housesParsed,
         guideNumber: guideNumber.trim() || undefined,
-        invoiced,
       });
     } else {
       // Paneles individuales
@@ -239,7 +266,6 @@ export function EntryWizardDialog({
         mode: "panels",
         items,
         guideNumber: guideNumber.trim() || undefined,
-        invoiced,
       });
     }
 
@@ -273,7 +299,7 @@ export function EntryWizardDialog({
       <DialogContent className="max-w-[28rem] p-0 gap-0 overflow-hidden">
         <DialogHeader className="px-6 pt-6 pb-4">
           <div className="flex items-center gap-2">
-            {step !== "type" && (
+            {step !== "type" && step !== initialStep && (
               <button
                 type="button"
                 onClick={goBack}
@@ -284,7 +310,7 @@ export function EntryWizardDialog({
               </button>
             )}
             <div>
-              <DialogTitle className="text-lg font-semibold">{getStepTitle()}</DialogTitle>
+              <DialogTitle className="text-lg font-medium">{getStepTitle()}</DialogTitle>
               <DialogDescription className="text-sm text-gray-500">
                 {format(defaultDate ?? new Date(), "dd/MM/yyyy")}
               </DialogDescription>
@@ -302,7 +328,7 @@ export function EntryWizardDialog({
                 className="flex flex-col items-center gap-3 p-6 rounded-xl border border-gray-200 hover:border-gray-300 hover:bg-gris transition-colors cursor-pointer"
               >
                 <img src="/produccion.png" alt="Producción" className="w-20" />
-                <span className="text-sm font-semibold">Producción</span>
+                <span className="text-sm font-medium">Producción</span>
               </button>
               <button
                 type="button"
@@ -310,7 +336,7 @@ export function EntryWizardDialog({
                 className="flex flex-col items-center gap-3 p-6 rounded-xl border border-gray-200 hover:border-gray-300 hover:bg-gris transition-colors cursor-pointer"
               >
                 <img src="/despacho.png" alt="Despacho" className="w-20" />
-                <span className="text-sm font-semibold">Despacho</span>
+                <span className="text-sm font-medium">Despacho</span>
               </button>
             </div>
           )}
@@ -325,7 +351,7 @@ export function EntryWizardDialog({
               >
                 <IconHome className="size-8 text-gray-500" />
                 <div className="text-center">
-                  <span className="text-sm font-semibold block">Casa completa</span>
+                  <span className="text-sm font-medium block">Casa completa</span>
                   <span className="text-xs text-gray-400 mt-1 block">
                     Calcula componentes automáticamente
                   </span>
@@ -338,7 +364,7 @@ export function EntryWizardDialog({
               >
                 <IconBox className="size-8 text-gray-500" />
                 <div className="text-center">
-                  <span className="text-sm font-semibold block">Componentes individuales</span>
+                  <span className="text-sm font-medium block">Componentes individuales</span>
                   <span className="text-xs text-gray-400 mt-1 block">
                     Ingresa cantidades por componente
                   </span>
@@ -351,7 +377,7 @@ export function EntryWizardDialog({
           {step === "project" && (
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-600">Proyecto</Label>
+                <Label className="text-xs font-medium text-gray-600">Proyecto</Label>
                 <Select value={projectId} onValueChange={setProjectId}>
                   <SelectTrigger variant="gris">
                     <SelectValue placeholder="Seleccionar proyecto" />
@@ -370,7 +396,7 @@ export function EntryWizardDialog({
 
               {projectId && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-gray-600">Tipología</Label>
+                  <Label className="text-xs font-medium text-gray-600">Tipología</Label>
                   <Select value={productId} onValueChange={setProductId}>
                     <SelectTrigger variant="gris">
                       <SelectValue placeholder="Seleccionar tipología" />
@@ -388,7 +414,7 @@ export function EntryWizardDialog({
 
               {entryType === "produccion" && projectId && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-gray-600">Cuadrilla</Label>
+                  <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
                   <Select value={crewId} onValueChange={setCrewId}>
                     <SelectTrigger variant="gris">
                       <SelectValue placeholder="Seleccionar cuadrilla" />
@@ -423,7 +449,7 @@ export function EntryWizardDialog({
               {entryType === "despacho" && dispatchMode === "complete" && (
                 <>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-gray-600">Cantidad de casas</Label>
+                    <Label className="text-xs font-medium text-gray-600">Cantidad de casas</Label>
                     <Input
                       variant="gris"
                       type="number"
@@ -437,18 +463,33 @@ export function EntryWizardDialog({
 
                   {housesParsed > 0 && completePreview.length > 0 && (
                     <div className="space-y-2">
-                      <p className="text-xs font-semibold text-gray-500">
-                        Componentes a despachar ({housesParsed} {housesParsed === 1 ? "casa" : "casas"})
+                      <p className="text-xs font-medium text-gray-500">
+                        Componentes a despachar ({housesParsed}{" "}
+                        {housesParsed === 1 ? "casa" : "casas"})
                       </p>
                       <div className="bg-gris rounded-xl p-3 space-y-1.5">
-                        {completePreview.map((item) => (
-                          <div key={item.variableId} className="flex items-center justify-between">
-                            <span className="text-sm font-semibold text-gray-600">
-                              {item.variableCode} — {item.variableName}
-                            </span>
-                            <span className="text-sm font-semibold">{item.calculatedQty}</span>
-                          </div>
-                        ))}
+                        {completePreview.map((item) => {
+                          const stock = stockMap.get(item.variableId) ?? 0;
+                          const overStock = item.calculatedQty > stock;
+                          return (
+                            <div
+                              key={item.variableId}
+                              className="flex items-center justify-between"
+                            >
+                              <span className="text-sm font-medium text-gray-600">
+                                {item.variableCode} — {item.variableName}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`text-xs font-medium ${overStock ? "text-red-500" : "text-gray-400"}`}
+                                >
+                                  Stock: {stock}
+                                </span>
+                                <span className="text-sm font-medium">{item.calculatedQty}</span>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -464,25 +505,38 @@ export function EntryWizardDialog({
               {/* Production or Componentes mode — editable rows */}
               {(entryType === "produccion" || dispatchMode === "panels") && (
                 <div className="space-y-2 max-h-[20rem] overflow-y-auto hide-scrollbar">
-                  {rows.map((row) => (
-                    <div key={row.variableId} className="flex items-center gap-3">
-                      <span className="text-sm font-semibold text-gray-700 w-20 shrink-0">
-                        {row.variableCode}
-                      </span>
-                      <span className="text-sm font-semibold text-gray-500 flex-1 truncate">
-                        {row.variableName}
-                      </span>
-                      <Input
-                        variant="gris"
-                        type="number"
-                        min={0}
-                        placeholder="0"
-                        value={row.quantity}
-                        onChange={(e) => updateQuantity(row.variableId, e.target.value)}
-                        className="w-20 text-center"
-                      />
-                    </div>
-                  ))}
+                  {rows.map((row) => {
+                    const stock =
+                      entryType === "despacho" ? (stockMap.get(row.variableId) ?? 0) : null;
+                    const qty = Number.parseInt(row.quantity, 10) || 0;
+                    const overStock = stock !== null && qty > stock;
+                    return (
+                      <div key={row.variableId} className="flex items-center gap-3">
+                        <span className="text-sm font-medium text-gray-700 w-20 shrink-0">
+                          {row.variableCode}
+                        </span>
+                        <span className="text-sm font-medium text-gray-500 flex-1 truncate">
+                          {row.variableName}
+                        </span>
+                        {stock !== null && (
+                          <span
+                            className={`text-xs font-medium shrink-0 ${overStock ? "text-red-500" : "text-gray-400"}`}
+                          >
+                            Stock: {stock}
+                          </span>
+                        )}
+                        <Input
+                          variant="gris"
+                          type="number"
+                          min={0}
+                          placeholder="0"
+                          value={row.quantity}
+                          onChange={(e) => updateQuantity(row.variableId, e.target.value)}
+                          className="w-20 text-center"
+                        />
+                      </div>
+                    );
+                  })}
                   {rows.length === 0 && (
                     <p className="text-sm text-gray-400 text-center py-4">
                       No hay componentes configurados para esta tipología
@@ -495,17 +549,13 @@ export function EntryWizardDialog({
               {entryType === "despacho" && (
                 <div className="space-y-3 pt-2 border-t border-gray-200">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-gray-600">N° de guía</Label>
+                    <Label className="text-xs font-medium text-gray-600">N° de guía</Label>
                     <Input
                       variant="gris"
                       placeholder="Ej: 001234"
                       value={guideNumber}
                       onChange={(e) => setGuideNumber(e.target.value)}
                     />
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold text-gray-600">¿Facturado?</Label>
-                    <Switch checked={invoiced} onCheckedChange={setInvoiced} />
                   </div>
                 </div>
               )}

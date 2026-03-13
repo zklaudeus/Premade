@@ -65,7 +65,7 @@ export function CuadrillaDialog({ open, onOpenChange, crew }: CuadrillaDialogPro
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[28rem]">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">
+          <DialogTitle className="text-lg font-medium">
             {isEditing ? "Editar cuadrilla" : "Crear cuadrilla"}
           </DialogTitle>
           <DialogDescription className="text-sm text-gray-500">
@@ -78,7 +78,7 @@ export function CuadrillaDialog({ open, onOpenChange, crew }: CuadrillaDialogPro
         <form onSubmit={handleSubmit}>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Nombre de la cuadrilla</Label>
+              <Label className="text-xs font-medium text-gray-600">Nombre de la cuadrilla</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Cuadrilla A"

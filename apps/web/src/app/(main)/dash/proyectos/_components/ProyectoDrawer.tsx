@@ -134,7 +134,7 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
     <Drawer direction="right" open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="h-full w-full max-w-[28rem] ml-auto">
         <DrawerHeader>
-          <DrawerTitle className="text-lg font-semibold">
+          <DrawerTitle className="text-lg font-medium">
             {isEditing ? "Editar proyecto" : "Crear proyecto"}
           </DrawerTitle>
           <DrawerDescription className="text-sm text-gray-500">
@@ -145,7 +145,7 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
         <form onSubmit={handleSubmit} className="flex flex-col flex-1">
           <div className="px-4 space-y-4 overflow-y-auto hide-scrollbar flex-1">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Nombre del proyecto</Label>
+              <Label className="text-xs font-medium text-gray-600">Nombre del proyecto</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Casas Condominio Valparaíso"
@@ -156,7 +156,7 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Código</Label>
+              <Label className="text-xs font-medium text-gray-600">Código</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: CVP-01"
@@ -167,7 +167,7 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
+              <Label className="text-xs font-medium text-gray-600">
                 Cliente <span className="text-gray-400">(opcional)</span>
               </Label>
               <Input
@@ -179,7 +179,7 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
+              <Label className="text-xs font-medium text-gray-600">
                 Total de casas <span className="text-gray-400">(opcional)</span>
               </Label>
               <Input
@@ -194,7 +194,7 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-600">
+                <Label className="text-xs font-medium text-gray-600">
                   Cantidad OC <span className="text-gray-400">(opcional)</span>
                 </Label>
                 <Input
@@ -207,7 +207,7 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-600">
+                <Label className="text-xs font-medium text-gray-600">
                   Precio OC <span className="text-gray-400">(opcional)</span>
                 </Label>
                 <Input
@@ -222,7 +222,7 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
+              <Label className="text-xs font-medium text-gray-600">
                 Fecha de inicio <span className="text-gray-400">(opcional)</span>
               </Label>
               <Input
@@ -234,7 +234,7 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
+              <Label className="text-xs font-medium text-gray-600">
                 Fecha objetivo <span className="text-gray-400">(opcional)</span>
               </Label>
               <Input

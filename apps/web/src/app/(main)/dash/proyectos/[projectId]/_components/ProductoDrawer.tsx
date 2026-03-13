@@ -99,18 +99,18 @@ function ComponentItem({
         onClick={() => onToggle(index)}
         className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer"
       >
-        <span className="text-sm font-semibold text-gray-800 truncate">
+        <span className="text-sm font-medium text-gray-800 truncate">
           {row.name || row.code || `Componente ${index + 1}`}
           {row.code && row.name ? <span className="text-gray-400 ml-2">{row.code}</span> : null}
         </span>
         <div className="flex items-center gap-1.5 shrink-0">
           {selectedNames.length > 0 && (
-            <span className="text-xs font-semibold text-gray-400">
+            <span className="text-xs font-medium text-gray-400">
               {selectedNames.length} tipo{selectedNames.length > 1 ? "s" : ""}
             </span>
           )}
           {row.requiredPerUnit && (
-            <span className="text-xs font-semibold text-gray-400">×{row.requiredPerUnit}</span>
+            <span className="text-xs font-medium text-gray-400">×{row.requiredPerUnit}</span>
           )}
           <IconChevronDown
             className={`size-4 text-gray-400 transition-transform ${row.expanded ? "rotate-180" : ""}`}
@@ -123,7 +123,7 @@ function ComponentItem({
         <div className="px-3 pb-3 space-y-3 border-t border-gray-100 pt-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-gray-600">Nombre</Label>
+              <Label className="text-xs font-medium text-gray-600">Nombre</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Muro exterior"
@@ -133,7 +133,7 @@ function ComponentItem({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-gray-600">Código</Label>
+              <Label className="text-xs font-medium text-gray-600">Código</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: ME-01"
@@ -145,7 +145,7 @@ function ComponentItem({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-gray-600">Req/unidad</Label>
+              <Label className="text-xs font-medium text-gray-600">Req/unidad</Label>
               <Input
                 variant="gris"
                 type="number"
@@ -158,7 +158,7 @@ function ComponentItem({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-gray-600">m² por unidad</Label>
+              <Label className="text-xs font-medium text-gray-600">m² por unidad</Label>
               <Input
                 variant="gris"
                 type="number"
@@ -172,7 +172,7 @@ function ComponentItem({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-gray-600">Precio por unidad</Label>
+              <Label className="text-xs font-medium text-gray-600">Precio por unidad</Label>
               <Input
                 variant="gris"
                 type="number"
@@ -186,7 +186,7 @@ function ComponentItem({
 
           {/* Work types — chips + inline create */}
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-gray-600">Tipos de trabajo</Label>
+            <Label className="text-xs font-medium text-gray-600">Tipos de trabajo</Label>
             <div className="flex flex-wrap gap-1.5">
               {allWorkTypes.map((wt) => {
                 const isSelected = row.workTypeIds.includes(wt.id);
@@ -195,7 +195,7 @@ function ComponentItem({
                     key={wt.id}
                     type="button"
                     onClick={() => onToggleWorkType(index, wt.id)}
-                    className={`inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition-all duration-200 ${
+                    className={`inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-all duration-200 ${
                       isSelected
                         ? "bg-gray-900 text-white shadow-sm scale-[1.02]"
                         : "bg-gris text-gray-500 hover:bg-gray-200 hover:text-gray-700"
@@ -235,7 +235,7 @@ function ComponentItem({
                       }
                     }}
                     placeholder="+ Nuevo tipo"
-                    className="bg-transparent text-xs font-semibold text-gray-600 placeholder:text-gray-400 outline-none w-20 focus:w-28 transition-all"
+                    className="bg-transparent text-xs font-medium text-gray-600 placeholder:text-gray-400 outline-none w-20 focus:w-28 transition-all"
                     disabled={creatingWt}
                   />
                 </div>
@@ -254,7 +254,7 @@ function ComponentItem({
                         }}
                         placeholder="$/m²"
                         min={1}
-                        className="bg-transparent text-xs font-semibold text-gray-600 placeholder:text-gray-400 outline-none w-14 transition-all"
+                        className="bg-transparent text-xs font-medium text-gray-600 placeholder:text-gray-400 outline-none w-14 transition-all"
                         disabled={creatingWt}
                       />
                     </div>
@@ -275,7 +275,7 @@ function ComponentItem({
           <button
             type="button"
             onClick={() => onRemove(index)}
-            className="flex items-center gap-1 text-xs font-semibold text-red-500 hover:text-red-600 cursor-pointer transition-colors"
+            className="flex items-center gap-1 text-xs font-medium text-red-500 hover:text-red-600 cursor-pointer transition-colors"
           >
             <IconTrash className="size-3.5" />
             Eliminar componente
@@ -507,7 +507,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
     <Drawer direction="right" open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="h-full w-full max-w-[28rem] ml-auto">
         <DrawerHeader>
-          <DrawerTitle className="text-lg font-semibold">
+          <DrawerTitle className="text-lg font-medium">
             {isEditing ? "Editar tipología" : "Crear tipología"}
           </DrawerTitle>
           <DrawerDescription className="text-sm text-gray-500">
@@ -521,7 +521,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
           <div className="px-4 space-y-4 overflow-y-auto hide-scrollbar flex-1">
             {/* ─── Tipología fields ─── */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Nombre de la tipología</Label>
+              <Label className="text-xs font-medium text-gray-600">Nombre de la tipología</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Valquiria"
@@ -533,7 +533,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-600">Código</Label>
+                <Label className="text-xs font-medium text-gray-600">Código</Label>
                 <Input
                   variant="gris"
                   placeholder="Ej: VAL"
@@ -543,7 +543,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-600">Cantidad</Label>
+                <Label className="text-xs font-medium text-gray-600">Cantidad</Label>
                 <Input
                   variant="gris"
                   type="number"
@@ -557,7 +557,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Costo por m²</Label>
+              <Label className="text-xs font-medium text-gray-600">Costo por m²</Label>
               <Input
                 variant="gris"
                 type="number"
@@ -573,7 +573,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
             {/* ─── Components ─── */}
             <div>
               <div className="flex items-center justify-between mb-3">
-                <Label className="text-xs font-semibold text-gray-600">
+                <Label className="text-xs font-medium text-gray-600">
                   Componentes ({visibleRows.length})
                 </Label>
               </div>
@@ -586,7 +586,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
                     className="w-full py-8 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-300 transition-colors cursor-pointer flex flex-col items-center gap-2"
                   >
                     <IconPlus className="size-5 text-gray-400" />
-                    <span className="text-sm font-semibold text-gray-400">
+                    <span className="text-sm font-medium text-gray-400">
                       Agregar primer componente
                     </span>
                   </button>
@@ -629,7 +629,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
                   className="mt-2 w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-300 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <IconPlus className="size-4 text-gray-400" />
-                  <span className="text-xs font-semibold text-gray-400">Agregar componente</span>
+                  <span className="text-xs font-medium text-gray-400">Agregar componente</span>
                 </button>
               )}
             </div>

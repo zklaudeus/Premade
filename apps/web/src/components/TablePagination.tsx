@@ -21,7 +21,7 @@ export function TablePagination({ total, page, onPageChange }: TablePaginationPr
 
   return (
     <div className="flex items-center justify-end gap-2 mt-2">
-      <span className="text-xs font-semibold text-gray-500">
+      <span className="text-xs font-medium text-gray-500">
         {start}–{end} de {total}
       </span>
       <button

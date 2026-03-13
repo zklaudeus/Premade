@@ -1,0 +1,206 @@
+import type { FunctionResponse } from "@premade/types";
+import { FieldValue } from "firebase-admin/firestore";
+import { db } from "../../lib/firebase.ts";
+import {
+  createInvoiceSchema,
+  deleteInvoiceSchema,
+  getInvoicesSchema,
+  updateInvoiceStatusSchema,
+} from "./schemas.ts";
+
+const COLLECTION = "invoices";
+
+const VALID_STATUS_TRANSITIONS: Record<string, string[]> = {
+  draft: ["sent", "paid"],
+  sent: ["paid", "draft"],
+  paid: [],
+};
+
+export async function createInvoice(data: unknown, userId: string): Promise<FunctionResponse<any>> {
+  const parsed = createInvoiceSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const { projectId, invoiceNumber, date, clientName, dispatchEntryIds, taxRate, notes } =
+    parsed.data;
+
+  try {
+    const projectDoc = await db.collection("projects").doc(projectId).get();
+    if (!projectDoc.exists) return { data: null, error: "Proyecto no encontrado" };
+
+    const dispatchDocs = await Promise.all(
+      dispatchEntryIds.map((id) => db.collection("dispatchEntries").doc(id).get())
+    );
+
+    const items: Array<{
+      dispatchEntryId: string;
+      variableId: string;
+      variableName: string;
+      quantity: number;
+      unitPrice: number;
+      total: number;
+    }> = [];
+    const guideNumbers = new Set<string>();
+
+    for (const doc of dispatchDocs) {
+      if (!doc.exists) return { data: null, error: `Despacho ${doc.id} no encontrado` };
+      const entry = doc.data()!;
+      if (entry.invoiced) return { data: null, error: `Despacho ${doc.id} ya está facturado` };
+
+      let variableName = entry.variableId;
+      let unitPrice = 0;
+
+      try {
+        const productsSnap = await db.collection(`projects/${projectId}/products`).get();
+        for (const prodDoc of productsSnap.docs) {
+          const varDoc = await db
+            .collection(`projects/${projectId}/products/${prodDoc.id}/variables`)
+            .doc(entry.variableId)
+            .get();
+          if (varDoc.exists) {
+            const varData = varDoc.data()!;
+            variableName = varData.name ?? entry.variableId;
+            unitPrice = varData.price ?? 0;
+            break;
+          }
+        }
+      } catch {
+        /* use defaults */
+      }
+
+      items.push({
+        dispatchEntryId: doc.id,
+        variableId: entry.variableId,
+        variableName,
+        quantity: entry.quantity,
+        unitPrice,
+        total: entry.quantity * unitPrice,
+      });
+
+      if (entry.guideNumber) guideNumbers.add(entry.guideNumber);
+    }
+
+    const subtotal = items.reduce((s, i) => s + i.total, 0);
+    const taxAmount = Math.round(subtotal * (taxRate / 100));
+    const total = subtotal + taxAmount;
+
+    const docRef = db.collection(COLLECTION).doc();
+    const invoice = {
+      id: docRef.id,
+      projectId,
+      invoiceNumber,
+      date,
+      clientName,
+      items,
+      subtotal,
+      taxRate,
+      taxAmount,
+      total,
+      status: "draft",
+      notes: notes ?? "",
+      guideNumbers: [...guideNumbers],
+      createdBy: userId,
+      createdAt: FieldValue.serverTimestamp(),
+    };
+
+    const batch = db.batch();
+    batch.set(docRef, invoice);
+    for (const id of dispatchEntryIds) {
+      batch.update(db.collection("dispatchEntries").doc(id), {
+        invoiced: true,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+
+    return { data: { ...invoice, createdAt: new Date() }, error: null };
+  } catch (err) {
+    console.error("createInvoice error:", err);
+    return { data: null, error: "Error al crear factura" };
+  }
+}
+
+export async function getInvoices(data: unknown): Promise<FunctionResponse<any[]>> {
+  const parsed = getInvoicesSchema.safeParse(data ?? {});
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  try {
+    let query: FirebaseFirestore.Query = db.collection(COLLECTION);
+    if (parsed.data.projectId) query = query.where("projectId", "==", parsed.data.projectId);
+    query = query.orderBy("date", "desc").limit(500);
+
+    const snapshot = await query.get();
+    return { data: snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })), error: null };
+  } catch (err) {
+    console.error("getInvoices error:", err);
+    return { data: null, error: "Error al obtener facturas" };
+  }
+}
+
+export async function updateInvoiceStatus(data: unknown): Promise<FunctionResponse<any>> {
+  const parsed = updateInvoiceStatusSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const { invoiceId, status } = parsed.data;
+
+  try {
+    const docRef = db.collection(COLLECTION).doc(invoiceId);
+    const doc = await docRef.get();
+    if (!doc.exists) return { data: null, error: "Factura no encontrada" };
+
+    const current = doc.data()!;
+    const allowed = VALID_STATUS_TRANSITIONS[current.status] ?? [];
+    if (!allowed.includes(status)) {
+      return {
+        data: null,
+        error: `No se puede cambiar de "${current.status}" a "${status}"`,
+      };
+    }
+
+    await docRef.update({ status, updatedAt: FieldValue.serverTimestamp() });
+    return { data: { id: invoiceId, ...current, status }, error: null };
+  } catch (err) {
+    console.error("updateInvoiceStatus error:", err);
+    return { data: null, error: "Error al actualizar estado" };
+  }
+}
+
+export async function deleteInvoice(data: unknown): Promise<FunctionResponse<{ id: string }>> {
+  const parsed = deleteInvoiceSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  try {
+    const docRef = db.collection(COLLECTION).doc(parsed.data.invoiceId);
+    const doc = await docRef.get();
+    if (!doc.exists) return { data: null, error: "Factura no encontrada" };
+
+    const invoice = doc.data()!;
+    if (invoice.status === "paid") {
+      return { data: null, error: "No se puede eliminar una factura pagada" };
+    }
+
+    const batch = db.batch();
+    batch.delete(docRef);
+    for (const item of invoice.items ?? []) {
+      if (item.dispatchEntryId) {
+        batch.update(db.collection("dispatchEntries").doc(item.dispatchEntryId), {
+          invoiced: false,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+    }
+    await batch.commit();
+
+    return { data: { id: parsed.data.invoiceId }, error: null };
+  } catch (err) {
+    console.error("deleteInvoice error:", err);
+    return { data: null, error: "Error al eliminar factura" };
+  }
+}

@@ -30,7 +30,8 @@ export const useWorkTypeStore = create<WorkTypeStore>()(
           return;
         }
         set({ workTypes: response.data ?? [] });
-      } catch {
+      } catch (err) {
+        console.error("[work-type-store] fetchWorkTypes:", err);
         const msg = "Error al cargar tipos de trabajo";
         toast.error(msg);
         set({ error: msg });
@@ -49,7 +50,8 @@ export const useWorkTypeStore = create<WorkTypeStore>()(
         toast.success("Tipo de trabajo creado");
         await get().fetchWorkTypes();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[work-type-store] createWorkType:", err);
         toast.error("Error al crear tipo de trabajo");
         return false;
       }
@@ -65,7 +67,8 @@ export const useWorkTypeStore = create<WorkTypeStore>()(
         toast.success("Tipo de trabajo actualizado");
         await get().fetchWorkTypes();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[work-type-store] updateWorkType:", err);
         toast.error("Error al actualizar tipo de trabajo");
         return false;
       }
@@ -81,7 +84,8 @@ export const useWorkTypeStore = create<WorkTypeStore>()(
         toast.success("Tipo de trabajo eliminado");
         await get().fetchWorkTypes();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[work-type-store] deleteWorkType:", err);
         toast.error("Error al eliminar tipo de trabajo");
         return false;
       }

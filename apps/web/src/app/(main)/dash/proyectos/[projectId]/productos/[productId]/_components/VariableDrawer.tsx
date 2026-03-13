@@ -102,7 +102,7 @@ export function VariableDrawer({
     <Drawer direction="right" open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="h-full w-full max-w-[28rem] ml-auto">
         <DrawerHeader>
-          <DrawerTitle className="text-lg font-semibold">
+          <DrawerTitle className="text-lg font-medium">
             {isEditing ? "Editar componente" : "Crear componente"}
           </DrawerTitle>
           <DrawerDescription className="text-sm text-gray-500">
@@ -115,7 +115,7 @@ export function VariableDrawer({
         <form onSubmit={handleSubmit} className="flex flex-col flex-1">
           <div className="px-4 space-y-4 overflow-y-auto hide-scrollbar flex-1">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Nombre del componente</Label>
+              <Label className="text-xs font-medium text-gray-600">Nombre del componente</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Muro exterior"
@@ -126,7 +126,7 @@ export function VariableDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Código</Label>
+              <Label className="text-xs font-medium text-gray-600">Código</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: PME-01"
@@ -137,7 +137,7 @@ export function VariableDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Requerido por unidad</Label>
+              <Label className="text-xs font-medium text-gray-600">Requerido por unidad</Label>
               <Input
                 variant="gris"
                 type="number"
@@ -151,7 +151,7 @@ export function VariableDrawer({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Unidad de medida</Label>
+              <Label className="text-xs font-medium text-gray-600">Unidad de medida</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: unidad, m², ml"

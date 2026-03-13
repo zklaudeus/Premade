@@ -79,7 +79,7 @@ export function DayDetailDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[28rem] p-0 gap-0 overflow-hidden max-h-[85vh]">
         <DialogHeader className="px-6 pt-6 pb-3">
-          <DialogTitle className="text-lg font-semibold">{dateLabelFormatted}</DialogTitle>
+          <DialogTitle className="text-lg font-medium">{dateLabelFormatted}</DialogTitle>
           <DialogDescription className="text-sm text-gray-500">
             {totalProd > 0 && (
               <span className="inline-flex items-center gap-1 mr-3">
@@ -169,8 +169,8 @@ function EntryRow({
         ) : (
           <IconTruck className="size-4 text-amber-500 shrink-0" />
         )}
-        <span className="text-sm font-semibold text-gray-600 truncate flex-1">{variableName}</span>
-        <span className="text-sm font-semibold tabular-nums">{entry.quantity}</span>
+        <span className="text-sm font-medium text-gray-600 truncate flex-1">{variableName}</span>
+        <span className="text-sm font-medium tabular-nums">{entry.quantity}</span>
       </button>
 
       {/* Expanded detail */}
@@ -259,27 +259,27 @@ function ExpandedDetail({
       {/* Info rows */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
         <div>
-          <span className="font-semibold text-gray-500">Proyecto</span>
-          <p className="font-semibold text-gray-900 truncate">{projectName}</p>
+          <span className="font-medium text-gray-500">Proyecto</span>
+          <p className="font-medium text-gray-900 truncate">{projectName}</p>
         </div>
         <div>
-          <span className="font-semibold text-gray-500">Tipología</span>
-          <p className="font-semibold text-gray-900 truncate">{productName}</p>
+          <span className="font-medium text-gray-500">Tipología</span>
+          <p className="font-medium text-gray-900 truncate">{productName}</p>
         </div>
         <div>
-          <span className="font-semibold text-gray-500">Componente</span>
-          <p className="font-semibold text-gray-900 truncate">{variableName}</p>
+          <span className="font-medium text-gray-500">Componente</span>
+          <p className="font-medium text-gray-900 truncate">{variableName}</p>
         </div>
         {crewName && (
           <div>
-            <span className="font-semibold text-gray-500">Cuadrilla</span>
-            <p className="font-semibold text-gray-900 truncate">{crewName}</p>
+            <span className="font-medium text-gray-500">Cuadrilla</span>
+            <p className="font-medium text-gray-900 truncate">{crewName}</p>
           </div>
         )}
         {!isProd && (item.entry as DispatchEntry).dispatchMode && (
           <div>
-            <span className="font-semibold text-gray-500">Modo</span>
-            <p className="font-semibold text-gray-900">
+            <span className="font-medium text-gray-500">Modo</span>
+            <p className="font-medium text-gray-900">
               {(item.entry as DispatchEntry).dispatchMode === "complete"
                 ? "Casa completa"
                 : "Componentes"}
@@ -288,24 +288,24 @@ function ExpandedDetail({
         )}
         {!isProd && (item.entry as DispatchEntry).housesDispatched && (
           <div>
-            <span className="font-semibold text-gray-500">Casas</span>
-            <p className="font-semibold text-gray-900">
+            <span className="font-medium text-gray-500">Casas</span>
+            <p className="font-medium text-gray-900">
               {(item.entry as DispatchEntry).housesDispatched}
             </p>
           </div>
         )}
         {dispEntry && (
           <div>
-            <span className="font-semibold text-gray-500">N° Guía</span>
-            <p className="font-semibold text-gray-900">{dispEntry.guideNumber || "—"}</p>
+            <span className="font-medium text-gray-500">N° Guía</span>
+            <p className="font-medium text-gray-900">{dispEntry.guideNumber || "—"}</p>
           </div>
         )}
         {dispEntry && (
           <div>
-            <span className="font-semibold text-gray-500">Facturado</span>
-            <p className="font-semibold text-gray-900">
+            <span className="font-medium text-gray-500">Facturado</span>
+            <p className="font-medium text-gray-900">
               <span
-                className={`text-xs font-semibold px-2 py-0.5 rounded-full ${dispEntry.invoiced ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-500"}`}
+                className={`text-xs font-medium px-2 py-0.5 rounded-full ${dispEntry.invoiced ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-500"}`}
               >
                 {dispEntry.invoiced ? "Sí" : "No"}
               </span>
@@ -372,7 +372,7 @@ function ExpandedDetail({
                   onChange={(e) => setEditInvoiced(e.target.checked)}
                   className="size-3.5 rounded border-gray-300 accent-black cursor-pointer"
                 />
-                <span className="text-xs font-semibold text-gray-600">Facturado</span>
+                <span className="text-xs font-medium text-gray-600">Facturado</span>
               </label>
             </div>
           )}
@@ -382,14 +382,14 @@ function ExpandedDetail({
           <Button
             variant="outline"
             size="sm"
-            className="h-7 text-xs font-semibold cursor-pointer"
+            className="h-7 text-xs font-medium cursor-pointer"
             onClick={() => setEditing(true)}
           >
             Editar cantidad
           </Button>
           {confirmDelete ? (
             <div className="flex items-center gap-1 ml-auto">
-              <span className="text-xs font-semibold text-red-600">¿Eliminar?</span>
+              <span className="text-xs font-medium text-red-600">¿Eliminar?</span>
               <Button
                 size="icon"
                 variant="ghost"

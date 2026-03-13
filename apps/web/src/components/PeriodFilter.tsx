@@ -75,7 +75,7 @@ export function PeriodFilter({ period, onPeriodChange }: PeriodFilterProps) {
         </SelectContent>
       </Select>
 
-      <div className="hidden md:flex items-center gap-2 px-2.5 py-2 bg-gris rounded-lg text-xs font-semibold text-gris-oscurito">
+      <div className="hidden md:flex items-center gap-2 px-2.5 py-2 bg-gris rounded-lg text-xs font-medium text-gris-oscurito">
         <IconCalendar className="h-4 w-4" />
         {formatDateRange(period)}
       </div>

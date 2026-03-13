@@ -18,7 +18,7 @@ export function NavUser() {
 
   return (
     <div className="flex items-center justify-between py-2">
-      <span className="text-xs font-semibold text-gray-500 truncate max-w-[10rem]">
+      <span className="text-xs font-medium text-gray-500 truncate max-w-[10rem]">
         {user?.email ?? ""}
       </span>
       <Button

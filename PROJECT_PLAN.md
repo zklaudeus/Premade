@@ -266,7 +266,7 @@ Paso a paso:
    - updateProject: merge parcial
 
 3. apps/web/src/app/(main)/dash/proyectos/page.tsx
-   - Título "Proyectos" text-2xl font-semibold + Button "Crear proyecto"
+   - Título "Proyectos" text-2xl font-medium + Button "Crear proyecto"
    - Tabla simple con: nombre, código, cliente, estado (Badge), casas, acciones
    - bg-gris rounded-xl en header
    - hover:bg-gray-100/50 en filas
@@ -277,7 +277,7 @@ Paso a paso:
    - Drawer right, max-w-[28rem]
    - Campos: nombre, código, cliente, totalHouses, startDate, targetEndDate
    - Todos los inputs variant="gris"
-   - Labels text-xs font-semibold text-gray-600
+   - Labels text-xs font-medium text-gray-600
    - Modo crear y editar (misma form, distintas actions)
 ```
 

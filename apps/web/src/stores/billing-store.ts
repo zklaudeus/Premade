@@ -44,7 +44,8 @@ export const useBillingStore = create<BillingStore>()(
           return;
         }
         set({ entries: response.data ?? [] });
-      } catch {
+      } catch (err) {
+        console.error("[billing-store] fetchEntries:", err);
         const msg = "Error al cargar pagos";
         toast.error(msg);
         set({ error: msg });
@@ -64,7 +65,8 @@ export const useBillingStore = create<BillingStore>()(
         toast.success("Informe generado");
         await get().fetchEntries();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[billing-store] generateReport:", err);
         toast.error("Error al generar informe");
         return false;
       } finally {
@@ -87,7 +89,8 @@ export const useBillingStore = create<BillingStore>()(
         const entries = get().entries.map((e) => (e.id === id ? { ...e, status } : e));
         set({ entries });
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[billing-store] updateStatus:", err);
         toast.error("Error al actualizar estado");
         return false;
       }
@@ -103,7 +106,8 @@ export const useBillingStore = create<BillingStore>()(
         toast.success("Informe eliminado");
         set({ entries: get().entries.filter((e) => e.id !== id) });
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[billing-store] deleteEntry:", err);
         toast.error("Error al eliminar informe");
         return false;
       }

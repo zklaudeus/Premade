@@ -50,7 +50,8 @@ export const useDispatchStore = create<DispatchStore>()(
           return;
         }
         set({ entries: response.data ?? [] });
-      } catch {
+      } catch (err) {
+        console.error("[dispatch-store] fetchEntries:", err);
         const msg = "Error al cargar despachos";
         toast.error(msg);
         set({ error: msg });
@@ -69,7 +70,8 @@ export const useDispatchStore = create<DispatchStore>()(
         toast.success("Despacho registrado");
         await get().fetchEntries();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[dispatch-store] createEntry:", err);
         toast.error("Error al registrar despacho");
         return false;
       }
@@ -85,7 +87,8 @@ export const useDispatchStore = create<DispatchStore>()(
         toast.success(`${response.data?.count ?? 0} despachos registrados`);
         await get().fetchEntries();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[dispatch-store] bulkCreateEntries:", err);
         toast.error("Error al registrar despacho");
         return false;
       }
@@ -106,7 +109,8 @@ export const useDispatchStore = create<DispatchStore>()(
         }));
         toast.success("Despacho actualizado");
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[dispatch-store] updateEntry:", err);
         toast.error("Error al actualizar despacho");
         return false;
       }
@@ -124,7 +128,8 @@ export const useDispatchStore = create<DispatchStore>()(
         }));
         toast.success("Despacho eliminado");
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[dispatch-store] deleteEntry:", err);
         toast.error("Error al eliminar despacho");
         return false;
       }

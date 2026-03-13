@@ -104,7 +104,7 @@ export function CreateProjectDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[28rem]">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">Crear proyecto</DialogTitle>
+          <DialogTitle className="text-lg font-medium">Crear proyecto</DialogTitle>
           <DialogDescription className="text-sm text-gray-500">
             Ingresa los datos del nuevo proyecto
           </DialogDescription>
@@ -112,7 +112,7 @@ export function CreateProjectDialog({
         <form onSubmit={handleSubmit}>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Nombre de obra</Label>
+              <Label className="text-xs font-medium text-gray-600">Nombre de obra</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Casas Valparaíso"
@@ -122,7 +122,7 @@ export function CreateProjectDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Código presupuesto</Label>
+              <Label className="text-xs font-medium text-gray-600">Código presupuesto</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: CVP-01"
@@ -132,7 +132,7 @@ export function CreateProjectDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
+              <Label className="text-xs font-medium text-gray-600">
                 Nombre cliente <span className="text-gray-400">(opcional)</span>
               </Label>
               <Input
@@ -143,7 +143,7 @@ export function CreateProjectDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">
+              <Label className="text-xs font-medium text-gray-600">
                 Total de casas <span className="text-gray-400">(opcional)</span>
               </Label>
               <Input
@@ -157,7 +157,7 @@ export function CreateProjectDialog({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-600">
+                <Label className="text-xs font-medium text-gray-600">
                   Cantidad OC <span className="text-gray-400">(opcional)</span>
                 </Label>
                 <Input
@@ -170,7 +170,7 @@ export function CreateProjectDialog({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-600">
+                <Label className="text-xs font-medium text-gray-600">
                   Precio OC <span className="text-gray-400">(opcional)</span>
                 </Label>
                 <Input
@@ -185,7 +185,7 @@ export function CreateProjectDialog({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-600">
+                <Label className="text-xs font-medium text-gray-600">
                   Fecha inicio <span className="text-gray-400">(opcional)</span>
                 </Label>
                 <Input
@@ -196,7 +196,7 @@ export function CreateProjectDialog({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-gray-600">
+                <Label className="text-xs font-medium text-gray-600">
                   Fecha objetivo <span className="text-gray-400">(opcional)</span>
                 </Label>
                 <Input

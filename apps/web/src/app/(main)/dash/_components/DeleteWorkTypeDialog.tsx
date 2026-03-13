@@ -38,9 +38,9 @@ export function DeleteWorkTypeDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[28rem]">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">Eliminar tipo de trabajo</DialogTitle>
+          <DialogTitle className="text-lg font-medium">Eliminar tipo de trabajo</DialogTitle>
           <DialogDescription className="text-sm text-gray-500">
-            ¿Eliminar <span className="font-semibold text-gray-900">{workType?.name}</span>? No se
+            ¿Eliminar <span className="font-medium text-gray-900">{workType?.name}</span>? No se
             puede deshacer.
           </DialogDescription>
         </DialogHeader>

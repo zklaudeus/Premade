@@ -55,3 +55,12 @@ export type {
   GenerateBillingRequest,
   UpdateBillingStatusRequest,
 } from "./billing";
+
+// Invoices
+export type {
+  Invoice,
+  InvoiceLineItem,
+  InvoiceStatus,
+  CreateInvoiceRequest,
+  UpdateInvoiceStatusRequest,
+} from "./invoices";

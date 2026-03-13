@@ -12,6 +12,19 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
+// Validate critical config in production
+if (typeof window !== "undefined" && process.env.NODE_ENV === "production") {
+  const missing = Object.entries(firebaseConfig)
+    .filter(([_, v]) => !v)
+    .map(([k]) => k);
+  if (missing.length > 0) {
+    console.error(
+      `[Firebase] Missing environment variables: ${missing.join(", ")}. ` +
+        "Set them in your deployment environment (Vercel, etc.).",
+    );
+  }
+}
+
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]!;
 const auth = getAuth(app);
 const db = getFirestore(app);

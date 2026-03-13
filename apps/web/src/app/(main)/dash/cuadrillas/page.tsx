@@ -2,6 +2,7 @@
 
 import { DataTable } from "@/components/DataTable";
 import { useCrewStore } from "@/stores/crew-store";
+import { useProductionStore } from "@/stores/production-store";
 import type { Crew } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
@@ -17,6 +18,7 @@ import { IconDots, IconUsers } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMockData } from "@/stores/mock-store";
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { CuadrillaDialog } from "./_components/CuadrillaDialog";
 import { DeleteCuadrillaDialog } from "./_components/DeleteCuadrillaDialog";
 
@@ -27,7 +29,9 @@ const STATUS_CONFIG = {
 
 export default function CuadrillasPage() {
   const { crews, loading, fetchCrews, updateCrew } = useCrewStore();
+  const { entries: prodEntries, fetchEntries: fetchProdEntries } = useProductionStore();
   const { hasMock, mockData } = useMockData();
+  const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCrew, setEditingCrew] = useState<Crew | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -35,13 +39,28 @@ export default function CuadrillasPage() {
 
   useEffect(() => {
     fetchCrews();
-  }, [fetchCrews]);
+    fetchProdEntries({});
+  }, [fetchCrews, fetchProdEntries]);
 
   // Effective data (merge mock when switch is on)
   const effectiveCrews = useMemo(
     () => (hasMock && mockData ? [...crews, ...mockData.crews] : crews),
     [crews, hasMock, mockData],
   );
+
+  const effectiveProdEntries = useMemo(
+    () => (hasMock && mockData ? [...prodEntries, ...mockData.prodEntries] : prodEntries),
+    [prodEntries, hasMock, mockData],
+  );
+
+  // Production totals per crew
+  const crewProdTotals = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const e of effectiveProdEntries) {
+      map[e.crewId] = (map[e.crewId] ?? 0) + e.quantity;
+    }
+    return map;
+  }, [effectiveProdEntries]);
 
   function handleCreate() {
     setEditingCrew(null);
@@ -68,6 +87,14 @@ export default function CuadrillasPage() {
       {
         accessorKey: "name",
         header: "Nombre",
+      },
+      {
+        id: "totalProduced",
+        header: "Total producción",
+        cell: ({ row }) => {
+          const total = crewProdTotals[row.original.id] ?? 0;
+          return <span className={total > 0 ? "" : "text-gray-400"}>{total}</span>;
+        },
       },
       {
         accessorKey: "status",
@@ -110,6 +137,15 @@ export default function CuadrillasPage() {
                     className="cursor-pointer"
                     onClick={(e) => {
                       e.stopPropagation();
+                      router.push(`/dash/produccion?crew=${crew.id}`);
+                    }}
+                  >
+                    Ver producción
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
                       handleToggleStatus(crew);
                     }}
                   >
@@ -133,7 +169,7 @@ export default function CuadrillasPage() {
         enableSorting: false,
       },
     ],
-    []
+    [crewProdTotals, router]
   );
 
   if (loading) {
@@ -155,7 +191,7 @@ export default function CuadrillasPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Cuadrillas</h1>
+        <h1 className="text-2xl font-medium tracking-tight">Cuadrillas</h1>
         <Button onClick={handleCreate} className="cursor-pointer">
           + Crear cuadrilla
         </Button>

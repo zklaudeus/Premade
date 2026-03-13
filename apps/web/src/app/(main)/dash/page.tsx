@@ -22,6 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
+import { Input } from "@premade/ui/components/input";
 import { Separator } from "@premade/ui/components/separator";
 import { Skeleton } from "@premade/ui/components/skeleton";
 import {
@@ -34,12 +35,11 @@ import {
 } from "@premade/ui/components/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@premade/ui/components/tabs";
 import {
-  Tooltip as UiTooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
+  Tooltip as UiTooltip,
 } from "@premade/ui/components/tooltip";
-import { Input } from "@premade/ui/components/input";
 import { IconChartArea, IconDots, IconDownload, IconPlus, IconTable } from "@tabler/icons-react";
 import { format } from "date-fns";
 import Link from "next/link";
@@ -55,8 +55,8 @@ import {
   type AnalyticsView,
   type VariableWithContext,
 } from "./_components/AnalyticsDrawer";
-import { CrewAnalytics } from "./_components/CrewAnalytics";
 import { CreateProjectDialog } from "./_components/CreateProjectDialog";
+import { CrewAnalytics } from "./_components/CrewAnalytics";
 import { CuadrillaDialog } from "./_components/CuadrillaDialog";
 import { DeleteCuadrillaDialog } from "./_components/DeleteCuadrillaDialog";
 import { DeleteWorkTypeDialog } from "./_components/DeleteWorkTypeDialog";
@@ -81,9 +81,9 @@ function KpiCard({
       onClick={onClick}
       className={`rounded-xl border border-gray-200 p-4 text-left transition-colors ${onClick ? "hover:bg-gray-50 cursor-pointer" : ""}`}
     >
-      <p className="text-sm text-gray-500 font-semibold">{label}</p>
-      <p className="text-2xl font-semibold mt-1">{value}</p>
-      {subtitle && <p className="text-xs text-gray-400 font-semibold mt-0.5">{subtitle}</p>}
+      <p className="text-sm text-gray-500 font-medium">{label}</p>
+      <p className="text-2xl font-medium mt-1">{value}</p>
+      {subtitle && <p className="text-xs text-gray-400 font-medium mt-0.5">{subtitle}</p>}
     </button>
   );
 }
@@ -93,7 +93,12 @@ function KpiCard({
 export default function DashPage() {
   const { projects, loading: projectsLoading, fetchProjects } = useProjectStore();
   const { crews, loading: crewsLoading, fetchCrews } = useCrewStore();
-  const { workTypes, loading: workTypesLoading, fetchWorkTypes, updateWorkType } = useWorkTypeStore();
+  const {
+    workTypes,
+    loading: workTypesLoading,
+    fetchWorkTypes,
+    updateWorkType,
+  } = useWorkTypeStore();
   const { entries: prodEntries, fetchEntries: fetchProdEntries } = useProductionStore();
   const { entries: dispEntries, fetchEntries: fetchDispEntries } = useDispatchStore();
 
@@ -231,9 +236,12 @@ export default function DashPage() {
   // ─── Effective data (merge mock when switch is on) ──────────
   const effectiveProjects = hasMock && mockData ? [...projects, ...mockData.projects] : projects;
   const effectiveCrews = hasMock && mockData ? [...crews, ...mockData.crews] : crews;
-  const effectiveWorkTypes = hasMock && mockData ? [...workTypes, ...mockData.workTypes] : workTypes;
-  const effectiveProd = hasMock && mockData ? [...prodEntries, ...mockData.prodEntries] : prodEntries;
-  const effectiveDisp = hasMock && mockData ? [...dispEntries, ...mockData.dispEntries] : dispEntries;
+  const effectiveWorkTypes =
+    hasMock && mockData ? [...workTypes, ...mockData.workTypes] : workTypes;
+  const effectiveProd =
+    hasMock && mockData ? [...prodEntries, ...mockData.prodEntries] : prodEntries;
+  const effectiveDisp =
+    hasMock && mockData ? [...dispEntries, ...mockData.dispEntries] : dispEntries;
   const effectiveProducts = useMemo(() => {
     if (!hasMock || !mockData) return allProducts;
     const merged = new Map(allProducts);
@@ -530,7 +538,16 @@ export default function DashPage() {
   const exportDispCsv = useCallback(() => {
     exportToCsv(
       "despachos",
-      ["Fecha", "Proyecto", "Tipología", "Componente", "Cantidad", "N° Guía", "Facturado", "Destino"],
+      [
+        "Fecha",
+        "Proyecto",
+        "Tipología",
+        "Componente",
+        "Cantidad",
+        "N° Guía",
+        "Facturado",
+        "Destino",
+      ],
       filteredDisp.map((e) => [
         e.date,
         projectMap.get(e.projectId) ?? "",
@@ -560,23 +577,20 @@ export default function DashPage() {
           onClick={() => setCreateProjectOpen(true)}
           className="flex items-center gap-3 cursor-pointer group"
         >
-          
           <h2 className="text-4xl font-bold tracking-tight group-hover:underline ">
             Crear nuevo proyecto
           </h2>
           <div className="bg-gris p-2 hover:text-black flex items-center justify-center rounded-full">
-          <IconPlus className="size-5 text-gray-600" />
-
+            <IconPlus className="size-5 text-gray-600" />
           </div>
         </button>
 
         <div className="flex items-center gap-3">
-
           {isDev && (
             <button
               type="button"
               onClick={toggleMock}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                 useMock
                   ? "bg-violet-100 text-violet-700 border border-violet-300"
                   : "bg-gris text-gray-500 border border-gray-200"
@@ -609,7 +623,7 @@ export default function DashPage() {
                 href={`/dash/proyectos/${project.id}`}
                 className="flex items-center gap-3 text-xl font-bold text-black hover:underline transition-colors py-0.5 cursor-pointer"
               >
-                <div className="size-8 shrink-0 bg-gris text-gray-500 hover:text-black font-semibold flex items-center justify-center rounded-full text-sm">
+                <div className="size-8 shrink-0 bg-gris text-gray-500 hover:text-black font-medium flex items-center justify-center rounded-full text-sm">
                   {index + 1}
                 </div>
                 {project.name}
@@ -620,6 +634,23 @@ export default function DashPage() {
       </div>
 
       <Separator className="bg-gray-200" />
+
+      {(() => {
+        const todayStr = format(new Date(), "yyyy-MM-dd");
+        const todayActivity = dayActivityMap.get(todayStr);
+        const todayProd = todayActivity?.production ?? 0;
+        const todayDisp = todayActivity?.dispatch ?? 0;
+        return (
+          <div className="flex items-center gap-6 py-2">
+            <span className="text-sm font-medium text-gray-400">Hoy</span>
+            <span className="text-sm font-medium">{todayProd} producidos</span>
+            <span className="text-sm font-medium">{todayDisp} despachados</span>
+            <span className="text-sm font-medium text-gray-500">
+              Stock del día: {todayProd - todayDisp}
+            </span>
+          </div>
+        );
+      })()}
 
       <Calendar
         onDayClick={handleDayClick}
@@ -634,31 +665,31 @@ export default function DashPage() {
           <TabsList className="bg-transparent border-b border-gray-200 rounded-none flex-1 justify-start gap-4 px-0 h-auto pb-0 flex-wrap">
             <TabsTrigger
               value="general"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-black data-[state=active]:shadow-none px-1 pb-2 text-sm font-semibold cursor-pointer"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-black data-[state=active]:shadow-none px-1 pb-2 text-sm font-medium cursor-pointer"
             >
               General
             </TabsTrigger>
             <TabsTrigger
               value="produccion"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-black data-[state=active]:shadow-none px-1 pb-2 text-sm font-semibold cursor-pointer"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-black data-[state=active]:shadow-none px-1 pb-2 text-sm font-medium cursor-pointer"
             >
               Producción
             </TabsTrigger>
             <TabsTrigger
               value="despachos"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-black data-[state=active]:shadow-none px-1 pb-2 text-sm font-semibold cursor-pointer"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-black data-[state=active]:shadow-none px-1 pb-2 text-sm font-medium cursor-pointer"
             >
               Despachos
             </TabsTrigger>
             <TabsTrigger
               value="cuadrillas"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-black data-[state=active]:shadow-none px-1 pb-2 text-sm font-semibold cursor-pointer"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-black data-[state=active]:shadow-none px-1 pb-2 text-sm font-medium cursor-pointer"
             >
               Cuadrillas
             </TabsTrigger>
             <TabsTrigger
               value="trabajos"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-black data-[state=active]:shadow-none px-1 pb-2 text-sm font-semibold cursor-pointer"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-black data-[state=active]:shadow-none px-1 pb-2 text-sm font-medium cursor-pointer"
             >
               Tipos de trabajo
             </TabsTrigger>
@@ -701,123 +732,151 @@ export default function DashPage() {
         </div>
 
         {/* ── General Tab ── */}
-        
+
         <TabsContent value="general" className="pt-4 space-y-6">
-          <PeriodFilter period={periodGeneral} onPeriodChange={(p) => { setPeriodGeneral(p); setGeneralPage(0); }} />
+          <PeriodFilter
+            period={periodGeneral}
+            onPeriodChange={(p) => {
+              setPeriodGeneral(p);
+              setGeneralPage(0);
+            }}
+          />
           {filteredProdGeneral.length === 0 && filteredDispGeneral.length === 0 ? (
             <p className="text-sm text-gray-400">No hay registros aún.</p>
           ) : (
             <>
               {/* Chart — only when viewMode is chart */}
               {viewMode === "chart" && (
-              <div>
-                <p className="text-sm font-semibold text-gray-500 mb-2">Producción vs Despacho</p>
-                <ProductionDispatchChart prodEntries={filteredProdGeneral} dispEntries={filteredDispGeneral} />
-              </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-500 mb-2">Producción vs Despacho</p>
+                  <ProductionDispatchChart
+                    prodEntries={filteredProdGeneral}
+                    dispEntries={filteredDispGeneral}
+                  />
+                </div>
               )}
               {/* Table — only when viewMode is table */}
               {viewMode === "table" && (
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-sm font-semibold text-gray-500">Registros</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const all = [
-                        ...filteredProdGeneral.map((e) => ({
-                          date: e.date,
-                          tipo: "Producción",
-                          proyecto: projectMap.get(e.projectId) ?? "",
-                          tipologia: productMap.get(e.productId) ?? "",
-                          componente: variableMap.get(e.variableId) ?? "",
-                          cuadrilla: crewMap.get(e.crewId) ?? "",
-                          cantidad: String(e.quantity),
-                        })),
-                        ...filteredDispGeneral.map((e) => ({
-                          date: e.date,
-                          tipo: "Despacho",
-                          proyecto: projectMap.get(e.projectId) ?? "",
-                          tipologia: productMap.get(e.productId) ?? "",
-                          componente: variableMap.get(e.variableId) ?? "",
-                          cuadrilla: "",
-                          cantidad: String(e.quantity),
-                        })),
-                      ].sort((a, b) => b.date.localeCompare(a.date));
-                      exportToCsv(
-                        "general",
-                        ["Fecha", "Tipo", "Proyecto", "Tipología", "Componente", "Cuadrilla", "Cantidad"],
-                        all.map((r) => [
-                          r.date,
-                          r.tipo,
-                          r.proyecto,
-                          r.tipologia,
-                          r.componente,
-                          r.cuadrilla,
-                          r.cantidad,
-                        ])
-                      );
-                    }}
-                    className="flex items-center gap-1 text-xs font-semibold text-gray-500 hover:text-gray-700 transition-colors cursor-pointer"
-                  >
-                    <IconDownload className="size-3.5" /> CSV
-                  </button>
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-sm font-medium text-gray-500">Registros</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const all = [
+                          ...filteredProdGeneral.map((e) => ({
+                            date: e.date,
+                            tipo: "Producción",
+                            proyecto: projectMap.get(e.projectId) ?? "",
+                            tipologia: productMap.get(e.productId) ?? "",
+                            componente: variableMap.get(e.variableId) ?? "",
+                            cuadrilla: crewMap.get(e.crewId) ?? "",
+                            cantidad: String(e.quantity),
+                          })),
+                          ...filteredDispGeneral.map((e) => ({
+                            date: e.date,
+                            tipo: "Despacho",
+                            proyecto: projectMap.get(e.projectId) ?? "",
+                            tipologia: productMap.get(e.productId) ?? "",
+                            componente: variableMap.get(e.variableId) ?? "",
+                            cuadrilla: "",
+                            cantidad: String(e.quantity),
+                          })),
+                        ].sort((a, b) => b.date.localeCompare(a.date));
+                        exportToCsv(
+                          "general",
+                          [
+                            "Fecha",
+                            "Tipo",
+                            "Proyecto",
+                            "Tipología",
+                            "Componente",
+                            "Cuadrilla",
+                            "Cantidad",
+                          ],
+                          all.map((r) => [
+                            r.date,
+                            r.tipo,
+                            r.proyecto,
+                            r.tipologia,
+                            r.componente,
+                            r.cuadrilla,
+                            r.cantidad,
+                          ])
+                        );
+                      }}
+                      className="flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors cursor-pointer"
+                    >
+                      <IconDownload className="size-3.5" /> CSV
+                    </button>
+                  </div>
+                  {(() => {
+                    const allGeneralRows = [
+                      ...filteredProdGeneral.map((e) => ({ ...e, _kind: "prod" as const })),
+                      ...filteredDispGeneral.map((e) => ({ ...e, _kind: "disp" as const })),
+                    ].sort((a, b) => b.date.localeCompare(a.date));
+                    const totalGeneral = allGeneralRows.length;
+                    const pagedGeneralRows = allGeneralRows.slice(
+                      generalPage * PAGE_SIZE,
+                      (generalPage + 1) * PAGE_SIZE
+                    );
+                    return (
+                      <>
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="bg-gris rounded-xl">
+                              <TableHead>Fecha</TableHead>
+                              <TableHead>Tipo</TableHead>
+                              <TableHead>Proyecto</TableHead>
+                              <TableHead>Componente</TableHead>
+                              <TableHead className="text-right">Cantidad</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {pagedGeneralRows.map((entry) => (
+                              <TableRow
+                                key={entry.id}
+                                className="bg-white hover:bg-gray-100/50 cursor-pointer"
+                                onClick={() => handleTableRowClick(entry.date)}
+                              >
+                                <TableCell className="font-medium">
+                                  {formatDateCL(entry.date)}
+                                </TableCell>
+                                <TableCell className="font-medium text-gray-600">
+                                  {entry._kind === "prod" ? (
+                                    <span className="inline-flex items-center gap-1">
+                                      <img src="/produccion.png" alt="" className="size-3.5" />{" "}
+                                      Producción
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1">
+                                      <img src="/despacho.png" alt="" className="size-3.5" />{" "}
+                                      Despacho
+                                    </span>
+                                  )}
+                                </TableCell>
+                                <TableCell className="font-medium text-gray-600">
+                                  {projectMap.get(entry.projectId) ?? "—"}
+                                </TableCell>
+                                <TableCell className="font-medium text-gray-600">
+                                  {variableMap.get(entry.variableId) ?? "—"}
+                                </TableCell>
+                                <TableCell className="font-medium text-right">
+                                  {entry.quantity}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                        <TablePagination
+                          total={totalGeneral}
+                          page={generalPage}
+                          onPageChange={setGeneralPage}
+                        />
+                      </>
+                    );
+                  })()}
                 </div>
-                {(() => {
-                  const allGeneralRows = [
-                    ...filteredProdGeneral.map((e) => ({ ...e, _kind: "prod" as const })),
-                    ...filteredDispGeneral.map((e) => ({ ...e, _kind: "disp" as const })),
-                  ].sort((a, b) => b.date.localeCompare(a.date));
-                  const totalGeneral = allGeneralRows.length;
-                  const pagedGeneralRows = allGeneralRows.slice(generalPage * PAGE_SIZE, (generalPage + 1) * PAGE_SIZE);
-                  return (
-                    <>
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-gris rounded-xl">
-                      <TableHead>Fecha</TableHead>
-                      <TableHead>Tipo</TableHead>
-                      <TableHead>Proyecto</TableHead>
-                      <TableHead>Componente</TableHead>
-                      <TableHead className="text-right">Cantidad</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {pagedGeneralRows.map((entry) => (
-                        <TableRow
-                          key={entry.id}
-                          className="bg-white hover:bg-gray-100/50 cursor-pointer"
-                          onClick={() => handleTableRowClick(entry.date)}
-                        >
-                          <TableCell className="font-semibold">{formatDateCL(entry.date)}</TableCell>
-                          <TableCell className="font-semibold text-gray-600">
-                            {entry._kind === "prod" ? (
-                              <span className="inline-flex items-center gap-1">
-                                <img src="/produccion.png" alt="" className="size-3.5" /> Producción
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1">
-                                <img src="/despacho.png" alt="" className="size-3.5" /> Despacho
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell className="font-semibold text-gray-600">
-                            {projectMap.get(entry.projectId) ?? "—"}
-                          </TableCell>
-                          <TableCell className="font-semibold text-gray-600">
-                            {variableMap.get(entry.variableId) ?? "—"}
-                          </TableCell>
-                          <TableCell className="font-semibold text-right">
-                            {entry.quantity}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                  </TableBody>
-                </Table>
-                <TablePagination total={totalGeneral} page={generalPage} onPageChange={setGeneralPage} />
-                    </>
-                  );
-                })()}
-              </div>
               )}
 
               {/* ─── Casas fabricadas por proyecto ─── */}
@@ -826,8 +885,8 @@ export default function DashPage() {
                   <Separator className="bg-gray-200" />
                   <div>
                     <div className="flex items-center justify-center mb-2">
-                      <p className="text-lg font-semibold text-black">
-                        Produccion / Objetivo - 
+                      <p className="text-lg font-medium text-black">
+                        Produccion / Objetivo -
                         <span className="ml-2 text-gray-900">
                           {totalCasasFabricadas} / {totalCasasObjetivo}
                         </span>
@@ -866,13 +925,13 @@ export default function DashPage() {
                                 if (!active || !payload || payload.length === 0) return null;
                                 return (
                                   <div className="bg-white border border-gray-100 rounded-lg shadow-lg px-3 py-2">
-                                    <p className="text-xs font-semibold text-gray-700 mb-1">
+                                    <p className="text-xs font-medium text-gray-700 mb-1">
                                       {label}
                                     </p>
                                     {payload.map((entry) => (
                                       <div
                                         key={entry.name}
-                                        className="flex items-center gap-2 text-xs font-semibold"
+                                        className="flex items-center gap-2 text-xs font-medium"
                                       >
                                         <span
                                           className="w-1.5 h-1.5 rounded-full"
@@ -920,17 +979,17 @@ export default function DashPage() {
                             key={`${row.projectId}-${row.productId}`}
                             className="bg-white hover:bg-gray-100/50"
                           >
-                            <TableCell className="font-semibold text-gray-600">
+                            <TableCell className="font-medium text-gray-600">
                               {row.projectName}
                             </TableCell>
-                            <TableCell className="font-semibold">{row.productName}</TableCell>
-                            <TableCell className="font-semibold text-right">
+                            <TableCell className="font-medium">{row.productName}</TableCell>
+                            <TableCell className="font-medium text-right">
                               {row.casasFabricadas}
                             </TableCell>
-                            <TableCell className="font-semibold text-right text-gray-500">
+                            <TableCell className="font-medium text-right text-gray-500">
                               {row.objective}
                             </TableCell>
-                            <TableCell className="font-semibold text-right">
+                            <TableCell className="font-medium text-right">
                               <span
                                 className={
                                   row.porcentaje >= 100
@@ -956,7 +1015,13 @@ export default function DashPage() {
 
         {/* ── Producción Tab ── */}
         <TabsContent value="produccion" className="pt-4 space-y-6">
-          <PeriodFilter period={periodProd} onPeriodChange={(p) => { setPeriodProd(p); setProdPage(0); }} />
+          <PeriodFilter
+            period={periodProd}
+            onPeriodChange={(p) => {
+              setPeriodProd(p);
+              setProdPage(0);
+            }}
+          />
           {filteredProd.length === 0 ? (
             <p className="text-sm text-gray-400">
               No hay registros. Click en un día del calendario para registrar.
@@ -966,7 +1031,7 @@ export default function DashPage() {
               {/* Chart — only when viewMode is chart */}
               {viewMode === "chart" && (
                 <div>
-                  <p className="text-sm font-semibold text-gray-500 mb-2">
+                  <p className="text-sm font-medium text-gray-500 mb-2">
                     Producción por cuadrilla
                   </p>
                   <CrewProductionChart prodEntries={filteredProd} crewMap={crewMap} />
@@ -974,65 +1039,76 @@ export default function DashPage() {
               )}
               {/* Table — only when viewMode is table */}
               {viewMode === "table" && (
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-sm font-semibold text-gray-500">Tabla de producción</p>
-                  <button
-                    type="button"
-                    onClick={exportProdCsv}
-                    className="flex items-center gap-1 text-xs font-semibold text-gray-500 hover:text-gray-700 transition-colors cursor-pointer"
-                  >
-                    <IconDownload className="size-3.5" /> CSV
-                  </button>
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-sm font-medium text-gray-500">Tabla de producción</p>
+                    <button
+                      type="button"
+                      onClick={exportProdCsv}
+                      className="flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors cursor-pointer"
+                    >
+                      <IconDownload className="size-3.5" /> CSV
+                    </button>
+                  </div>
+                  {(() => {
+                    const sortedProd = [...filteredProd].sort((a, b) =>
+                      b.date.localeCompare(a.date)
+                    );
+                    const pagedProd = sortedProd.slice(
+                      prodPage * PAGE_SIZE,
+                      (prodPage + 1) * PAGE_SIZE
+                    );
+                    return (
+                      <>
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="bg-gris rounded-xl">
+                              <TableHead>Fecha</TableHead>
+                              <TableHead>Proyecto</TableHead>
+                              <TableHead>Tipología</TableHead>
+                              <TableHead>Componente</TableHead>
+                              <TableHead>Cuadrilla</TableHead>
+                              <TableHead className="text-right">Cantidad</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {pagedProd.map((entry) => (
+                              <TableRow
+                                key={entry.id}
+                                className="bg-white hover:bg-gray-100/50 cursor-pointer"
+                                onClick={() => handleTableRowClick(entry.date)}
+                              >
+                                <TableCell className="font-medium">
+                                  {formatDateCL(entry.date)}
+                                </TableCell>
+                                <TableCell className="font-medium text-gray-600">
+                                  {projectMap.get(entry.projectId) ?? "—"}
+                                </TableCell>
+                                <TableCell className="font-medium text-gray-600">
+                                  {productMap.get(entry.productId) ?? "—"}
+                                </TableCell>
+                                <TableCell className="font-medium text-gray-600">
+                                  {variableMap.get(entry.variableId) ?? "—"}
+                                </TableCell>
+                                <TableCell className="font-medium text-gray-600">
+                                  {crewMap.get(entry.crewId) ?? "—"}
+                                </TableCell>
+                                <TableCell className="font-medium text-right">
+                                  {entry.quantity}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                        <TablePagination
+                          total={sortedProd.length}
+                          page={prodPage}
+                          onPageChange={setProdPage}
+                        />
+                      </>
+                    );
+                  })()}
                 </div>
-                {(() => {
-                  const sortedProd = [...filteredProd].sort((a, b) => b.date.localeCompare(a.date));
-                  const pagedProd = sortedProd.slice(prodPage * PAGE_SIZE, (prodPage + 1) * PAGE_SIZE);
-                  return (
-                    <>
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-gris rounded-xl">
-                      <TableHead>Fecha</TableHead>
-                      <TableHead>Proyecto</TableHead>
-                      <TableHead>Tipología</TableHead>
-                      <TableHead>Componente</TableHead>
-                      <TableHead>Cuadrilla</TableHead>
-                      <TableHead className="text-right">Cantidad</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {pagedProd.map((entry) => (
-                        <TableRow
-                          key={entry.id}
-                          className="bg-white hover:bg-gray-100/50 cursor-pointer"
-                          onClick={() => handleTableRowClick(entry.date)}
-                        >
-                          <TableCell className="font-semibold">{formatDateCL(entry.date)}</TableCell>
-                          <TableCell className="font-semibold text-gray-600">
-                            {projectMap.get(entry.projectId) ?? "—"}
-                          </TableCell>
-                          <TableCell className="font-semibold text-gray-600">
-                            {productMap.get(entry.productId) ?? "—"}
-                          </TableCell>
-                          <TableCell className="font-semibold text-gray-600">
-                            {variableMap.get(entry.variableId) ?? "—"}
-                          </TableCell>
-                          <TableCell className="font-semibold text-gray-600">
-                            {crewMap.get(entry.crewId) ?? "—"}
-                          </TableCell>
-                          <TableCell className="font-semibold text-right">
-                            {entry.quantity}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                  </TableBody>
-                </Table>
-                <TablePagination total={sortedProd.length} page={prodPage} onPageChange={setProdPage} />
-                    </>
-                  );
-                })()}
-              </div>
               )}
             </>
           )}
@@ -1040,7 +1116,13 @@ export default function DashPage() {
 
         {/* ── Despachos Tab ── */}
         <TabsContent value="despachos" className="pt-4 space-y-6">
-          <PeriodFilter period={periodDisp} onPeriodChange={(p) => { setPeriodDisp(p); setDispPage(0); }} />
+          <PeriodFilter
+            period={periodDisp}
+            onPeriodChange={(p) => {
+              setPeriodDisp(p);
+              setDispPage(0);
+            }}
+          />
           {filteredDisp.length === 0 ? (
             <p className="text-sm text-gray-400">
               No hay registros. Click en un día del calendario para registrar.
@@ -1050,79 +1132,90 @@ export default function DashPage() {
               {/* Chart — only when viewMode is chart */}
               {viewMode === "chart" && (
                 <div>
-                  <p className="text-sm font-semibold text-gray-500 mb-2">Despachos por proyecto</p>
+                  <p className="text-sm font-medium text-gray-500 mb-2">Despachos por proyecto</p>
                   <DispatchByProjectChart dispEntries={filteredDisp} projectMap={projectMap} />
                 </div>
               )}
               {/* Table — only when viewMode is table */}
               {viewMode === "table" && (
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-sm font-semibold text-gray-500">Tabla de despachos</p>
-                  <button
-                    type="button"
-                    onClick={exportDispCsv}
-                    className="flex items-center gap-1 text-xs font-semibold text-gray-500 hover:text-gray-700 transition-colors cursor-pointer"
-                  >
-                    <IconDownload className="size-3.5" /> CSV
-                  </button>
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-sm font-medium text-gray-500">Tabla de despachos</p>
+                    <button
+                      type="button"
+                      onClick={exportDispCsv}
+                      className="flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors cursor-pointer"
+                    >
+                      <IconDownload className="size-3.5" /> CSV
+                    </button>
+                  </div>
+                  {(() => {
+                    const sortedDisp = [...filteredDisp].sort((a, b) =>
+                      b.date.localeCompare(a.date)
+                    );
+                    const pagedDisp = sortedDisp.slice(
+                      dispPage * PAGE_SIZE,
+                      (dispPage + 1) * PAGE_SIZE
+                    );
+                    return (
+                      <>
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="bg-gris rounded-xl">
+                              <TableHead>Fecha</TableHead>
+                              <TableHead>Proyecto</TableHead>
+                              <TableHead>Componente</TableHead>
+                              <TableHead className="text-right">Cantidad</TableHead>
+                              <TableHead>N° Guía</TableHead>
+                              <TableHead>Facturado</TableHead>
+                              <TableHead>Destino</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {pagedDisp.map((entry) => (
+                              <TableRow
+                                key={entry.id}
+                                className="bg-white hover:bg-gray-100/50 cursor-pointer"
+                                onClick={() => handleTableRowClick(entry.date)}
+                              >
+                                <TableCell className="font-medium">
+                                  {formatDateCL(entry.date)}
+                                </TableCell>
+                                <TableCell className="font-medium text-gray-600">
+                                  {projectMap.get(entry.projectId) ?? "—"}
+                                </TableCell>
+                                <TableCell className="font-medium text-gray-600">
+                                  {variableMap.get(entry.variableId) ?? "—"}
+                                </TableCell>
+                                <TableCell className="font-medium text-right">
+                                  {entry.quantity}
+                                </TableCell>
+                                <TableCell className="font-medium text-gray-600">
+                                  {entry.guideNumber || "—"}
+                                </TableCell>
+                                <TableCell>
+                                  <span
+                                    className={`text-xs font-medium px-2 py-0.5 rounded-full ${entry.invoiced ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-500"}`}
+                                  >
+                                    {entry.invoiced ? "Sí" : "No"}
+                                  </span>
+                                </TableCell>
+                                <TableCell className="font-medium text-gray-600">
+                                  {entry.destination || "—"}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                        <TablePagination
+                          total={sortedDisp.length}
+                          page={dispPage}
+                          onPageChange={setDispPage}
+                        />
+                      </>
+                    );
+                  })()}
                 </div>
-                {(() => {
-                  const sortedDisp = [...filteredDisp].sort((a, b) => b.date.localeCompare(a.date));
-                  const pagedDisp = sortedDisp.slice(dispPage * PAGE_SIZE, (dispPage + 1) * PAGE_SIZE);
-                  return (
-                    <>
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-gris rounded-xl">
-                      <TableHead>Fecha</TableHead>
-                      <TableHead>Proyecto</TableHead>
-                      <TableHead>Componente</TableHead>
-                      <TableHead className="text-right">Cantidad</TableHead>
-                      <TableHead>N° Guía</TableHead>
-                      <TableHead>Facturado</TableHead>
-                      <TableHead>Destino</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {pagedDisp.map((entry) => (
-                        <TableRow
-                          key={entry.id}
-                          className="bg-white hover:bg-gray-100/50 cursor-pointer"
-                          onClick={() => handleTableRowClick(entry.date)}
-                        >
-                          <TableCell className="font-semibold">{formatDateCL(entry.date)}</TableCell>
-                          <TableCell className="font-semibold text-gray-600">
-                            {projectMap.get(entry.projectId) ?? "—"}
-                          </TableCell>
-                          <TableCell className="font-semibold text-gray-600">
-                            {variableMap.get(entry.variableId) ?? "—"}
-                          </TableCell>
-                          <TableCell className="font-semibold text-right">
-                            {entry.quantity}
-                          </TableCell>
-                          <TableCell className="font-semibold text-gray-600">
-                            {entry.guideNumber || "—"}
-                          </TableCell>
-                          <TableCell>
-                            <span
-                              className={`text-xs font-semibold px-2 py-0.5 rounded-full ${entry.invoiced ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-500"}`}
-                            >
-                              {entry.invoiced ? "Sí" : "No"}
-                            </span>
-                          </TableCell>
-                          <TableCell className="font-semibold text-gray-600">
-                            {entry.destination || "—"}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                  </TableBody>
-                </Table>
-                <TablePagination total={sortedDisp.length} page={dispPage} onPageChange={setDispPage} />
-                    </>
-                  );
-                })()}
-              </div>
               )}
             </>
           )}
@@ -1161,7 +1254,7 @@ export default function DashPage() {
                   setEditingCrew(null);
                   setCuadrillaDialogOpen(true);
                 }}
-                className="mt-3 text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+                className="mt-3 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
               >
                 Crear cuadrilla +
               </button>
@@ -1197,96 +1290,101 @@ export default function DashPage() {
                 }
 
                 return (
-                <div key={wt.id} className="flex items-center justify-between group rounded-lg border border-gray-200 px-4 py-3">
-                  <div className="flex items-center gap-4 flex-1 min-w-0">
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <span className="text-sm font-semibold text-gray-800">{wt.name}</span>
-                      {qty > 0 && (
-                        <span className="text-xs font-semibold text-gray-400">
-                          {qty} componentes producidos
-                        </span>
+                  <div
+                    key={wt.id}
+                    className="flex items-center justify-between group rounded-lg border border-gray-200 px-4 py-3"
+                  >
+                    <div className="flex items-center gap-4 flex-1 min-w-0">
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <span className="text-sm font-medium text-gray-800">{wt.name}</span>
+                        {qty > 0 && (
+                          <span className="text-xs font-medium text-gray-400">
+                            {qty} componentes producidos
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {/* Inline-editable rate */}
+                      {isEditingRate ? (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-medium text-gray-500">$</span>
+                          <Input
+                            variant="gris"
+                            type="number"
+                            min={1}
+                            step="any"
+                            className="w-24 h-8 text-sm"
+                            value={editingRateValue}
+                            onChange={(e) => setEditingRateValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") handleSaveRate();
+                              if (e.key === "Escape") setEditingRateId(null);
+                            }}
+                            onBlur={handleSaveRate}
+                            disabled={savingRate}
+                            autoFocus
+                          />
+                          <span className="text-xs font-medium text-gray-500">/m²</span>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingRateId(wt.id);
+                            setEditingRateValue(wt.ratePerM2 ? String(wt.ratePerM2) : "");
+                          }}
+                          className="text-xs font-medium px-2 py-1 rounded-md transition-colors cursor-pointer hover:bg-gris"
+                        >
+                          {wt.ratePerM2 ? (
+                            <span className="text-gray-600">
+                              ${wt.ratePerM2.toLocaleString("es-CL")}/m²
+                            </span>
+                          ) : (
+                            <span className="text-amber-500">Sin tarifa — click para agregar</span>
+                          )}
+                        </button>
                       )}
+                      {/* Qty badge */}
+                      {qty > 0 && (
+                        <div className="hidden md:flex rounded-full bg-gris px-2.5 py-1">
+                          <span className="text-xs font-medium text-gray-600">{qty}</span>
+                        </div>
+                      )}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Acciones de tipo de trabajo"
+                            className="size-7 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                          >
+                            <IconDots className="size-4 text-gray-400" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            className="cursor-pointer"
+                            onClick={() => {
+                              setEditingWorkType(wt);
+                              setWorkTypeDialogOpen(true);
+                            }}
+                          >
+                            Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="cursor-pointer text-red-600"
+                            onClick={() => {
+                              setDeletingWorkType(wt);
+                              setDeleteWtDialogOpen(true);
+                            }}
+                          >
+                            Eliminar
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    {/* Inline-editable rate */}
-                    {isEditingRate ? (
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-semibold text-gray-500">$</span>
-                        <Input
-                          variant="gris"
-                          type="number"
-                          min={1}
-                          step="any"
-                          className="w-24 h-8 text-sm"
-                          value={editingRateValue}
-                          onChange={(e) => setEditingRateValue(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") handleSaveRate();
-                            if (e.key === "Escape") setEditingRateId(null);
-                          }}
-                          onBlur={handleSaveRate}
-                          disabled={savingRate}
-                          autoFocus
-                        />
-                        <span className="text-xs font-semibold text-gray-500">/m²</span>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingRateId(wt.id);
-                          setEditingRateValue(wt.ratePerM2 ? String(wt.ratePerM2) : "");
-                        }}
-                        className="text-xs font-semibold px-2 py-1 rounded-md transition-colors cursor-pointer hover:bg-gris"
-                      >
-                        {wt.ratePerM2 ? (
-                          <span className="text-gray-600">${wt.ratePerM2.toLocaleString("es-CL")}/m²</span>
-                        ) : (
-                          <span className="text-amber-500">Sin tarifa — click para agregar</span>
-                        )}
-                      </button>
-                    )}
-                    {/* Qty badge */}
-                    {qty > 0 && (
-                      <div className="hidden md:flex rounded-full bg-gris px-2.5 py-1">
-                        <span className="text-xs font-semibold text-gray-600">{qty}</span>
-                      </div>
-                    )}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Acciones de tipo de trabajo"
-                          className="size-7 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                        >
-                          <IconDots className="size-4 text-gray-400" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          className="cursor-pointer"
-                          onClick={() => {
-                            setEditingWorkType(wt);
-                            setWorkTypeDialogOpen(true);
-                          }}
-                        >
-                          Editar
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="cursor-pointer text-red-600"
-                          onClick={() => {
-                            setDeletingWorkType(wt);
-                            setDeleteWtDialogOpen(true);
-                          }}
-                        >
-                          Eliminar
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </div>
                 );
               })}
             </div>
@@ -1297,12 +1395,10 @@ export default function DashPage() {
               setEditingWorkType(null);
               setWorkTypeDialogOpen(true);
             }}
-            className="text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+            className="text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
           >
             Crear más +
           </button>
-
-         
         </TabsContent>
       </Tabs>
 
@@ -1310,9 +1406,9 @@ export default function DashPage() {
 
       {/* ─── KPIs Globales (al final) ─── */}
       <h2 className="text-4xl font-bold tracking-tight group-hover:underline ">
-           Indicadores clave (KPIs)
-          </h2>
-    
+        Indicadores clave (KPIs)
+      </h2>
+
       <PeriodFilter period={periodKpi} onPeriodChange={setPeriodKpi} />
       {dataLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -1377,7 +1473,6 @@ export default function DashPage() {
               />
             )}
           </div>
-
         </>
       )}
 

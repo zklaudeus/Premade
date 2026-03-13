@@ -30,7 +30,8 @@ export const useCrewStore = create<CrewStore>()(
           return;
         }
         set({ crews: response.data ?? [] });
-      } catch {
+      } catch (err) {
+        console.error("[crew-store] fetchCrews:", err);
         const msg = "Error al cargar cuadrillas";
         toast.error(msg);
         set({ error: msg });
@@ -49,7 +50,8 @@ export const useCrewStore = create<CrewStore>()(
         toast.success("Cuadrilla creada");
         await get().fetchCrews();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[crew-store] createCrew:", err);
         toast.error("Error al crear cuadrilla");
         return false;
       }
@@ -65,7 +67,8 @@ export const useCrewStore = create<CrewStore>()(
         toast.success("Cuadrilla actualizada");
         await get().fetchCrews();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[crew-store] updateCrew:", err);
         toast.error("Error al actualizar cuadrilla");
         return false;
       }
@@ -81,7 +84,8 @@ export const useCrewStore = create<CrewStore>()(
         toast.success("Cuadrilla eliminada");
         await get().fetchCrews();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[crew-store] deleteCrew:", err);
         toast.error("Error al eliminar cuadrilla");
         return false;
       }

@@ -258,7 +258,7 @@ export default function KPIsPage() {
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
             <Progress value={row.original.percentage} className="h-2 w-20" />
-            <span className="text-xs font-semibold text-gray-500">{row.original.percentage}%</span>
+            <span className="text-xs font-medium text-gray-500">{row.original.percentage}%</span>
           </div>
         ),
       },
@@ -274,7 +274,7 @@ export default function KPIsPage() {
     return (
       <div>
         <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight">KPIs</h1>
+          <h1 className="text-2xl font-medium tracking-tight">KPIs</h1>
         </div>
         <div className="mb-6">
           <Skeleton className="h-10 w-[18rem]" />
@@ -301,7 +301,7 @@ export default function KPIsPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">KPIs</h1>
+        <h1 className="text-2xl font-medium tracking-tight">KPIs</h1>
       </div>
 
       {/* Project selector */}
@@ -325,10 +325,10 @@ export default function KPIsPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Casas equivalentes</p>
+            <p className="text-sm text-gray-500 font-medium">Casas equivalentes</p>
             <div className="flex items-center gap-2 mt-1">
-              <span className="text-2xl font-semibold">{equivalentHouses.produced}</span>
-              <span className="text-sm text-gray-400 font-semibold">
+              <span className="text-2xl font-medium">{equivalentHouses.produced}</span>
+              <span className="text-sm text-gray-400 font-medium">
                 / {equivalentHouses.total}
               </span>
             </div>
@@ -336,39 +336,39 @@ export default function KPIsPage() {
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">% Completado</p>
+            <p className="text-sm text-gray-500 font-medium">% Completado</p>
             <div className="mt-1">
-              <span className="text-2xl font-semibold">{completionPct}%</span>
+              <span className="text-2xl font-medium">{completionPct}%</span>
               <Progress value={completionPct} className="h-2 mt-2" />
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Valor producido</p>
-            <span className="text-2xl font-semibold">{formatCLP(productionValue)}</span>
+            <p className="text-sm text-gray-500 font-medium">Valor producido</p>
+            <span className="text-2xl font-medium">{formatCLP(productionValue)}</span>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Producción semana</p>
-            <span className="text-2xl font-semibold">{weekProductionTotal}</span>
+            <p className="text-sm text-gray-500 font-medium">Producción semana</p>
+            <span className="text-2xl font-medium">{weekProductionTotal}</span>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Tasa diaria promedio</p>
+            <p className="text-sm text-gray-500 font-medium">Tasa diaria promedio</p>
             <div className="flex items-center gap-1 mt-1">
-              <span className="text-2xl font-semibold">{dailyRate}</span>
-              <span className="text-sm text-gray-400 font-semibold">uds/día</span>
+              <span className="text-2xl font-medium">{dailyRate}</span>
+              <span className="text-sm text-gray-400 font-medium">uds/día</span>
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Tasa despacho</p>
+            <p className="text-sm text-gray-500 font-medium">Tasa despacho</p>
             <div className="mt-1">
-              <span className="text-2xl font-semibold">{deliveryRate}%</span>
+              <span className="text-2xl font-medium">{deliveryRate}%</span>
               <Progress value={deliveryRate} className="h-2 mt-2" />
             </div>
           </CardContent>
@@ -379,7 +379,7 @@ export default function KPIsPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold mb-4">Producción por semana</p>
+            <p className="text-sm text-gray-500 font-medium mb-4">Producción por semana</p>
             {weeklyData.length > 0 ? (
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={weeklyData}>
@@ -401,7 +401,7 @@ export default function KPIsPage() {
 
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold mb-4">Producción acumulada</p>
+            <p className="text-sm text-gray-500 font-medium mb-4">Producción acumulada</p>
             {cumulativeData.length > 0 ? (
               <ResponsiveContainer width="100%" height={240}>
                 <LineChart data={cumulativeData}>
@@ -447,7 +447,7 @@ export default function KPIsPage() {
 
       {/* Stock Table — DataTable with CSV export */}
       <div className="mb-8">
-        <h2 className="text-xl font-semibold mb-4">Stock por variable</h2>
+        <h2 className="text-xl font-medium mb-4">Stock por variable</h2>
         <DataTable
           columns={stockColumns}
           data={stockData}
@@ -476,7 +476,7 @@ export default function KPIsPage() {
 
       {/* Progress by product */}
       <div>
-        <h2 className="text-xl font-semibold mb-4">Progreso por tipología</h2>
+        <h2 className="text-xl font-medium mb-4">Progreso por tipología</h2>
         {effectiveProducts.length === 0 ? (
           <p className="text-sm text-gray-500">Sin tipologías registradas</p>
         ) : (
@@ -505,8 +505,8 @@ export default function KPIsPage() {
               return (
                 <div key={product.id} className="space-y-1">
                   <div className="flex justify-between text-xs">
-                    <span className="font-semibold text-gray-600">{product.name}</span>
-                    <span className="font-semibold text-gray-500">{avgPct}%</span>
+                    <span className="font-medium text-gray-600">{product.name}</span>
+                    <span className="font-medium text-gray-500">{avgPct}%</span>
                   </div>
                   <Progress value={avgPct} className="h-2" />
                 </div>

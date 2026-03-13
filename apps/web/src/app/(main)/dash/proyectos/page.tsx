@@ -171,7 +171,7 @@ export default function ProyectosPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Proyectos</h1>
+        <h1 className="text-2xl font-medium tracking-tight">Proyectos</h1>
         <Button onClick={handleCreate} className="cursor-pointer">
           + Crear proyecto
         </Button>
@@ -212,9 +212,9 @@ export default function ProyectosPage() {
       <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <DialogContent className="max-w-[24rem]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold">Eliminar proyecto</DialogTitle>
+            <DialogTitle className="text-lg font-medium">Eliminar proyecto</DialogTitle>
             <DialogDescription className="text-sm text-gray-500">
-              ¿Eliminar <span className="font-semibold text-gray-900">{deleteTarget?.name}</span>? Se borrarán todas las tipologías, producción y despachos asociados. Esta acción no se puede deshacer.
+              ¿Eliminar <span className="font-medium text-gray-900">{deleteTarget?.name}</span>? Se borrarán todas las tipologías, producción y despachos asociados. Esta acción no se puede deshacer.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -122,7 +122,7 @@ export default function ProductDetailPage() {
   if (!product) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
-        <h3 className="text-lg font-semibold mb-1">Tipología no encontrada</h3>
+        <h3 className="text-lg font-medium mb-1">Tipología no encontrada</h3>
         <p className="text-sm text-gray-500 mb-6">
           La tipología que buscas no existe o fue eliminada
         </p>
@@ -152,19 +152,19 @@ export default function ProductDetailPage() {
       <div className="flex items-center gap-2 text-sm text-gray-500">
         <Link
           href="/dash"
-          className="font-semibold hover:text-gray-900 transition-colors cursor-pointer"
+          className="font-medium hover:text-gray-900 transition-colors cursor-pointer"
         >
           Inicio
         </Link>
         <span>/</span>
         <Link
           href={`/dash/proyectos/${projectId}`}
-          className="font-semibold hover:text-gray-900 transition-colors cursor-pointer"
+          className="font-medium hover:text-gray-900 transition-colors cursor-pointer"
         >
           {project?.name ?? "..."}
         </Link>
         <span>/</span>
-        <span className="font-semibold text-gray-900">{product.name}</span>
+        <span className="font-medium text-gray-900">{product.name}</span>
       </div>
 
       {/* Header */}
@@ -178,7 +178,7 @@ export default function ProductDetailPage() {
         >
           <IconArrowLeft className="size-4" />
         </Button>
-        <h1 className="text-2xl font-semibold tracking-tight">{product.name}</h1>
+        <h1 className="text-2xl font-medium tracking-tight">{product.name}</h1>
         <Badge variant={product.status === "active" ? "default" : "secondary"}>
           {product.status === "active" ? "Activo" : "Completado"}
         </Badge>
@@ -188,29 +188,29 @@ export default function ProductDetailPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Código</p>
-            <span className="text-2xl font-semibold">{product.code}</span>
+            <p className="text-sm text-gray-500 font-medium">Código</p>
+            <span className="text-2xl font-medium">{product.code}</span>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Cantidad</p>
-            <span className="text-2xl font-semibold">{product.quantity}</span>
+            <p className="text-sm text-gray-500 font-medium">Cantidad</p>
+            <span className="text-2xl font-medium">{product.quantity}</span>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Componentes</p>
+            <p className="text-sm text-gray-500 font-medium">Componentes</p>
             <div className="flex items-center gap-2 mt-1">
               <IconVariable className="size-5 text-gray-500" />
-              <span className="text-2xl font-semibold">{totalVariables}</span>
+              <span className="text-2xl font-medium">{totalVariables}</span>
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-semibold">Valor total</p>
-            <span className="text-2xl font-semibold">{formatCLP(valorTotal)}</span>
+            <p className="text-sm text-gray-500 font-medium">Valor total</p>
+            <span className="text-2xl font-medium">{formatCLP(valorTotal)}</span>
           </CardContent>
         </Card>
       </div>
@@ -218,7 +218,7 @@ export default function ProductDetailPage() {
       {/* Variables section */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Componentes</h2>
+          <h2 className="text-xl font-medium">Componentes</h2>
           <Button onClick={handleCreate} className="cursor-pointer">
             + Crear componente
           </Button>
@@ -235,7 +235,7 @@ export default function ProductDetailPage() {
             <div className="rounded-full bg-gris p-4 mb-4">
               <IconVariable className="size-8 text-gray-400" />
             </div>
-            <h3 className="text-lg font-semibold mb-1">Sin componentes</h3>
+            <h3 className="text-lg font-medium mb-1">Sin componentes</h3>
             <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">
               Agrega los componentes que requiere esta tipología
             </p>
@@ -261,11 +261,11 @@ export default function ProductDetailPage() {
                   key={variable.id}
                   className="bg-white hover:bg-gray-100/50 transition-colors"
                 >
-                  <TableCell className="font-semibold">{variable.name}</TableCell>
-                  <TableCell className="font-semibold text-gray-600">{variable.code}</TableCell>
-                  <TableCell className="font-semibold">{variable.requiredPerUnit}</TableCell>
-                  <TableCell className="font-semibold text-gray-600">{variable.unit}</TableCell>
-                  <TableCell className="font-semibold">
+                  <TableCell className="font-medium">{variable.name}</TableCell>
+                  <TableCell className="font-medium text-gray-600">{variable.code}</TableCell>
+                  <TableCell className="font-medium">{variable.requiredPerUnit}</TableCell>
+                  <TableCell className="font-medium text-gray-600">{variable.unit}</TableCell>
+                  <TableCell className="font-medium">
                     {(variable.requiredPerUnit * product.quantity).toLocaleString("es-CL")}
                   </TableCell>
                   <TableCell className="text-right">
@@ -313,7 +313,7 @@ export default function ProductDetailPage() {
       >
         <DialogContent className="max-w-[28rem]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold">Eliminar componente</DialogTitle>
+            <DialogTitle className="text-lg font-medium">Eliminar componente</DialogTitle>
             <DialogDescription className="text-sm text-gray-500">
               ¿Estás seguro de eliminar &quot;{deletingVariable?.name}&quot;? Esta acción no se
               puede deshacer.

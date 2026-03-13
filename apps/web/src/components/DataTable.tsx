@@ -165,7 +165,7 @@ export function DataTable<T>({
       {filteredData.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           {emptyIcon && <div className="rounded-full bg-gris p-4 mb-4">{emptyIcon}</div>}
-          <h3 className="text-lg font-semibold mb-1">{emptyTitle}</h3>
+          <h3 className="text-lg font-medium mb-1">{emptyTitle}</h3>
           {emptyDescription && (
             <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">{emptyDescription}</p>
           )}
@@ -202,7 +202,7 @@ export function DataTable<T>({
                   onClick={onRowClick ? () => onRowClick(row.original) : undefined}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="py-3 font-semibold">
+                    <TableCell key={cell.id} className="py-3 font-medium">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
@@ -213,7 +213,7 @@ export function DataTable<T>({
 
           {/* ── Pagination ── */}
           <div className="flex items-center justify-between pt-1">
-            <p className="text-xs font-semibold text-gray-500">
+            <p className="text-xs font-medium text-gray-500">
               {totalFiltered} registro{totalFiltered !== 1 ? "s" : ""}
             </p>
             {pageCount > 1 && (
@@ -228,7 +228,7 @@ export function DataTable<T>({
                 >
                   <IconChevronLeft className="size-4" />
                 </Button>
-                <span className="text-xs font-semibold text-gray-600 px-2">
+                <span className="text-xs font-medium text-gray-600 px-2">
                   {pageIndex + 1} / {pageCount}
                 </span>
                 <Button

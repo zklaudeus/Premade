@@ -48,7 +48,8 @@ export const useProductionStore = create<ProductionStore>()(
           return;
         }
         set({ entries: response.data ?? [] });
-      } catch {
+      } catch (err) {
+        console.error("[production-store] fetchEntries:", err);
         const msg = "Error al cargar producción";
         toast.error(msg);
         set({ error: msg });
@@ -67,7 +68,8 @@ export const useProductionStore = create<ProductionStore>()(
         toast.success("Producción registrada");
         await get().fetchEntries();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[production-store] createEntry:", err);
         toast.error("Error al registrar producción");
         return false;
       }
@@ -86,7 +88,8 @@ export const useProductionStore = create<ProductionStore>()(
         toast.success(`${response.data?.count ?? 0} registros creados`);
         await get().fetchEntries();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[production-store] bulkCreateEntries:", err);
         toast.error("Error al registrar producción");
         return false;
       }
@@ -107,7 +110,8 @@ export const useProductionStore = create<ProductionStore>()(
         }));
         toast.success("Registro actualizado");
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[production-store] updateEntry:", err);
         toast.error("Error al actualizar registro");
         return false;
       }
@@ -125,7 +129,8 @@ export const useProductionStore = create<ProductionStore>()(
         }));
         toast.success("Registro eliminado");
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[production-store] deleteEntry:", err);
         toast.error("Error al eliminar registro");
         return false;
       }

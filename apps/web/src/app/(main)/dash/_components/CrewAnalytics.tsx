@@ -228,31 +228,31 @@ export function CrewAnalytics({
                 ) : (
                   <IconChevronRight className="size-4 text-gray-400 shrink-0" />
                 )}
-                <span className="text-sm font-semibold flex-1 text-left">{crew.name}</span>
+                <span className="text-sm font-medium flex-1 text-left">{crew.name}</span>
 
                 <div className="flex items-center gap-4 text-xs">
                   <div className="text-right">
-                    <span className="text-gray-500 font-semibold">Total</span>
-                    <span className="font-semibold ml-1">{crew.totalProduced}</span>
+                    <span className="text-gray-500 font-medium">Total</span>
+                    <span className="font-medium ml-1">{crew.totalProduced}</span>
                   </div>
                   <div className="text-right">
-                    <span className="text-gray-500 font-semibold">m²</span>
-                    <span className="font-semibold ml-1">
+                    <span className="text-gray-500 font-medium">m²</span>
+                    <span className="font-medium ml-1">
                       {crew.totalM2.toLocaleString("es-CL")}
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="text-gray-500 font-semibold">Prom.</span>
-                    <span className="font-semibold ml-1">{crew.avgDaily}/día</span>
+                    <span className="text-gray-500 font-medium">Prom.</span>
+                    <span className="font-medium ml-1">{crew.avgDaily}/día</span>
                   </div>
                   <div className="text-right">
-                    <span className="text-gray-500 font-semibold">Días</span>
-                    <span className="font-semibold ml-1">{crew.daysWorked}</span>
+                    <span className="text-gray-500 font-medium">Días</span>
+                    <span className="font-medium ml-1">{crew.daysWorked}</span>
                   </div>
                   {crew.totalPayment > 0 && (
                     <div className="text-right">
-                      <span className="text-gray-500 font-semibold">Pago</span>
-                      <span className="font-semibold ml-1 text-green-700">
+                      <span className="text-gray-500 font-medium">Pago</span>
+                      <span className="font-medium ml-1 text-green-700">
                         {formatCLP(crew.totalPayment)}
                       </span>
                     </div>
@@ -297,14 +297,14 @@ export function CrewAnalytics({
                 {crew.totalPayment > 0 && (
                   <div className="rounded-lg bg-green-50 border border-green-200 p-3 flex items-center justify-between">
                     <div>
-                      <p className="text-xs font-semibold text-green-700">Pago total estimado</p>
-                      <p className="text-xl font-semibold text-green-800 mt-0.5">
+                      <p className="text-xs font-medium text-green-700">Pago total estimado</p>
+                      <p className="text-xl font-medium text-green-800 mt-0.5">
                         {formatCLP(crew.totalPayment)}
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-xs font-semibold text-green-700">Total m²</p>
-                      <p className="text-xl font-semibold text-green-800 mt-0.5">
+                      <p className="text-xs font-medium text-green-700">Total m²</p>
+                      <p className="text-xl font-medium text-green-800 mt-0.5">
                         {crew.totalM2.toLocaleString("es-CL")} m²
                       </p>
                     </div>
@@ -324,7 +324,7 @@ export function CrewAnalytics({
                 {/* Production over time chart */}
                 {crew.byDate.length > 1 && (
                   <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">Producción por fecha</p>
+                    <p className="text-xs font-medium text-gray-500 mb-2">Producción por fecha</p>
                     <ResponsiveContainer width="100%" height={180}>
                       <AreaChart data={[...crew.byDate].reverse()}>
                         <defs>
@@ -363,7 +363,7 @@ export function CrewAnalytics({
                 {/* Work type breakdown bar chart */}
                 {crew.topWorkTypes.length > 0 && (
                   <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">
+                    <p className="text-xs font-medium text-gray-500 mb-2">
                       Componentes por tipo de trabajo
                     </p>
                     <ResponsiveContainer width="100%" height={140}>
@@ -394,7 +394,7 @@ export function CrewAnalytics({
 
                 {/* Date history */}
                 <div>
-                  <p className="text-xs font-semibold text-gray-500 mb-2">Historial por fecha</p>
+                  <p className="text-xs font-medium text-gray-500 mb-2">Historial por fecha</p>
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-gris rounded-xl">
@@ -408,10 +408,10 @@ export function CrewAnalytics({
                     <TableBody>
                       {crew.byDate.slice(0, 15).map((row) => (
                         <TableRow key={row.date} className="bg-white hover:bg-gray-100/50">
-                          <TableCell className="font-semibold">{row.date}</TableCell>
-                          <TableCell className="font-semibold text-right">{row.quantity}</TableCell>
+                          <TableCell className="font-medium">{row.date}</TableCell>
+                          <TableCell className="font-medium text-right">{row.quantity}</TableCell>
                           {crew.totalPayment > 0 && (
-                            <TableCell className="font-semibold text-right text-green-700">
+                            <TableCell className="font-medium text-right text-green-700">
                               {row.payment > 0 ? formatCLP(row.payment) : "—"}
                             </TableCell>
                           )}
@@ -420,7 +420,7 @@ export function CrewAnalytics({
                     </TableBody>
                   </Table>
                   {crew.byDate.length > 15 && (
-                    <p className="text-xs text-gray-400 font-semibold mt-1 text-center">
+                    <p className="text-xs text-gray-400 font-medium mt-1 text-center">
                       +{crew.byDate.length - 15} más
                     </p>
                   )}
@@ -448,9 +448,9 @@ function CrewTooltip({
   if (!active || !payload || payload.length === 0) return null;
   return (
     <div className="bg-white border border-gray-100 rounded-lg shadow-lg px-3 py-2">
-      {label && <p className="text-xs font-semibold text-gray-700 mb-1">{label}</p>}
+      {label && <p className="text-xs font-medium text-gray-700 mb-1">{label}</p>}
       {payload.map((entry) => (
-        <div key={entry.name} className="flex items-center gap-2 text-xs font-semibold">
+        <div key={entry.name} className="flex items-center gap-2 text-xs font-medium">
           <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: entry.color }} />
           <span className="text-gray-500">{entry.name}</span>
           <span className="text-gray-900 ml-auto">{entry.value}</span>
@@ -469,16 +469,16 @@ function RankingColumn({
 }) {
   return (
     <div>
-      <p className="text-xs font-semibold text-gray-500 mb-1">{title}</p>
+      <p className="text-xs font-medium text-gray-500 mb-1">{title}</p>
       {items.length === 0 ? (
         <p className="text-xs text-gray-400">—</p>
       ) : (
         <div className="space-y-0.5">
           {items.map((item, i) => (
             <div key={item.name} className="flex items-center gap-1 text-xs">
-              <span className="text-gray-400 font-semibold">{i + 1}.</span>
-              <span className="font-semibold text-gray-700 truncate">{item.name}</span>
-              <span className="font-semibold text-gray-400 ml-auto shrink-0">{item.quantity}</span>
+              <span className="text-gray-400 font-medium">{i + 1}.</span>
+              <span className="font-medium text-gray-700 truncate">{item.name}</span>
+              <span className="font-medium text-gray-400 ml-auto shrink-0">{item.quantity}</span>
             </div>
           ))}
         </div>
@@ -496,7 +496,7 @@ function WorkTypeRankingColumn({
 }) {
   return (
     <div>
-      <p className="text-xs font-semibold text-gray-500 mb-1">{title}</p>
+      <p className="text-xs font-medium text-gray-500 mb-1">{title}</p>
       {items.length === 0 ? (
         <p className="text-xs text-gray-400">—</p>
       ) : (
@@ -504,14 +504,14 @@ function WorkTypeRankingColumn({
           {items.map((item, i) => (
             <div key={item.name} className="text-xs">
               <div className="flex items-center gap-1">
-                <span className="text-gray-400 font-semibold">{i + 1}.</span>
-                <span className="font-semibold text-gray-700 truncate">{item.name}</span>
-                <span className="font-semibold text-gray-400 ml-auto shrink-0">
+                <span className="text-gray-400 font-medium">{i + 1}.</span>
+                <span className="font-medium text-gray-700 truncate">{item.name}</span>
+                <span className="font-medium text-gray-400 ml-auto shrink-0">
                   {item.quantity}
                 </span>
               </div>
               {item.payment > 0 && (
-                <span className="font-semibold text-green-700 ml-4">{formatCLP(item.payment)}</span>
+                <span className="font-medium text-green-700 ml-4">{formatCLP(item.payment)}</span>
               )}
             </div>
           ))}

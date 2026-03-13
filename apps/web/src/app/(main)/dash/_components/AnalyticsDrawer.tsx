@@ -73,7 +73,7 @@ export function AnalyticsDrawer({
     <Drawer direction="right" open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="h-full w-full max-w-[32rem] ml-auto">
         <DrawerHeader>
-          <DrawerTitle className="text-lg font-semibold">{title}</DrawerTitle>
+          <DrawerTitle className="text-lg font-medium">{title}</DrawerTitle>
           <DrawerDescription className="text-sm text-gray-500">{desc}</DrawerDescription>
         </DrawerHeader>
         <div className="px-4 pb-6 overflow-y-auto hide-scrollbar flex-1 space-y-4">
@@ -161,32 +161,32 @@ function ProjectsView({
       {projectStats.map((p) => (
         <div key={p.id} className="rounded-xl border border-gray-200 p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold">{p.name}</span>
-            <span className="text-xs font-semibold text-gray-500">{p.code}</span>
+            <span className="text-sm font-medium">{p.name}</span>
+            <span className="text-xs font-medium text-gray-500">{p.code}</span>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <p className="text-xs text-gray-500 font-semibold">Tipologías</p>
-              <p className="text-lg font-semibold">{p.productCount}</p>
+              <p className="text-xs text-gray-500 font-medium">Tipologías</p>
+              <p className="text-lg font-medium">{p.productCount}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-semibold">Producido</p>
-              <p className="text-lg font-semibold">{p.totalProduced}</p>
+              <p className="text-xs text-gray-500 font-medium">Producido</p>
+              <p className="text-lg font-medium">{p.totalProduced}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-semibold">Costo fabr.</p>
-              <p className="text-lg font-semibold">{formatCLP(p.totalCost)}</p>
+              <p className="text-xs text-gray-500 font-medium">Costo fabr.</p>
+              <p className="text-lg font-medium">{formatCLP(p.totalCost)}</p>
             </div>
           </div>
           {/* Date breakdown */}
           {p.dates.length > 0 && (
             <div>
-              <p className="text-xs text-gray-500 font-semibold mb-1">Producción por fecha</p>
+              <p className="text-xs text-gray-500 font-medium mb-1">Producción por fecha</p>
               <div className="space-y-1 max-h-32 overflow-y-auto hide-scrollbar">
                 {p.dates.slice(-10).map(([date, qty]) => (
                   <div key={date} className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-gray-600">{date}</span>
-                    <span className="font-semibold">{qty}</span>
+                    <span className="font-medium text-gray-600">{date}</span>
+                    <span className="font-medium">{qty}</span>
                   </div>
                 ))}
               </div>
@@ -288,7 +288,7 @@ function ProductsView({
     <div className="space-y-4">
       {/* Project filter */}
       <div className="space-y-1.5">
-        <p className="text-xs font-semibold text-gray-600">Filtrar por proyecto</p>
+        <p className="text-xs font-medium text-gray-600">Filtrar por proyecto</p>
         <Select value={projectFilter} onValueChange={setProjectFilter}>
           <SelectTrigger variant="gris">
             <SelectValue placeholder="Todos los proyectos" />
@@ -309,39 +309,39 @@ function ProductsView({
         <div key={p.id} className="rounded-xl border border-gray-200 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <span className="text-sm font-semibold">{p.name}</span>
-              <span className="text-xs font-semibold text-gray-400 ml-2">{p.code}</span>
+              <span className="text-sm font-medium">{p.name}</span>
+              <span className="text-xs font-medium text-gray-400 ml-2">{p.code}</span>
             </div>
-            <span className="text-xs font-semibold text-gray-500">{p.projectName}</span>
+            <span className="text-xs font-medium text-gray-500">{p.projectName}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-xs text-gray-500 font-semibold">Objetivo</p>
-              <p className="text-lg font-semibold">{p.quantity}</p>
+              <p className="text-xs text-gray-500 font-medium">Objetivo</p>
+              <p className="text-lg font-medium">{p.quantity}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-semibold">Casas equiv.</p>
-              <p className="text-lg font-semibold">
+              <p className="text-xs text-gray-500 font-medium">Casas equiv.</p>
+              <p className="text-lg font-medium">
                 {p.casasEquiv}
-                <span className="text-xs text-gray-400 font-semibold ml-1">/ {p.quantity}</span>
+                <span className="text-xs text-gray-400 font-medium ml-1">/ {p.quantity}</span>
               </p>
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-semibold">Costo / unidad</p>
-              <p className="text-lg font-semibold">{formatCLP(p.costPerUnit)}</p>
+              <p className="text-xs text-gray-500 font-medium">Costo / unidad</p>
+              <p className="text-lg font-medium">{formatCLP(p.costPerUnit)}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-semibold">Costo total</p>
-              <p className="text-lg font-semibold">{formatCLP(p.totalCost)}</p>
+              <p className="text-xs text-gray-500 font-medium">Costo total</p>
+              <p className="text-lg font-medium">{formatCLP(p.totalCost)}</p>
             </div>
           </div>
 
           {/* Progress bar */}
           <div className="space-y-1">
             <div className="flex justify-between text-xs">
-              <span className="font-semibold text-gray-600">Progreso</span>
-              <span className="font-semibold text-gray-500">{p.progress}%</span>
+              <span className="font-medium text-gray-600">Progreso</span>
+              <span className="font-medium text-gray-500">{p.progress}%</span>
             </div>
             <Progress value={p.progress} className="h-2" />
           </div>
@@ -405,7 +405,7 @@ function ProductionView({
     <div className="space-y-4">
       {/* Project filter */}
       <div className="space-y-1.5">
-        <p className="text-xs font-semibold text-gray-600">Filtrar por proyecto</p>
+        <p className="text-xs font-medium text-gray-600">Filtrar por proyecto</p>
         <Select value={projectFilter} onValueChange={setProjectFilter}>
           <SelectTrigger variant="gris">
             <SelectValue placeholder="Todos los proyectos" />
@@ -424,16 +424,16 @@ function ProductionView({
       {/* Summary */}
       <div className="grid grid-cols-3 gap-3">
         <div className="rounded-xl bg-gris p-3">
-          <p className="text-xs text-gray-500 font-semibold">Total</p>
-          <p className="text-lg font-semibold">{totalQty}</p>
+          <p className="text-xs text-gray-500 font-medium">Total</p>
+          <p className="text-lg font-medium">{totalQty}</p>
         </div>
         <div className="rounded-xl bg-gris p-3">
-          <p className="text-xs text-gray-500 font-semibold">Días</p>
-          <p className="text-lg font-semibold">{filtered.length}</p>
+          <p className="text-xs text-gray-500 font-medium">Días</p>
+          <p className="text-lg font-medium">{filtered.length}</p>
         </div>
         <div className="rounded-xl bg-gris p-3">
-          <p className="text-xs text-gray-500 font-semibold">Promedio diario</p>
-          <p className="text-lg font-semibold">{avgDaily}</p>
+          <p className="text-xs text-gray-500 font-medium">Promedio diario</p>
+          <p className="text-lg font-medium">{avgDaily}</p>
         </div>
       </div>
 
@@ -451,12 +451,12 @@ function ProductionView({
         <TableBody>
           {filtered.map((row) => (
             <TableRow key={row.date} className="bg-white hover:bg-gray-100/50">
-              <TableCell className="font-semibold">{row.date}</TableCell>
-              <TableCell className="font-semibold">{row.total}</TableCell>
+              <TableCell className="font-medium">{row.date}</TableCell>
+              <TableCell className="font-medium">{row.total}</TableCell>
               <TableCell>
                 <div className="flex flex-wrap gap-1">
                   {row.projects.map((p) => (
-                    <span key={p.name} className="text-xs font-semibold text-gray-500">
+                    <span key={p.name} className="text-xs font-medium text-gray-500">
                       {p.name}: {p.quantity}
                     </span>
                   ))}

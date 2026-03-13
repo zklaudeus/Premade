@@ -30,7 +30,8 @@ export const useProjectStore = create<ProjectStore>()(
           return;
         }
         set({ projects: response.data ?? [] });
-      } catch {
+      } catch (err) {
+        console.error("[project-store] fetchProjects:", err);
         const msg = "Error al cargar proyectos";
         toast.error(msg);
         set({ error: msg });
@@ -49,7 +50,8 @@ export const useProjectStore = create<ProjectStore>()(
         toast.success("Proyecto creado");
         await get().fetchProjects();
         return response.data?.id ?? null;
-      } catch {
+      } catch (err) {
+        console.error("[project-store] createProject:", err);
         toast.error("Error al crear proyecto");
         return null;
       }
@@ -65,7 +67,8 @@ export const useProjectStore = create<ProjectStore>()(
         toast.success("Proyecto actualizado");
         await get().fetchProjects();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[project-store] updateProject:", err);
         toast.error("Error al actualizar proyecto");
         return false;
       }
@@ -81,7 +84,8 @@ export const useProjectStore = create<ProjectStore>()(
         toast.success("Proyecto eliminado");
         await get().fetchProjects();
         return true;
-      } catch {
+      } catch (err) {
+        console.error("[project-store] deleteProject:", err);
         toast.error("Error al eliminar proyecto");
         return false;
       }
