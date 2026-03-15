@@ -13,13 +13,11 @@ import {
   TooltipTrigger,
   Tooltip as UiTooltip,
 } from "@premade/ui/components/tooltip";
-import { IconChartArea, IconPlus, IconTable } from "@tabler/icons-react";
+import { IconChartArea, IconTable } from "@tabler/icons-react";
 import { format } from "date-fns";
-import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AnalyticsDrawer, type AnalyticsView } from "./_components/AnalyticsDrawer";
-import { CreateProjectDialog } from "./_components/CreateProjectDialog";
 import { CrewAnalytics } from "./_components/CrewAnalytics";
 import { CuadrillaDialog } from "./_components/CuadrillaDialog";
 import { DeleteCuadrillaDialog } from "./_components/DeleteCuadrillaDialog";
@@ -37,7 +35,7 @@ const TAB_CLASS =
 
 export default function DashPage() {
   const {
-    projectsLoading, crewsLoading, workTypesLoading, dataLoading,
+    crewsLoading, workTypesLoading, dataLoading,
     effectiveProjects, effectiveCrews, effectiveWorkTypes,
     effectiveProd, effectiveDisp, effectiveProducts, effectiveVariables, flatProducts,
     crewMap, projectMap, productMap, variableMap,
@@ -50,7 +48,6 @@ export default function DashPage() {
     casasFabricadas, casasByProject, totalCasasFabricadas, totalCasasObjetivo,
     prodByWorkType, m2ByWorkType,
     fetchProdEntries, fetchDispEntries, createCrew, updateWorkType,
-    useMock, isDev, toggleMock,
   } = useDashboardData();
 
   // ─── UI state ─────────────────────────────────────────────
@@ -58,7 +55,6 @@ export default function DashPage() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardDate, setWizardDate] = useState<Date>(new Date());
   const [dayDetailOpen, setDayDetailOpen] = useState(false);
-  const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [analyticsView, setAnalyticsView] = useState<AnalyticsView>("production");
 
@@ -99,53 +95,6 @@ export default function DashPage() {
   // ─── Render ───────────────────────────────────────────────
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <button type="button" onClick={() => setCreateProjectOpen(true)}
-          className="flex items-center gap-3 cursor-pointer group">
-          <h2 className="text-4xl font-bold tracking-tight group-hover:underline">Crear nuevo proyecto</h2>
-          <div className="bg-gris p-2 hover:text-black flex items-center justify-center rounded-full">
-            <IconPlus className="size-5 text-gray-600" />
-          </div>
-        </button>
-        {isDev && (
-          <button type="button" onClick={toggleMock}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-              useMock ? "bg-violet-100 text-violet-700 border border-violet-300" : "bg-gris text-gray-500 border border-gray-200"
-            }`}>
-            <span className={`size-2 rounded-full ${useMock ? "bg-violet-500" : "bg-gray-300"}`} />
-            Mock data
-          </button>
-        )}
-      </div>
-
-      {/* Project list */}
-      <div>
-        {projectsLoading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-5 w-36" />
-            <Skeleton className="h-5 w-44" />
-          </div>
-        ) : effectiveProjects.length === 0 ? (
-          <p className="text-sm text-gray-400">No hay proyectos aún</p>
-        ) : (
-          <div className="space-y-1 ml-10">
-            {effectiveProjects.map((project, index) => (
-              <Link key={project.id} href={`/dash/proyectos/${project.id}`}
-                className="flex items-center gap-3 text-xl font-bold text-black hover:underline transition-colors py-0.5 cursor-pointer">
-                <div className="size-8 shrink-0 bg-gris text-gray-500 hover:text-black font-medium flex items-center justify-center rounded-full text-sm">
-                  {index + 1}
-                </div>
-                {project.name}
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <Separator className="bg-gray-200" />
-
       {/* Today summary */}
       {(() => {
         const today = dayActivityMap.get(format(new Date(), "yyyy-MM-dd"));
@@ -163,7 +112,6 @@ export default function DashPage() {
 
       <Calendar onDayClick={handleDayClick} activityDates={activityDates} dayActivityMap={dayActivityMap} />
 
-      <Separator className="bg-gray-200" />
 
       {/* Tabs */}
       <Tabs defaultValue="general">
@@ -278,7 +226,6 @@ export default function DashPage() {
       <AnalyticsDrawer open={analyticsOpen} onOpenChange={setAnalyticsOpen} view={analyticsView}
         projects={effectiveProjects} allProducts={effectiveProducts} allVariables={effectiveVariables}
         prodEntries={effectiveProd} projectMap={projectMap} />
-      <CreateProjectDialog open={createProjectOpen} onOpenChange={setCreateProjectOpen} />
       <CuadrillaDialog open={cuadrillaDialogOpen} onOpenChange={setCuadrillaDialogOpen} crew={editingCrew} />
       <DeleteCuadrillaDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} crew={deletingCrew} />
       <WorkTypeDialog open={workTypeDialogOpen} onOpenChange={setWorkTypeDialogOpen} workType={editingWorkType} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateShort } from "@/lib/format";
 import type { DispatchEntry, ProductionEntry } from "@premade/types";
 import { Loader2 } from "lucide-react";
 import { useMemo } from "react";
@@ -101,7 +102,8 @@ export function ProductionDispatchChart({
   const xTicks = firstDate === lastDate ? [firstDate] : [firstDate, lastDate];
 
   return (
-    <div className="h-[280px] w-full">
+    <div>
+      <div className="h-[280px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
           <defs>
@@ -122,6 +124,7 @@ export function ProductionDispatchChart({
             tick={{ fontSize: 11, fill: "#666666" }}
             ticks={xTicks}
             interval="preserveStartEnd"
+            tickFormatter={formatDateShort}
           />
           <YAxis
             axisLine={false}
@@ -152,6 +155,18 @@ export function ProductionDispatchChart({
           />
         </AreaChart>
       </ResponsiveContainer>
+      </div>
+      {/* Legend */}
+      <div className="flex flex-wrap gap-3 px-1 mt-2">
+        <div className="flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-purple-500" />
+          <span className="text-xs font-medium text-gray-600">Producción</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-sky-400" />
+          <span className="text-xs font-medium text-gray-600">Despacho</span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -248,6 +263,7 @@ export function CrewProductionChart({
               tick={{ fontSize: 11, fill: "#666666" }}
               ticks={xTicks}
               interval="preserveStartEnd"
+              tickFormatter={formatDateShort}
             />
             <YAxis
               axisLine={false}
@@ -403,6 +419,7 @@ export function DispatchByProjectChart({
               tick={{ fontSize: 11, fill: "#666666" }}
               ticks={xTicks}
               interval="preserveStartEnd"
+              tickFormatter={formatDateShort}
             />
             <YAxis
               axisLine={false}

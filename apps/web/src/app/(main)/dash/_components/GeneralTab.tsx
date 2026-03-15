@@ -4,7 +4,7 @@ import { ChartTooltip } from "@/components/ChartTooltip";
 import { type AnalyticsPeriod, PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
 import { PAGE_SIZE, TablePagination } from "@/components/TablePagination";
 import { exportToCsv } from "@/lib/csv-export";
-import { formatDateCL } from "@/lib/format";
+import { formatDateShort } from "@/lib/format";
 import type { DispatchEntry, ProductionEntry } from "@premade/types";
 import { Separator } from "@premade/ui/components/separator";
 import {
@@ -92,7 +92,6 @@ export function GeneralTab({
         <>
           {viewMode === "chart" && (
             <div>
-              <p className="text-sm font-medium text-gray-500 mb-2">Producción vs Despacho</p>
               <ProductionDispatchChart prodEntries={filteredProd} dispEntries={filteredDisp} />
             </div>
           )}
@@ -120,7 +119,7 @@ export function GeneralTab({
                   {pagedRows.map((entry) => (
                     <TableRow key={entry.id} className="bg-white hover:bg-gray-100/50 cursor-pointer"
                       onClick={() => onRowClick(entry.date)}>
-                      <TableCell className="font-medium">{formatDateCL(entry.date)}</TableCell>
+                      <TableCell className="font-medium">{formatDateShort(entry.date)}</TableCell>
                       <TableCell className="font-medium text-gray-600">
                         {entry._kind === "prod" ? (
                           <span className="inline-flex items-center gap-1">

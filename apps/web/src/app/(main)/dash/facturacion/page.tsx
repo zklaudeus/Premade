@@ -6,7 +6,7 @@ import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { type FilterDef, TableFilters } from "@/components/TableFilters";
 import { callFunction } from "@/lib/firebase/functions";
-import { formatCLP } from "@/lib/format";
+import { formatCLP, formatDateShort } from "@/lib/format";
 import { useDispatchStore } from "@/stores/dispatch-store";
 import { useInvoiceStore } from "@/stores/invoice-store";
 import { useProjectStore } from "@/stores/project-store";
@@ -39,8 +39,7 @@ import {
 } from "@premade/ui/components/table";
 import { IconDots, IconFileInvoice, IconPlus } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { format, parseISO } from "date-fns";
-import { es } from "date-fns/locale";
+import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -227,13 +226,7 @@ export default function FacturacionPage() {
       {
         accessorKey: "date",
         header: "Fecha",
-        cell: ({ row }) => {
-          try {
-            return format(parseISO(row.original.date), "dd/MM/yyyy", { locale: es });
-          } catch {
-            return row.original.date;
-          }
-        },
+        cell: ({ row }) => formatDateShort(row.original.date),
       },
       { accessorKey: "projectId", header: "Proyecto", cell: ({ row }) => projectMap[row.original.projectId] ?? row.original.projectId },
       { accessorKey: "clientName", header: "Cliente" },

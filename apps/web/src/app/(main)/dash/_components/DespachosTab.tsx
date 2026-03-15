@@ -3,7 +3,7 @@
 import { type AnalyticsPeriod, PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
 import { PAGE_SIZE, TablePagination } from "@/components/TablePagination";
 import { exportToCsv } from "@/lib/csv-export";
-import { formatDateCL } from "@/lib/format";
+import { formatDateShort } from "@/lib/format";
 import type { DispatchEntry } from "@premade/types";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -58,7 +58,6 @@ export function DespachosTab({
 
       {viewMode === "chart" && (
         <div>
-          <p className="text-sm font-medium text-gray-500 mb-2">Despachos por proyecto</p>
           <DispatchByProjectChart dispEntries={filtered} projectMap={projectMap} />
         </div>
       )}
@@ -88,7 +87,7 @@ export function DespachosTab({
               {paged.map((entry) => (
                 <TableRow key={entry.id} className="bg-white hover:bg-gray-100/50 cursor-pointer"
                   onClick={() => onRowClick(entry.date)}>
-                  <TableCell className="font-medium">{formatDateCL(entry.date)}</TableCell>
+                  <TableCell className="font-medium">{formatDateShort(entry.date)}</TableCell>
                   <TableCell className="font-medium text-gray-600">{projectMap.get(entry.projectId) ?? "—"}</TableCell>
                   <TableCell className="font-medium text-gray-600">{variableMap.get(entry.variableId) ?? "—"}</TableCell>
                   <TableCell className="font-medium text-right">{entry.quantity}</TableCell>

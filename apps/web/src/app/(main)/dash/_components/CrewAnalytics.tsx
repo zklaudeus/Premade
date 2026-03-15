@@ -1,6 +1,6 @@
 "use client";
 
-import { formatCLP } from "@/lib/format";
+import { formatCLP, formatDateShort } from "@/lib/format";
 import type { ProductionEntry } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import {
@@ -349,6 +349,7 @@ export function CrewAnalytics({
                           tick={{ fontSize: 10, fill: "#999" }}
                           tickLine={false}
                           axisLine={false}
+                          tickFormatter={formatDateShort}
                         />
                         <YAxis
                           tick={{ fontSize: 10, fill: "#999" }}

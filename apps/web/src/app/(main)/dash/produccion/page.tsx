@@ -6,6 +6,7 @@ import { EntryWizardDialog } from "@/components/EntryWizardDialog";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { type FilterDef, TableFilters } from "@/components/TableFilters";
+import { formatDateShort } from "@/lib/format";
 import { useProductVariableMaps } from "@/lib/hooks/useProductVariableMaps";
 import { useCrewStore } from "@/stores/crew-store";
 import { useMockData } from "@/stores/mock-store";
@@ -32,7 +33,6 @@ import { Label } from "@premade/ui/components/label";
 import { IconDots, IconHammer } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { format, isAfter, parseISO, startOfWeek } from "date-fns";
-import { es } from "date-fns/locale";
 import { Loader2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -198,13 +198,7 @@ export default function ProduccionPage() {
       {
         accessorKey: "date",
         header: "Fecha",
-        cell: ({ row }) => {
-          try {
-            return format(parseISO(row.original.date), "dd/MM/yyyy", { locale: es });
-          } catch {
-            return row.original.date;
-          }
-        },
+        cell: ({ row }) => formatDateShort(row.original.date),
       },
       {
         accessorKey: "projectId",

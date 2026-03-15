@@ -4,7 +4,7 @@ import { ChartTooltip } from "@/components/ChartTooltip";
 import { DataTable } from "@/components/DataTable";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import { formatCLP } from "@/lib/format";
+import { formatCLP, formatDateShort } from "@/lib/format";
 import {
   aggregateProductionByWeek,
   calculateCompletionPercentage,
@@ -32,7 +32,7 @@ import {
 } from "@premade/ui/components/select";
 import { IconChartBar } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { format as formatDate, parseISO } from "date-fns";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
@@ -231,9 +231,9 @@ export default function KPIsPage() {
               <ResponsiveContainer width="100%" height={240}>
                 <LineChart data={cumulativeData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                  <XAxis dataKey="date" tick={{ fontSize: 12 }} tickFormatter={(val) => { try { return formatDate(parseISO(val), "dd/MM"); } catch { return val; } }} />
+                  <XAxis dataKey="date" tick={{ fontSize: 12 }} tickFormatter={formatDateShort} />
                   <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip content={<ChartTooltip />} labelFormatter={(label) => { try { return formatDate(parseISO(label as string), "dd/MM/yyyy"); } catch { return String(label); } }} />
+                  <Tooltip content={<ChartTooltip />} labelFormatter={(label) => formatDateShort(String(label))} />
                   <Line type="monotone" dataKey="cumulative" stroke="#1f2937" strokeWidth={2} dot={false} name="Acumulado" />
                 </LineChart>
               </ResponsiveContainer>

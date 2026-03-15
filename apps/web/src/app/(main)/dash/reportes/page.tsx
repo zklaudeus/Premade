@@ -5,7 +5,7 @@ import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { exportToCsv } from "@/lib/csv-export";
 import { useProductVariableMaps } from "@/lib/hooks/useProductVariableMaps";
-import { formatCLP } from "@/lib/format";
+import { formatCLP, formatDateShort } from "@/lib/format";
 import { useCrewStore } from "@/stores/crew-store";
 import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProductionStore } from "@/stores/production-store";
@@ -30,7 +30,6 @@ import { IconDownload, IconReport } from "@tabler/icons-react";
 import {
   endOfMonth,
   endOfWeek,
-  format,
   isWithinInterval,
   parseISO,
   startOfMonth,
@@ -179,7 +178,7 @@ export default function ReportesPage() {
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={dailyData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-              <XAxis dataKey="date" tick={{ fontSize: 10, fill: "#999" }} tickLine={false} axisLine={false} tickFormatter={(v) => { try { return format(parseISO(v), "dd/MM"); } catch { return v; } }} />
+              <XAxis dataKey="date" tick={{ fontSize: 10, fill: "#999" }} tickLine={false} axisLine={false} tickFormatter={formatDateShort} />
               <YAxis tick={{ fontSize: 10, fill: "#999" }} tickLine={false} axisLine={false} />
               <Tooltip content={<ChartTooltip />} />
               <Bar dataKey="produccion" fill="#333" radius={[4, 4, 0, 0]} name="Producción" />
