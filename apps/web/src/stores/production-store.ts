@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 
-interface GetProductionFilters {
+export interface GetProductionFilters {
   projectId?: string;
   crewId?: string;
   startDate?: string;

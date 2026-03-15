@@ -2,14 +2,14 @@
 
 ## Project Overview
 **Premade Producción** — Sistema de gestión de producción, KPIs y facturación para empresas de prefabricados.
-UI ultra-minimalista estilo **Notion × Apple**. Solo tema claro. Solo SF Pro.
+UI ultra-minimalista estilo **Notion × Apple**. Solo tema claro. Solo Open Runde.
 **Principio #1: si el usuario tiene que pensar, fallamos. Todo obvio, cero fricción.**
 
 ## Project Structure & Module Organization
 pnpm monorepo con Turborepo.
 
 ```
-apps/web/src/       → Dashboard (Next.js 15, App Router, Turbopack)
+apps/web/src/       → Dashboard (Next.js 16, App Router, Turbopack)
 apps/firebase/src/  → Cloud Functions (Firebase Admin)
 packages/types/src/ → Tipos compartidos (misma estructura que firebase)
 packages/ui/src/    → Componentes shadcn/ui (Radix + Tailwind 4)
@@ -26,6 +26,154 @@ packages/typescript-config/ → Configs TS compartidas
 Biome: two-space indent, ES5 trailing commas, sorted imports.
 Componentes funcionales con hooks. `camelCase` para variables/funciones, `PascalCase` para componentes/tipos.
 Archivos de componentes en `PascalCase.tsx`, utilidades en `kebab-case.ts`.
+
+---
+
+## ⚠️ Arquitectura de Código — REGLAS OBLIGATORIAS
+
+### Principio: UI separada de lógica. SIEMPRE.
+Todo código nuevo DEBE separar la lógica de negocio/data de la presentación.
+Si una página mezcla fetching, cálculos y JSX en un solo archivo, está mal.
+
+### Estructura de carpetas por página
+Cada ruta con lógica compleja debe tener esta estructura:
+```
+app/(main)/mi-pagina/
+  page.tsx              → Orquestador (~200-300 líneas máx)
+  _hooks/
+    useMiPaginaData.ts  → Fetching, cálculos, transformaciones
+  _components/
+    SeccionA.tsx         → Componente visual autocontenido
+    SeccionB.tsx         → Componente visual autocontenido
+    TablaDetalle.tsx     → Tabla específica de la página
+```
+
+### Custom Hooks (`_hooks/`)
+- **Todo el fetching va en hooks** — `useEffect`, llamadas a stores, `callFunction`, merge de mock data
+- **Todas las computaciones derivadas van en hooks** — `useMemo` para KPIs, mapas de lookup, filtrados
+- **El hook retorna datos listos para renderizar** — El componente NO debe hacer cálculos
+- **Naming**: `use[NombrePagina]Data.ts` (ej: `useDashboardData.ts`, `useProduccionData.ts`)
+
+```typescript
+// ✅ CORRECTO — Hook retorna todo listo
+export function useDashboardData(projectId: string | null) {
+  // fetching, merging, cálculos...
+  return {
+    loading,
+    kpis,              // datos computados listos para KpiCard
+    chartData,         // datos transformados listos para Recharts
+    tableData,         // datos listos para DataTable
+    productMap,        // Map<id, nombre> para resolver FKs
+    variableMap,
+  };
+}
+
+// ❌ INCORRECTO — Cálculos dentro del componente
+function MiPagina() {
+  const entries = useProductionStore(s => s.entries);
+  const total = entries.reduce((sum, e) => sum + e.quantity, 0); // NO — va en hook
+}
+```
+
+### Componentes de página (`_components/`)
+- **Autocontenidos** — Cada componente maneja su propio estado local (período, paginación, toggle chart/table)
+- **Reciben datos procesados** — Props tipadas, nunca acceden a stores directamente
+- **Máximo ~150 líneas** — Si crece más, extraer sub-componentes
+- **Naming**: `PascalCase.tsx`, descriptivo (ej: `GeneralTab.tsx`, `KpiSection.tsx`, `ProduccionTab.tsx`)
+
+```typescript
+// ✅ CORRECTO — Componente recibe datos listos
+interface ProduccionTabProps {
+  entries: ProductionEntry[];
+  productMap: Map<string, string>;
+  variableMap: Map<string, string>;
+  loading: boolean;
+}
+export function ProduccionTab({ entries, productMap, variableMap, loading }: ProduccionTabProps) {
+  const [view, setView] = useState<"chart" | "table">("table"); // estado local OK
+  // solo renderizado...
+}
+
+// ❌ INCORRECTO — Componente hace fetching
+function ProduccionTab() {
+  const { fetchEntries } = useProductionStore();
+  useEffect(() => { fetchEntries(); }, []); // NO — va en hook del padre
+}
+```
+
+### Página orquestadora (`page.tsx`)
+- **Solo orquestación** — Conecta hook + componentes + dialogs
+- **~200-300 líneas máximo** — Si crece más, extraer componentes
+- **Estado de UI va aquí** — Tab activo, dialog abierto, drawer abierto
+- **Handlers de acciones van aquí** — create, update, delete (llaman a stores)
+
+```typescript
+"use client";
+export default function DashPage() {
+  // 1. Hook de datos
+  const { loading, kpis, chartData, ... } = useDashboardData(projectId);
+
+  // 2. Estado de UI
+  const [activeTab, setActiveTab] = useState("general");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // 3. Handlers
+  const handleCreate = async () => { ... };
+
+  // 4. Render — delega a componentes
+  return (
+    <div>
+      <KpiSection kpis={kpis} loading={loading} />
+      <Tabs value={activeTab}>
+        <GeneralTab data={chartData} ... />
+        <ProduccionTab entries={entries} ... />
+      </Tabs>
+      <MiDrawer open={drawerOpen} ... />
+    </div>
+  );
+}
+```
+
+### Componentes compartidos (OBLIGATORIO reutilizar)
+Estos componentes existen en `components/` y DEBEN usarse en vez de código inline:
+
+| Componente | Uso | Ubicación |
+|------------|-----|-----------|
+| `DeleteConfirmDialog` | Confirmación antes de eliminar | `components/DeleteConfirmDialog.tsx` |
+| `KpiCard` | Card de KPI (variant="card"\|"border") | `components/KpiCard.tsx` |
+| `ChartTooltip` | Tooltip estandarizado para Recharts | `components/ChartTooltip.tsx` |
+| `PageSkeleton` | Loading skeleton configurable | `components/PageSkeleton.tsx` |
+| `DataTable` | Tabla con search, sort, pagination, CSV | `components/DataTable.tsx` |
+| `PeriodFilter` | Filtro de período (7d, 30d, todo) | `components/PeriodFilter.tsx` |
+| `useProductVariableMaps` | Hook para resolver product/variable names | `lib/hooks/useProductVariableMaps.ts` |
+
+```
+❌ NUNCA crear KpiCard inline en una página
+❌ NUNCA crear skeleton de loading inline
+❌ NUNCA crear dialog de confirmación inline
+❌ NUNCA duplicar lógica de product/variable maps
+✅ SIEMPRE importar de components/ o lib/hooks/
+```
+
+### Ejemplo de referencia
+El dashboard (`app/(main)/dash/`) es el patrón de referencia:
+- `page.tsx` (~230 líneas) — orquestación pura
+- `_hooks/useDashboardData.ts` (~250 líneas) — todo el fetching y cálculos
+- `_components/GeneralTab.tsx` — tab general con chart/table
+- `_components/ProduccionTab.tsx` — tab producción con CSV export
+- `_components/DespachosTab.tsx` — tab despachos con CSV export
+- `_components/WorkTypesTab.tsx` — CRUD inline de tipos de trabajo
+- `_components/KpiSection.tsx` — grid de KPIs con PeriodFilter
+
+### Regla de tamaño
+| Archivo | Máximo recomendado |
+|---------|-------------------|
+| `page.tsx` (orquestador) | ~300 líneas |
+| `_hooks/use*.ts` | ~300 líneas |
+| `_components/*.tsx` | ~150 líneas |
+| Componente compartido | ~200 líneas |
+
+Si un archivo supera estos límites → **extraer** en sub-componentes o sub-hooks.
 
 ---
 
@@ -54,11 +202,10 @@ const openRunde = localFont({
 });
 ```
 
-### ⚠️ font-medium SIEMPRE, font-medium NUNCA
+### ⚠️ font-medium SIEMPRE, font-normal NUNCA
 ```
 ✅ font-medium  — para TODO: labels, valores, celdas de tabla, botones, sidebar items
-❌ font-medium    — NO USAR, se ve débil
-❌ font-normal    — Solo para body text largo (párrafos de descripción)
+❌ font-normal  — NO USAR, se ve débil. Solo para body text largo (párrafos de descripción)
 ```
 
 ### Escala tipográfica (copiar exacto)
@@ -545,8 +692,7 @@ Branch: `feat/projects/create-form`
 
 ## NUNCA
 
-- ❌ `font-medium` → usar `font-medium`
-- ❌ `font-normal` en labels/valores → `font-medium`
+- ❌ `font-normal` en labels/valores → usar `font-medium`
 - ❌ `text-base`, `text-lg` para body → mantener `text-sm` o `text-xs`
 - ❌ `max-w-sm`, `max-w-md`, `max-w-lg` → usar `max-w-[28rem]`, `max-w-96`
 - ❌ Breakpoints `sm:`, `lg:`, `xl:` → solo `md:` para sidebar
@@ -575,116 +721,3 @@ Branch: `feat/projects/create-form`
 - ✅ Dialog antes de eliminar
 - ✅ Español para UI, Inglés para código
 
----
-
-## 🔍 AUDITORÍA COMPLETA — Actualizada (Ronda 5)
-
-### Estado de Builds & Tests
-- ✅ `@premade/web` build: PASA
-- ✅ `@premade/firebase` build: PASA (tsc --noEmit limpio)
-- ✅ Tests: 30/30 pasando (2 suites: format + kpi-calculations)
-
----
-
-### ✅ ISSUES RESUELTOS
-
-#### Backend
-| # | Fix | Detalle |
-|---|-----|---------|
-| B2 | **FK validados** | `bulkCreateProductionEntries` valida que projectId, crewId y cada variableId existan antes de crear. Checks paralelos con `Promise.all`. |
-| B3 | **Delete cascada completo** | `deleteProject` borra productionEntries + dispatchEntries + billingEntries en batches chunked de 400. `deleteProduct` cascada a production/dispatch entries. `deleteVariable` cascada a production/dispatch entries. `deleteCrew` cascada a production/billing entries. |
-| B4 | **Stock validado** | Dispatch entries verifican `checkStock()` antes de crear. Updates de dispatch validan stock cuando cantidad aumenta. Updates de producción validan que reducir cantidad no cause stock negativo. |
-| B5 | **Billing pagados protegidos** | `deleteBillingEntry` bloquea eliminar entries con status `paid`. |
-| B6 | **N+1 en billing resuelto** | `generateBillingReport` usa `Promise.all` para cargar variables de todos los productos en paralelo. |
-| B7 | **Batch 400-ops chunked** | `deleteProject`, `deleteProduct`, `deleteVariable`, `deleteCrew`, `bulkCreateProductionEntries`, `bulkCreateDispatch` todos usan batches chunked de 400 ops. |
-| B8 | **Fechas validadas con regex** | Schemas usan `z.string().regex(/^\d{4}-\d{2}-\d{2}$/)` (dateStr helper). |
-| B9 | **Duplicados prevenidos** | Bulk production entries detecta duplicados (mismo projectId + variableId + crewId + date). Billing reports detecta duplicados (mismo projectId + crewId + period). |
-| B11 | **updatedAt en todos los updates** | `updateProduct`, `updateVariable`, `updateCrew`, `updateWorkType`, `updateBillingStatus` incluyen `FieldValue.serverTimestamp()`. |
-| B12 | **Billing state machine** | `VALID_TRANSITIONS`: draft→[approved,paid], approved→[paid,draft], paid→[]. Revertir aprobado a borrador permitido. |
-| NEW | **Billing aggregation por workTypeId** | Composite key `variableId__workTypeId` evita mezclar tarifas de diferentes tipos de trabajo. |
-| NEW | **Billing date cross-validation** | `generateBillingSchema` usa `.refine()` para validar endDate >= startDate. |
-| NEW | **Dispatch FK validation completa** | `createDispatchEntry` valida variableId via subcollection doc. `bulkCreateDispatch` valida projectId FK. |
-
-#### Frontend
-| # | Fix | Detalle |
-|---|-----|---------|
-| F2 | **Edit/delete en tablas lista** | Páginas /produccion y /despachos tienen acciones edit/delete en cada fila. |
-| F3 | **Delete proyecto en UI** | Botón de eliminar proyecto con Dialog de confirmación. |
-| F4 | **Delete producto en UI** | Botón de eliminar producto en [projectId] con Dialog y cascada. |
-| F5 | **Stores refetch después de create** | production-store y dispatch-store llaman `fetchEntries()` (sin filtro) después de crear/bulk. |
-| F6 | **Error state en stores** | Todos los 8 stores tienen `error: string \| null` y manejan errores. |
-| F7 | **N+1 en variable-store resuelto** | `fetchAllVariablesForProject` usa `Promise.all` para cargar variables de todos los productos en paralelo. |
-| F8 | **Data stale resuelto** | `loadAllData` extraído como `useCallback`, re-ejecuta en `window.focus` para refrescar al navegar de vuelta. |
-| F11 | **Billing detail en Drawer** | Detalle de informe ahora se muestra en un Drawer lateral derecho en vez de inline. |
-| F12 | **Fechas formateadas** | Dashboard usa `formatDateCL()` en todas las tablas. |
-| F13 | **KPIs cross-project** | Vista global "Todos los proyectos" como opción por defecto. Carga paralela de products/variables cross-project. |
-| F14 | **Print para billing** | Botón "Imprimir" en Drawer de detalle usa `window.print()` con CSS `@media print` que aísla `.print-area`. |
-| NEW | **Botones de acción visibles** | DataTable `<TableRow>` tiene clase `group` para que `group-hover:opacity-100` funcione en botones de acción. |
-| NEW | **Columnas Producto/Variable** | Páginas /produccion y /despachos muestran columnas Producto y Variable con nombres resueltos vía `callFunction`. |
-| NEW | **Drawers filtran proyectos activos** | ProduccionDrawer y DespachoDrawer solo muestran proyectos con `status === "active"`. |
-| NEW | **Toast en cantidad inválida** | ProduccionDrawer, DespachoDrawer y ProyectoDrawer muestran `toast.error()` cuando datos son inválidos. |
-| NEW | **Billing revertir/eliminar** | Facturación dropdown permite "Revertir a borrador" (approved→draft) y "Eliminar" (con confirmación, excepto paid). |
-| NEW | **Indicador de truncamiento** | Dashboard muestra "Mostrando 200 de N registros" cuando las tablas exceden 200 filas. |
-
-#### Mock Data
-| # | Fix | Detalle |
-|---|-----|---------|
-| M1 | **Bundle size — lazy import** | `MOCK_DATA` se carga con `import()` dinámico solo cuando el toggle mock está activo. No impacta producción. |
-| M2 | **Toggle persistente** | `useMock` se guarda en `localStorage("premade-use-mock")`, sobrevive navegación y recargas. |
-| M4 | **Fechas relativas** | Mock entries usan `daysAgo(n)` para generar fechas relativas a hoy. Nunca se vuelven stale. |
-
-#### Accesibilidad
-| # | Fix | Detalle |
-|---|-----|---------|
-| A1 | **aria-label en botones icon-only** | Toggle chart/table, acciones de fila, y dropdown triggers tienen `aria-label`. |
-
----
-
-### ⚠️ ISSUES PENDIENTES (No bloqueantes)
-
-#### Backend
-| # | Problema | Severidad |
-|---|----------|-----------|
-| B1 | **Zero transacciones** — No se usa `db.runTransaction()`. Aceptable con operador único. | LOW |
-| B10 | **Sin RBAC** — Solo hay un operador, no se requiere por ahora. | LOW |
-
-#### Frontend
-| # | Problema | Severidad |
-|---|----------|-----------|
-| F1 | **Paths de creación inconsistentes** — EntryWizardDialog tiene más campos que ProduccionDrawer/DespachoDrawer | LOW |
-| F10 | **Date picker nativo** — Usa `<Input type="date">` nativo. Funcional pero sin popover personalizado. | LOW |
-| M3 | **Mock data solo en /dash** — Mock solo disponible en dashboard y detalle proyecto, no en /produccion /despachos /facturacion | LOW |
-
----
-
-### ✅ QUÉ FUNCIONA BIEN
-
-- **Builds limpios** — Web y Firebase compilan sin errores TypeScript
-- **30/30 tests pasando** — KPI calculations y format utilities bien testeadas
-- **KPI calculations correctas** — Casas equivalentes, stock, % completitud, valor producido
-- **KPIs cross-project** — Vista global que agrega todos los proyectos
-- **CSV export robusto** — UTF-8 BOM, proper escaping, URL.revokeObjectURL
-- **Print billing** — Drawer de detalle con botón Imprimir y CSS @media print
-- **FunctionResponse pattern consistente** — Todas las funciones usan el mismo wrapper
-- **Zero `any` types en frontend** — Codebase bien tipado
-- **Auth subscription limpio** — onAuthStateChanged con cleanup funcional
-- **DataTable reusable** — Componente con pagination, search, sort, CSV, PeriodFilter
-- **Zod validation en todo el backend** — Cada endpoint valida input con dateStr regex + cross-field
-- **Calendar + DayDetail + EntryWizard** — Flujo de calendario con registro rápido
-- **Cascade deletes completos** — Borrar proyecto/producto/variable/cuadrilla limpia entries relacionados
-- **FK validation completa** — Production y dispatch validan existencia de project, variable, crew
-- **Stock integrity** — Creates y updates de dispatch/production validan stock
-- **Billing state machine** — Transiciones controladas con revert y delete
-- **Duplicate prevention** — Billing reports y bulk production entries detectan duplicados
-- **Mock data lazy + persistente** — Carga dinámica, toggle en localStorage, fechas relativas
-- **Data freshness** — Dashboard re-fetcha products/variables en window focus
-
----
-
-### 📋 PRIORIDADES PARA SIGUIENTE ITERACIÓN
-
-**Nice to Have (P2):**
-1. Date picker component (shadcn Calendar Popover) en vez de `<Input type="date">`
-2. Sidebar mobile (hamburger menu)
-3. Real-time listeners (onSnapshot) para multi-usuario
-4. Mock data en más páginas (/produccion, /despachos, /facturacion)

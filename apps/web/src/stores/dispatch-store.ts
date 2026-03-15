@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 
-interface GetDispatchFilters {
+export interface GetDispatchFilters {
   projectId?: string;
   startDate?: string;
   endDate?: string;
