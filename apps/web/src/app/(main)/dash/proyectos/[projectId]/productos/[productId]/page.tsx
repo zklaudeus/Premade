@@ -1,5 +1,8 @@
 "use client";
 
+import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
+import { KpiCard } from "@/components/KpiCard";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { formatCLP } from "@/lib/format";
 import { useProductStore } from "@/stores/product-store";
 import { useProjectStore } from "@/stores/project-store";
@@ -7,22 +10,12 @@ import { useVariableStore } from "@/stores/variable-store";
 import type { Variable } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
-import { Card, CardContent } from "@premade/ui/components/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@premade/ui/components/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
-import { Skeleton } from "@premade/ui/components/skeleton";
 import {
   Table,
   TableBody,
@@ -32,10 +25,10 @@ import {
   TableRow,
 } from "@premade/ui/components/table";
 import { IconArrowLeft, IconDots, IconVariable } from "@tabler/icons-react";
-import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { VariableDrawer } from "./_components/VariableDrawer";
 
 export default function ProductDetailPage() {
@@ -46,12 +39,7 @@ export default function ProductDetailPage() {
 
   const { projects, fetchProjects } = useProjectStore();
   const { products, loading: productLoading, fetchProducts } = useProductStore();
-  const {
-    variables,
-    loading: variablesLoading,
-    fetchVariables,
-    deleteVariable,
-  } = useVariableStore();
+  const { variables, loading: variablesLoading, fetchVariables, deleteVariable, createVariable } = useVariableStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingVariable, setEditingVariable] = useState<Variable | null>(null);
@@ -61,187 +49,89 @@ export default function ProductDetailPage() {
   const project = projects.find((p) => p.id === projectId);
   const product = products.find((p) => p.id === productId);
 
-  useEffect(() => {
-    if (projects.length === 0) {
-      fetchProjects();
-    }
-  }, [projects.length, fetchProjects]);
+  useEffect(() => { if (projects.length === 0) fetchProjects(); }, [projects.length, fetchProjects]);
+  useEffect(() => { if (projectId && products.length === 0) fetchProducts(projectId); }, [projectId, products.length, fetchProducts]);
+  useEffect(() => { if (projectId && productId) fetchVariables(projectId, productId); }, [projectId, productId, fetchVariables]);
 
-  useEffect(() => {
-    if (projectId && products.length === 0) {
-      fetchProducts(projectId);
-    }
-  }, [projectId, products.length, fetchProducts]);
+  function handleCreate() { setEditingVariable(null); setDrawerOpen(true); }
+  function handleEdit(variable: Variable) { setEditingVariable(variable); setDrawerOpen(true); }
 
-  useEffect(() => {
-    if (projectId && productId) {
-      fetchVariables(projectId, productId);
-    }
-  }, [projectId, productId, fetchVariables]);
-
-  function handleCreate() {
-    setEditingVariable(null);
-    setDrawerOpen(true);
-  }
-
-  function handleEdit(variable: Variable) {
-    setEditingVariable(variable);
-    setDrawerOpen(true);
+  async function handleDuplicateVariable(variable: Variable) {
+    const success = await createVariable({
+      projectId, productId,
+      name: `${variable.name} (copia)`, code: `${variable.code}-copia`,
+      requiredPerUnit: variable.requiredPerUnit, m2: variable.m2 ?? 0,
+      price: variable.price ?? 0, unit: variable.unit, workTypeIds: variable.workTypeIds ?? [],
+    });
+    if (success) { toast.success("Componente duplicado"); fetchVariables(projectId, productId); }
   }
 
   async function handleConfirmDelete() {
     if (!deletingVariable) return;
     setIsDeleting(true);
-    await deleteVariable({
-      projectId,
-      productId,
-      variableId: deletingVariable.id,
-    });
+    await deleteVariable({ projectId, productId, variableId: deletingVariable.id });
     setIsDeleting(false);
     setDeletingVariable(null);
   }
 
-  if ((productLoading && !product) || (!project && projects.length === 0)) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-8 w-64" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Card key={`kpi-skeleton-${i}`}>
-              <CardContent className="pt-4 space-y-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-8 w-16" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if ((productLoading && !product) || (!project && projects.length === 0)) return <PageSkeleton kpiCount={4} />;
 
   if (!product) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
         <h3 className="text-lg font-medium mb-1">Tipología no encontrada</h3>
-        <p className="text-sm text-gray-500 mb-6">
-          La tipología que buscas no existe o fue eliminada
-        </p>
-        <Button
-          onClick={() => router.push(`/dash/proyectos/${projectId}`)}
-          className="cursor-pointer"
-        >
-          Volver al proyecto
-        </Button>
+        <p className="text-sm text-gray-500 mb-6">La tipología que buscas no existe o fue eliminada</p>
+        <Button onClick={() => router.push(`/dash/proyectos/${projectId}`)} className="cursor-pointer">Volver al proyecto</Button>
       </div>
     );
   }
 
   const totalVariables = variables.length;
-  const _totalRequerido = variables.reduce(
-    (acc, v) => acc + v.requiredPerUnit * product.quantity,
-    0
-  );
-  const valorTotal = variables.reduce(
-    (acc, v) => acc + (v.m2 ?? 0) * v.requiredPerUnit * product.quantity * (product.costPerM2 ?? 0),
-    0
-  );
+  const valorTotal = variables.reduce((acc, v) => acc + (v.m2 ?? 0) * v.requiredPerUnit * product.quantity * (product.costPerM2 ?? 0), 0);
 
   return (
     <div className="space-y-6">
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-gray-500">
-        <Link
-          href="/dash"
-          className="font-medium hover:text-gray-900 transition-colors cursor-pointer"
-        >
-          Inicio
-        </Link>
+        <Link href="/dash" className="font-medium hover:text-gray-900 transition-colors cursor-pointer">Inicio</Link>
         <span>/</span>
-        <Link
-          href={`/dash/proyectos/${projectId}`}
-          className="font-medium hover:text-gray-900 transition-colors cursor-pointer"
-        >
-          {project?.name ?? "..."}
-        </Link>
+        <Link href={`/dash/proyectos/${projectId}`} className="font-medium hover:text-gray-900 transition-colors cursor-pointer">{project?.name ?? "..."}</Link>
         <span>/</span>
         <span className="font-medium text-gray-900">{product.name}</span>
       </div>
 
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8 cursor-pointer"
-          onClick={() => router.push(`/dash/proyectos/${projectId}`)}
-          title="Volver al proyecto"
-        >
+        <Button variant="ghost" size="icon" className="size-8 cursor-pointer" onClick={() => router.push(`/dash/proyectos/${projectId}`)} title="Volver al proyecto">
           <IconArrowLeft className="size-4" />
         </Button>
         <h1 className="text-2xl font-medium tracking-tight">{product.name}</h1>
-        <Badge variant={product.status === "active" ? "default" : "secondary"}>
-          {product.status === "active" ? "Activo" : "Completado"}
-        </Badge>
+        <Badge variant={product.status === "active" ? "default" : "secondary"}>{product.status === "active" ? "Activo" : "Completado"}</Badge>
       </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium">Código</p>
-            <span className="text-2xl font-medium">{product.code}</span>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium">Cantidad</p>
-            <span className="text-2xl font-medium">{product.quantity}</span>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium">Componentes</p>
-            <div className="flex items-center gap-2 mt-1">
-              <IconVariable className="size-5 text-gray-500" />
-              <span className="text-2xl font-medium">{totalVariables}</span>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium">Valor total</p>
-            <span className="text-2xl font-medium">{formatCLP(valorTotal)}</span>
-          </CardContent>
-        </Card>
+        <KpiCard label="Código" value={product.code} />
+        <KpiCard label="Cantidad" value={product.quantity} />
+        <KpiCard label="Componentes" value={totalVariables} />
+        <KpiCard label="Valor total" value={formatCLP(valorTotal)} />
       </div>
 
       {/* Variables section */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-medium">Componentes</h2>
-          <Button onClick={handleCreate} className="cursor-pointer">
-            + Crear componente
-          </Button>
+          <Button onClick={handleCreate} className="cursor-pointer">+ Crear componente</Button>
         </div>
 
         {variablesLoading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={`var-skeleton-${i}`} className="h-12 w-full" />
-            ))}
-          </div>
+          <PageSkeleton showTitle={false} kpiCount={0} tableRows={3} />
         ) : variables.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="rounded-full bg-gris p-4 mb-4">
-              <IconVariable className="size-8 text-gray-400" />
-            </div>
+            <div className="rounded-full bg-gris p-4 mb-4"><IconVariable className="size-8 text-gray-400" /></div>
             <h3 className="text-lg font-medium mb-1">Sin componentes</h3>
-            <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">
-              Agrega los componentes que requiere esta tipología
-            </p>
-            <Button onClick={handleCreate} className="cursor-pointer">
-              Crear componente
-            </Button>
+            <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">Agrega los componentes que requiere esta tipología</p>
+            <Button onClick={handleCreate} className="cursor-pointer">Crear componente</Button>
           </div>
         ) : (
           <Table>
@@ -257,37 +147,23 @@ export default function ProductDetailPage() {
             </TableHeader>
             <TableBody>
               {variables.map((variable) => (
-                <TableRow
-                  key={variable.id}
-                  className="bg-white hover:bg-gray-100/50 transition-colors"
-                >
+                <TableRow key={variable.id} className="bg-white hover:bg-gray-100/50 transition-colors group">
                   <TableCell className="font-medium">{variable.name}</TableCell>
                   <TableCell className="font-medium text-gray-600">{variable.code}</TableCell>
                   <TableCell className="font-medium">{variable.requiredPerUnit}</TableCell>
                   <TableCell className="font-medium text-gray-600">{variable.unit}</TableCell>
-                  <TableCell className="font-medium">
-                    {(variable.requiredPerUnit * product.quantity).toLocaleString("es-CL")}
-                  </TableCell>
+                  <TableCell className="font-medium">{(variable.requiredPerUnit * product.quantity).toLocaleString("es-CL")}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="size-8 cursor-pointer">
-                          <IconDots className="size-4 text-gray-500" />
+                        <Button variant="ghost" size="icon" className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity" aria-label="Acciones">
+                          <IconDots className="size-4 text-gray-400" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          className="cursor-pointer"
-                          onClick={() => handleEdit(variable)}
-                        >
-                          Editar
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="cursor-pointer text-red-600"
-                          onClick={() => setDeletingVariable(variable)}
-                        >
-                          Eliminar
-                        </DropdownMenuItem>
+                        <DropdownMenuItem className="cursor-pointer" onClick={() => handleEdit(variable)}>Editar</DropdownMenuItem>
+                        <DropdownMenuItem className="cursor-pointer" onClick={() => handleDuplicateVariable(variable)}>Duplicar</DropdownMenuItem>
+                        <DropdownMenuItem className="cursor-pointer text-red-600" onClick={() => setDeletingVariable(variable)}>Eliminar</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -298,53 +174,16 @@ export default function ProductDetailPage() {
         )}
       </div>
 
-      <VariableDrawer
-        open={drawerOpen}
-        onOpenChange={setDrawerOpen}
-        variable={editingVariable}
-        projectId={projectId}
-        productId={productId}
-      />
+      <VariableDrawer open={drawerOpen} onOpenChange={setDrawerOpen} variable={editingVariable} projectId={projectId} productId={productId} />
 
-      {/* Delete confirmation dialog */}
-      <Dialog
+      <DeleteConfirmDialog
         open={deletingVariable !== null}
         onOpenChange={(open) => !open && setDeletingVariable(null)}
-      >
-        <DialogContent className="max-w-[28rem]">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-medium">Eliminar componente</DialogTitle>
-            <DialogDescription className="text-sm text-gray-500">
-              ¿Estás seguro de eliminar &quot;{deletingVariable?.name}&quot;? Esta acción no se
-              puede deshacer.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeletingVariable(null)}
-              className="cursor-pointer"
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleConfirmDelete}
-              disabled={isDeleting}
-              className="cursor-pointer"
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  Eliminando...
-                </>
-              ) : (
-                "Eliminar"
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Eliminar componente"
+        description={`¿Eliminar "${deletingVariable?.name}"? Esta acción no se puede deshacer.`}
+        onConfirm={handleConfirmDelete}
+        isSubmitting={isDeleting}
+      />
     </div>
   );
 }

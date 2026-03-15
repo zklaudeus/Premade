@@ -557,7 +557,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">Costo por m²</Label>
+              <Label className="text-xs font-medium text-gray-600">Precio Unidad</Label>
               <Input
                 variant="gris"
                 type="number"

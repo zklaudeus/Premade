@@ -1,20 +1,21 @@
 "use client";
 
 import { DataTable } from "@/components/DataTable";
+import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { EntryWizardDialog } from "@/components/EntryWizardDialog";
+import { KpiCard } from "@/components/KpiCard";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { type FilterDef, TableFilters } from "@/components/TableFilters";
-import { callFunction } from "@/lib/firebase/functions";
+import { useProductVariableMaps } from "@/lib/hooks/useProductVariableMaps";
 import { useCrewStore } from "@/stores/crew-store";
 import { useMockData } from "@/stores/mock-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
-import type { Product, ProductionEntry, Variable } from "@premade/types";
+import type { ProductionEntry } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
-import { Card, CardContent } from "@premade/ui/components/card";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -28,7 +29,6 @@ import {
 } from "@premade/ui/components/dropdown-menu";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
-import { Skeleton } from "@premade/ui/components/skeleton";
 import { IconDots, IconHammer } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { format, isAfter, parseISO, startOfWeek } from "date-fns";
@@ -50,13 +50,11 @@ export default function ProduccionPage() {
   const [variableFilter, setVariableFilter] = useState<string>("all");
   const [crewFilter, setCrewFilter] = useState<string>(searchParams.get("crew") ?? "all");
 
-  // Edit state
   const [editEntry, setEditEntry] = useState<ProductionEntry | null>(null);
   const [editQty, setEditQty] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const [editSubmitting, setEditSubmitting] = useState(false);
 
-  // Delete state
   const [deleteTarget, setDeleteTarget] = useState<ProductionEntry | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
 
@@ -67,24 +65,27 @@ export default function ProduccionPage() {
 
   useEffect(() => {
     const filters: Record<string, string> = {};
-    if (projectFilter && projectFilter !== "all") {
-      filters.projectId = projectFilter;
-    }
+    if (projectFilter && projectFilter !== "all") filters.projectId = projectFilter;
     fetchEntries(filters);
   }, [projectFilter, fetchEntries]);
 
-  // Effective data (merge mock when switch is on)
+  // ── Shared hook for product/variable name maps ──
+  const entryProjectIds = useMemo(() => entries.map((e) => e.projectId), [entries]);
+  const { productMap: hookProductMap, variableMap: hookVariableMap } =
+    useProductVariableMaps(entryProjectIds);
+
+  // ── Effective data (merge mock) ──
   const effectiveEntries = useMemo(
     () => (hasMock && mockData ? [...entries, ...mockData.prodEntries] : entries),
-    [entries, hasMock, mockData]
+    [entries, hasMock, mockData],
   );
   const effectiveProjects = useMemo(
     () => (hasMock && mockData ? [...projects, ...mockData.projects] : projects),
-    [projects, hasMock, mockData]
+    [projects, hasMock, mockData],
   );
   const effectiveCrews = useMemo(
     () => (hasMock && mockData ? [...crews, ...mockData.crews] : crews),
-    [crews, hasMock, mockData]
+    [crews, hasMock, mockData],
   );
 
   const projectMap = useMemo(() => {
@@ -99,69 +100,25 @@ export default function ProduccionPage() {
     return map;
   }, [effectiveCrews]);
 
-  // Build product/variable name maps from entries
-  const [productMap2, setProductMap2] = useState<Record<string, string>>({});
-  const [variableMap, setVariableMap] = useState<Record<string, string>>({});
-
-  const loadProductVariableMaps = useCallback(async () => {
-    const projectIds = [...new Set(entries.map((e) => e.projectId))];
-    const pMap: Record<string, string> = {};
-    const vMap: Record<string, string> = {};
-    try {
-      const productResults = await Promise.all(
-        projectIds.map((pid) =>
-          callFunction<Product[]>("getProductsByProjectFn", { projectId: pid }).then((r) => ({
-            projectId: pid,
-            products: r.data ?? [],
-          }))
-        )
-      );
-      const varRequests: Array<{ projectId: string; productId: string }> = [];
-      for (const { projectId, products } of productResults) {
-        for (const p of products) {
-          pMap[p.id] = p.name;
-          varRequests.push({ projectId, productId: p.id });
-        }
-      }
-      const varResults = await Promise.all(
-        varRequests.map((req) =>
-          callFunction<Variable[]>("getVariablesByProductFn", req).then((r) => r.data ?? [])
-        )
-      );
-      for (const vars of varResults) {
-        for (const v of vars) vMap[v.id] = v.name;
-      }
-    } catch {
-      /* silent */
-    }
-    setProductMap2(pMap);
-    setVariableMap(vMap);
-  }, [entries]);
-
-  useEffect(() => {
-    if (entries.length > 0) loadProductVariableMaps();
-  }, [entries.length, loadProductVariableMaps]);
-
-  // Merge mock product/variable names into maps
   const effectiveProductMap = useMemo(() => {
-    const base = { ...productMap2 };
+    const base = { ...hookProductMap };
     if (hasMock && mockData) {
       for (const [, products] of mockData.productsByProject) {
         for (const p of products) base[p.id] = p.name;
       }
     }
     return base;
-  }, [productMap2, hasMock, mockData]);
+  }, [hookProductMap, hasMock, mockData]);
 
   const effectiveVariableMap = useMemo(() => {
-    const base = { ...variableMap };
+    const base = { ...hookVariableMap };
     if (hasMock && mockData) {
       for (const v of mockData.allVariables) base[v.id] = v.name;
     }
     return base;
-  }, [variableMap, hasMock, mockData]);
+  }, [hookVariableMap, hasMock, mockData]);
 
-  // ── Cascading change handlers ──
+  // ── Cascading filters ──
   function handleProjectFilterChange(value: string) {
     setProjectFilter(value);
     setProductFilter("all");
@@ -173,7 +130,6 @@ export default function ProduccionPage() {
     setVariableFilter("all");
   }
 
-  // ── Cascading filter options (derived from entries) ──
   const productOptions = useMemo(() => {
     const ids = new Set<string>();
     for (const e of effectiveEntries) {
@@ -197,21 +153,24 @@ export default function ProduccionPage() {
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [effectiveEntries, projectFilter, productFilter, effectiveVariableMap]);
 
-  const crewOptions = useMemo(() => {
-    return effectiveCrews
-      .map((c) => ({ id: c.id, label: c.name }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [effectiveCrews]);
+  const crewOptions = useMemo(
+    () =>
+      effectiveCrews
+        .map((c) => ({ id: c.id, label: c.name }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [effectiveCrews],
+  );
 
-  // ── Client-side filtered entries ──
-  const clientFilteredEntries = useMemo(() => {
-    return effectiveEntries.filter((e) => {
-      if (productFilter !== "all" && e.productId !== productFilter) return false;
-      if (variableFilter !== "all" && e.variableId !== variableFilter) return false;
-      if (crewFilter !== "all" && e.crewId !== crewFilter) return false;
-      return true;
-    });
-  }, [effectiveEntries, productFilter, variableFilter, crewFilter]);
+  const clientFilteredEntries = useMemo(
+    () =>
+      effectiveEntries.filter((e) => {
+        if (productFilter !== "all" && e.productId !== productFilter) return false;
+        if (variableFilter !== "all" && e.variableId !== variableFilter) return false;
+        if (crewFilter !== "all" && e.crewId !== crewFilter) return false;
+        return true;
+      }),
+    [effectiveEntries, productFilter, variableFilter, crewFilter],
+  );
 
   const today = format(new Date(), "yyyy-MM-dd");
   const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
@@ -220,20 +179,17 @@ export default function ProduccionPage() {
     let todayTotal = 0;
     let weekTotal = 0;
     let allTotal = 0;
-
     for (const entry of clientFilteredEntries) {
       allTotal += entry.quantity;
       if (entry.date === today) todayTotal += entry.quantity;
       try {
-        const entryDate = parseISO(entry.date);
-        if (isAfter(entryDate, weekStart) || entry.date === format(weekStart, "yyyy-MM-dd")) {
+        const d = parseISO(entry.date);
+        if (isAfter(d, weekStart) || entry.date === format(weekStart, "yyyy-MM-dd"))
           weekTotal += entry.quantity;
-        }
       } catch {
         /* skip */
       }
     }
-
     return { todayTotal, weekTotal, allTotal, totalEntries: clientFilteredEntries.length };
   }, [clientFilteredEntries, today, weekStart]);
 
@@ -278,11 +234,7 @@ export default function ProduccionPage() {
           </span>
         ),
       },
-      {
-        accessorKey: "quantity",
-        header: "Cantidad",
-        cell: ({ row }) => row.original.quantity,
-      },
+      { accessorKey: "quantity", header: "Cantidad" },
       {
         accessorKey: "notes",
         header: "Notas",
@@ -302,7 +254,7 @@ export default function ProduccionPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Acciones de registro"
+                    aria-label="Acciones"
                     className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
                     onClick={(e) => e.stopPropagation()}
                   >
@@ -329,7 +281,7 @@ export default function ProduccionPage() {
                       setDeleteTarget(entry);
                     }}
                   >
-                    🗑 Eliminar
+                    Eliminar
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -339,7 +291,24 @@ export default function ProduccionPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap]
+    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap],
+  );
+
+  const searchFilterFn = useCallback(
+    (row: { original: ProductionEntry }, _columnId: string, filterValue: string) => {
+      const q = filterValue.toLowerCase();
+      const e = row.original;
+      return [
+        e.date,
+        projectMap[e.projectId] ?? e.projectId,
+        crewMap[e.crewId] ?? e.crewId,
+        effectiveProductMap[e.productId] ?? e.productId,
+        effectiveVariableMap[e.variableId] ?? e.variableId,
+        String(e.quantity),
+        e.notes ?? "",
+      ].some((f) => f.toLowerCase().includes(q));
+    },
+    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap],
   );
 
   async function handleEditSave() {
@@ -351,7 +320,7 @@ export default function ProduccionPage() {
     setEditSubmitting(false);
     if (success) {
       setEditEntry(null);
-      handleDrawerSuccess();
+      handleRefresh();
     }
   }
 
@@ -362,36 +331,17 @@ export default function ProduccionPage() {
     setDeleteSubmitting(false);
     if (success) {
       setDeleteTarget(null);
-      handleDrawerSuccess();
+      handleRefresh();
     }
   }
 
-  function handleDrawerSuccess() {
+  function handleRefresh() {
     const filters: Record<string, string> = {};
     if (projectFilter && projectFilter !== "all") filters.projectId = projectFilter;
     fetchEntries(filters);
   }
 
-  if (loading && entries.length === 0) {
-    return (
-      <div>
-        <div className="flex items-center justify-between mb-6">
-          <Skeleton className="h-8 w-40" />
-          <Skeleton className="h-9 w-36" />
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Card key={`sk-${i}`}>
-              <CardContent className="pt-4 space-y-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-8 w-16" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (loading && entries.length === 0) return <PageSkeleton showTitle showAction kpiCount={4} />;
 
   return (
     <div>
@@ -402,32 +352,11 @@ export default function ProduccionPage() {
         </Button>
       </div>
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium">Hoy</p>
-            <span className="text-2xl font-medium">{kpis.todayTotal}</span>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium">Esta semana</p>
-            <span className="text-2xl font-medium">{kpis.weekTotal}</span>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium">Total acumulado</p>
-            <span className="text-2xl font-medium">{kpis.allTotal}</span>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium">Registros</p>
-            <span className="text-2xl font-medium">{kpis.totalEntries}</span>
-          </CardContent>
-        </Card>
+        <KpiCard label="Hoy" value={kpis.todayTotal} />
+        <KpiCard label="Esta semana" value={kpis.weekTotal} />
+        <KpiCard label="Total acumulado" value={kpis.allTotal} />
+        <KpiCard label="Registros" value={kpis.totalEntries} />
       </div>
 
       <DataTable
@@ -435,17 +364,10 @@ export default function ProduccionPage() {
         data={clientFilteredEntries}
         showPeriodFilter
         defaultSorting={[{ id: "date", desc: true }]}
+        globalFilterFn={searchFilterFn}
         csvExport={{
           filename: "produccion",
-          headers: [
-            "Fecha",
-            "Proyecto",
-            "Cuadrilla",
-            "Tipología",
-            "Componente",
-            "Cantidad",
-            "Notas",
-          ],
+          headers: ["Fecha", "Proyecto", "Cuadrilla", "Tipología", "Componente", "Cantidad", "Notas"],
           rowMapper: (row) => {
             const r = row as ProductionEntry;
             return [
@@ -461,7 +383,7 @@ export default function ProduccionPage() {
         }}
         emptyIcon={<IconHammer className="size-8 text-gray-400" />}
         emptyTitle="Sin registros de producción"
-        emptyDescription="Registra la primera producción para comenzar a ver datos"
+        emptyDescription="Registra la primera producción para comenzar"
         emptyAction={
           <Button onClick={() => setWizardOpen(true)} className="cursor-pointer">
             Registrar producción
@@ -513,43 +435,26 @@ export default function ProduccionPage() {
         open={wizardOpen}
         onOpenChange={setWizardOpen}
         defaultEntryType="produccion"
-        onSuccess={handleDrawerSuccess}
+        onSuccess={handleRefresh}
       />
 
-      {/* Edit Dialog */}
       <Dialog open={!!editEntry} onOpenChange={(o) => !o && setEditEntry(null)}>
         <DialogContent className="max-w-[24rem]">
           <DialogHeader>
             <DialogTitle className="text-lg font-medium">Editar registro</DialogTitle>
-            <DialogDescription className="text-sm text-gray-500">
-              Modifica la cantidad o notas de este registro
-            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Cantidad</Label>
-              <Input
-                variant="gris"
-                type="number"
-                min={1}
-                value={editQty}
-                onChange={(e) => setEditQty(e.target.value)}
-              />
+              <Input variant="gris" type="number" min={1} value={editQty} onChange={(e) => setEditQty(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Notas</Label>
-              <Input
-                variant="gris"
-                placeholder="Notas opcionales"
-                value={editNotes}
-                onChange={(e) => setEditNotes(e.target.value)}
-              />
+              <Input variant="gris" placeholder="Notas opcionales" value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditEntry(null)} className="cursor-pointer">
-              Cancelar
-            </Button>
+            <Button variant="outline" onClick={() => setEditEntry(null)} className="cursor-pointer">Cancelar</Button>
             <Button onClick={handleEditSave} disabled={editSubmitting} className="cursor-pointer">
               {editSubmitting ? <Loader2 className="size-4 animate-spin" /> : "Guardar"}
             </Button>
@@ -557,34 +462,13 @@ export default function ProduccionPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
-      <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <DialogContent className="max-w-[24rem]">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-medium">Eliminar registro</DialogTitle>
-            <DialogDescription className="text-sm text-gray-500">
-              ¿Estás seguro? Esta acción no se puede deshacer.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeleteTarget(null)}
-              className="cursor-pointer"
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDeleteConfirm}
-              disabled={deleteSubmitting}
-              className="cursor-pointer"
-            >
-              {deleteSubmitting ? <Loader2 className="size-4 animate-spin" /> : "Eliminar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title="Eliminar registro"
+        onConfirm={handleDeleteConfirm}
+        isSubmitting={deleteSubmitting}
+      />
     </div>
   );
 }

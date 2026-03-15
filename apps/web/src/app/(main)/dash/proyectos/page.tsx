@@ -1,18 +1,15 @@
 "use client";
 
 import { DataTable } from "@/components/DataTable";
+import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import { callFunction } from "@/lib/firebase/functions";
+import { useProductStore } from "@/stores/product-store";
 import { useProjectStore } from "@/stores/project-store";
+import { useVariableStore } from "@/stores/variable-store";
 import type { Project } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@premade/ui/components/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,12 +17,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
-import { Skeleton } from "@premade/ui/components/skeleton";
 import { IconDots, IconFolderPlus } from "@tabler/icons-react";
-import { Loader2 } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { ProyectoDrawer } from "./_components/ProyectoDrawer";
 
 const STATUS_CONFIG = {
@@ -36,30 +32,20 @@ const STATUS_CONFIG = {
 
 export default function ProyectosPage() {
   const router = useRouter();
-  const { projects, loading, fetchProjects, updateProject, deleteProject } = useProjectStore();
+  const { projects, loading, fetchProjects, updateProject, deleteProject, createProject } = useProjectStore();
+  const { createProduct } = useProductStore();
+  const { createVariable } = useVariableStore();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
 
-  useEffect(() => {
-    fetchProjects();
-  }, [fetchProjects]);
+  useEffect(() => { fetchProjects(); }, [fetchProjects]);
 
-  function handleCreate() {
-    setEditingProject(null);
-    setDrawerOpen(true);
-  }
+  function handleCreate() { setEditingProject(null); setDrawerOpen(true); }
 
-  function handleEdit(project: Project) {
-    setEditingProject(project);
-    setDrawerOpen(true);
-  }
-
-  function handleToggleStatus(project: Project) {
-    const newStatus = project.status === "active" ? "paused" : "active";
-    updateProject({ id: project.id, status: newStatus });
-  }
+  const handleEdit = useCallback((project: Project) => { setEditingProject(project); setDrawerOpen(true); }, []);
+  const handleToggleStatus = useCallback((project: Project) => { updateProject({ id: project.id, status: project.status === "active" ? "paused" : "active" }); }, [updateProject]);
 
   async function handleDeleteConfirm() {
     if (!deleteTarget) return;
@@ -69,78 +55,65 @@ export default function ProyectosPage() {
     setDeleteTarget(null);
   }
 
+  const handleDuplicateProject = useCallback(async (project: Project) => {
+    toast.info("Duplicando proyecto...");
+    const newProjectId = await createProject({
+      name: `${project.name} (copia)`,
+      code: `${project.code}-copia`,
+      client: project.client,
+      totalHouses: project.totalHouses,
+      purchaseOrderQty: project.purchaseOrderQty,
+      purchaseOrderPrice: project.purchaseOrderPrice,
+      startDate: project.startDate,
+      targetEndDate: project.targetEndDate,
+    });
+    if (!newProjectId) return;
+
+    const productsResp = await callFunction<import("@premade/types").Product[]>("getProductsByProjectFn", { projectId: project.id });
+    const origProducts = productsResp.data ?? [];
+
+    for (const prod of origProducts) {
+      const newProdId = await createProduct({ projectId: newProjectId, name: prod.name, code: prod.code, quantity: prod.quantity, price: prod.price, costPerM2: prod.costPerM2 });
+      if (!newProdId) continue;
+      const varsResp = await callFunction<import("@premade/types").Variable[]>("getVariablesByProductFn", { projectId: project.id, productId: prod.id });
+      for (const v of varsResp.data ?? []) {
+        await createVariable({ projectId: newProjectId, productId: newProdId, name: v.name, code: v.code, requiredPerUnit: v.requiredPerUnit, m2: v.m2 ?? 0, price: v.price ?? 0, unit: v.unit, workTypeIds: v.workTypeIds ?? [] });
+      }
+    }
+    toast.success("Proyecto duplicado con todas sus tipologías y componentes");
+    fetchProjects();
+  }, [createProject, createProduct, createVariable, fetchProjects]);
+
   const columns = useMemo<ColumnDef<Project, unknown>[]>(
     () => [
       { accessorKey: "name", header: "Nombre" },
-      {
-        accessorKey: "code",
-        header: "Código",
-        cell: ({ row }) => <span className="text-gray-600">{row.original.code}</span>,
-      },
-      {
-        accessorKey: "client",
-        header: "Cliente",
-        cell: ({ row }) => <span className="text-gray-600">{row.original.client}</span>,
-      },
+      { accessorKey: "code", header: "Código", cell: ({ row }) => <span className="text-gray-600">{row.original.code}</span> },
+      { accessorKey: "client", header: "Cliente", cell: ({ row }) => <span className="text-gray-600">{row.original.client}</span> },
       {
         accessorKey: "status",
         header: "Estado",
-        cell: ({ row }) => {
-          const status = STATUS_CONFIG[row.original.status] ?? STATUS_CONFIG.active;
-          return <Badge variant={status.variant}>{status.label}</Badge>;
-        },
+        cell: ({ row }) => { const s = STATUS_CONFIG[row.original.status] ?? STATUS_CONFIG.active; return <Badge variant={s.variant}>{s.label}</Badge>; },
       },
-      {
-        accessorKey: "totalHouses",
-        header: "Casas",
-      },
+      { accessorKey: "totalHouses", header: "Casas" },
       {
         id: "actions",
-        header: () => <span className="text-right block">Acciones</span>,
+        header: "",
         cell: ({ row }) => {
           const project = row.original;
           return (
             <div className="text-right">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 cursor-pointer"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <IconDots className="size-4 text-gray-500" />
+                  <Button variant="ghost" size="icon" className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity" aria-label="Acciones" onClick={(e) => e.stopPropagation()}>
+                    <IconDots className="size-4 text-gray-400" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    className="cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleEdit(project);
-                    }}
-                  >
-                    Editar
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleToggleStatus(project);
-                    }}
-                  >
-                    {project.status === "active" ? "Pausar" : "Activar"}
-                  </DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer" onClick={(e) => { e.stopPropagation(); handleEdit(project); }}>Editar</DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer" onClick={(e) => { e.stopPropagation(); handleDuplicateProject(project); }}>Duplicar</DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer" onClick={(e) => { e.stopPropagation(); handleToggleStatus(project); }}>{project.status === "active" ? "Pausar" : "Activar"}</DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="cursor-pointer text-red-600 focus:text-red-600"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeleteTarget(project);
-                    }}
-                  >
-                    🗑 Eliminar
-                  </DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer text-red-600 focus:text-red-600" onClick={(e) => { e.stopPropagation(); setDeleteTarget(project); }}>Eliminar</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -149,32 +122,16 @@ export default function ProyectosPage() {
         enableSorting: false,
       },
     ],
-    []
+    [handleEdit, handleToggleStatus, handleDuplicateProject],
   );
 
-  if (loading) {
-    return (
-      <div>
-        <div className="flex items-center justify-between mb-6">
-          <Skeleton className="h-8 w-40" />
-          <Skeleton className="h-9 w-36" />
-        </div>
-        <div className="space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={`sk-${i}`} className="h-12 w-full" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton showTitle showAction />;
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-medium tracking-tight">Proyectos</h1>
-        <Button onClick={handleCreate} className="cursor-pointer">
-          + Crear proyecto
-        </Button>
+        <Button onClick={handleCreate} className="cursor-pointer">+ Crear proyecto</Button>
       </div>
 
       <DataTable
@@ -184,49 +141,25 @@ export default function ProyectosPage() {
         csvExport={{
           filename: "proyectos",
           headers: ["Nombre", "Código", "Cliente", "Estado", "Casas"],
-          rowMapper: (row) => {
-            const p = row as Project;
-            return [
-              p.name,
-              p.code,
-              p.client,
-              STATUS_CONFIG[p.status]?.label ?? p.status,
-              String(p.totalHouses),
-            ];
-          },
+          rowMapper: (row) => { const p = row as Project; return [p.name, p.code, p.client, STATUS_CONFIG[p.status]?.label ?? p.status, String(p.totalHouses)]; },
         }}
         onRowClick={(project) => router.push(`/dash/proyectos/${project.id}`)}
         emptyIcon={<IconFolderPlus className="size-8 text-gray-400" />}
         emptyTitle="Sin proyectos"
         emptyDescription="Crea tu primer proyecto para comenzar a registrar producción"
-        emptyAction={
-          <Button onClick={handleCreate} className="cursor-pointer">
-            Crear proyecto
-          </Button>
-        }
+        emptyAction={<Button onClick={handleCreate} className="cursor-pointer">Crear proyecto</Button>}
       />
 
       <ProyectoDrawer open={drawerOpen} onOpenChange={setDrawerOpen} project={editingProject} />
 
-      {/* Delete Confirmation */}
-      <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <DialogContent className="max-w-[24rem]">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-medium">Eliminar proyecto</DialogTitle>
-            <DialogDescription className="text-sm text-gray-500">
-              ¿Eliminar <span className="font-medium text-gray-900">{deleteTarget?.name}</span>? Se borrarán todas las tipologías, producción y despachos asociados. Esta acción no se puede deshacer.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)} className="cursor-pointer">
-              Cancelar
-            </Button>
-            <Button variant="destructive" onClick={handleDeleteConfirm} disabled={deleteSubmitting} className="cursor-pointer">
-              {deleteSubmitting ? <Loader2 className="size-4 animate-spin" /> : "Eliminar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title="Eliminar proyecto"
+        description={`¿Eliminar ${deleteTarget?.name}? Se borrarán todas las tipologías, producción y despachos asociados. Esta acción no se puede deshacer.`}
+        onConfirm={handleDeleteConfirm}
+        isSubmitting={deleteSubmitting}
+      />
     </div>
   );
 }

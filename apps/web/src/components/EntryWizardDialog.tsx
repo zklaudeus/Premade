@@ -25,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@premade/ui/components/select";
-import { IconArrowLeft, IconBox, IconHome } from "@tabler/icons-react";
+import { IconArrowLeft, IconBox, IconHome, IconPlus } from "@tabler/icons-react";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -61,7 +61,7 @@ export function EntryWizardDialog({
   const { projects } = useProjectStore();
   const { products, fetchProducts } = useProductStore();
   const { variables, fetchVariables } = useVariableStore();
-  const { crews } = useCrewStore();
+  const { crews, createCrew } = useCrewStore();
   const { bulkCreateEntries: bulkCreateProduction } = useProductionStore();
   const { bulkCreateEntries: bulkCreateDispatch } = useDispatchStore();
 
@@ -81,6 +81,8 @@ export function EntryWizardDialog({
   const [guideNumber, setGuideNumber] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stockMap, setStockMap] = useState<Map<string, number>>(new Map());
+  const [newCrewName, setNewCrewName] = useState("");
+  const [creatingCrew, setCreatingCrew] = useState(false);
 
   const dateStr = defaultDate
     ? format(defaultDate, "yyyy-MM-dd")
@@ -177,6 +179,22 @@ export function EntryWizardDialog({
     }
   }
 
+  async function handleCreateCrew() {
+    const trimmed = newCrewName.trim();
+    if (!trimmed || creatingCrew) return;
+    setCreatingCrew(true);
+    const success = await createCrew({ name: trimmed });
+    setCreatingCrew(false);
+    if (success) {
+      setNewCrewName("");
+      // Auto-select newly created crew
+      const { crews: updated } = useCrewStore.getState();
+      const created = updated.find((c) => c.name === trimmed);
+      if (created) setCrewId(created.id);
+      toast.success("Cuadrilla creada");
+    }
+  }
+
   function selectType(type: EntryType) {
     setEntryType(type);
     if (type === "despacho") {
@@ -231,7 +249,7 @@ export function EntryWizardDialog({
     } else if (dispatchMode === "complete") {
       // Casa completa — send houses count, backend calculates panels
       if (housesParsed <= 0) {
-        toast.error("Ingresa la cantidad de casas");
+        toast.error("Ingresa la cantidad de tipologías");
         setIsSubmitting(false);
         return;
       }
@@ -288,7 +306,7 @@ export function EntryWizardDialog({
         return entryType === "produccion" ? "Producción" : "Despacho";
       case "quantities":
         if (entryType === "despacho" && dispatchMode === "complete") {
-          return `Casas — ${selectedProject?.name ?? ""}`;
+          return `Tipologías — ${selectedProject?.name ?? ""}`;
         }
         return `Cantidades — ${selectedProject?.name ?? ""}`;
     }
@@ -351,7 +369,7 @@ export function EntryWizardDialog({
               >
                 <IconHome className="size-8 text-gray-500" />
                 <div className="text-center">
-                  <span className="text-sm font-medium block">Casa completa</span>
+                  <span className="text-sm font-medium block">Tipología completa</span>
                   <span className="text-xs text-gray-400 mt-1 block">
                     Calcula componentes automáticamente
                   </span>
@@ -415,20 +433,51 @@ export function EntryWizardDialog({
               {entryType === "produccion" && projectId && (
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
-                  <Select value={crewId} onValueChange={setCrewId}>
-                    <SelectTrigger variant="gris">
-                      <SelectValue placeholder="Seleccionar cuadrilla" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {crews
-                        .filter((c) => c.status === "active")
-                        .map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                    </SelectContent>
-                  </Select>
+                  {crews.filter((c) => c.status === "active").length === 0 ? (
+                    <div className="flex items-center gap-2">
+                      <Input
+                        variant="gris"
+                        placeholder="Nombre de la cuadrilla"
+                        value={newCrewName}
+                        onChange={(e) => setNewCrewName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleCreateCrew();
+                          }
+                        }}
+                        disabled={creatingCrew}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleCreateCrew}
+                        disabled={creatingCrew || !newCrewName.trim()}
+                        className="cursor-pointer shrink-0"
+                      >
+                        {creatingCrew ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                          <><IconPlus className="size-4" /> Crear</>
+                        )}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Select value={crewId} onValueChange={setCrewId}>
+                      <SelectTrigger variant="gris">
+                        <SelectValue placeholder="Seleccionar cuadrilla" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {crews
+                          .filter((c) => c.status === "active")
+                          .map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                 </div>
               )}
 
@@ -449,7 +498,7 @@ export function EntryWizardDialog({
               {entryType === "despacho" && dispatchMode === "complete" && (
                 <>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-medium text-gray-600">Cantidad de casas</Label>
+                    <Label className="text-xs font-medium text-gray-600">Cantidad de tipologías</Label>
                     <Input
                       variant="gris"
                       type="number"
@@ -465,7 +514,7 @@ export function EntryWizardDialog({
                     <div className="space-y-2">
                       <p className="text-xs font-medium text-gray-500">
                         Componentes a despachar ({housesParsed}{" "}
-                        {housesParsed === 1 ? "casa" : "casas"})
+                        {housesParsed === 1 ? "tipología" : "tipologías"})
                       </p>
                       <div className="bg-gris rounded-xl p-3 space-y-1.5">
                         {completePreview.map((item) => {

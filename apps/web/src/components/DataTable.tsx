@@ -16,6 +16,7 @@ import {
 import { IconChevronLeft, IconChevronRight, IconDownload, IconSearch } from "@tabler/icons-react";
 import {
   type ColumnDef,
+  type FilterFn,
   type SortingState,
   flexRender,
   getCoreRowModel,
@@ -68,6 +69,8 @@ export interface DataTableProps<T> {
   defaultSorting?: SortingState;
   /** Extra toolbar elements (rendered before search) */
   toolbar?: React.ReactNode;
+  /** Custom global filter function for searching resolved values */
+  globalFilterFn?: FilterFn<T>;
 }
 
 // ─── Component ──────────────────────────────────────────────
@@ -87,6 +90,7 @@ export function DataTable<T>({
   emptyAction,
   defaultSorting = [],
   toolbar,
+  globalFilterFn,
 }: DataTableProps<T>) {
   const [period, setPeriod] = useState<AnalyticsPeriod>("all");
   const [globalFilter, setGlobalFilter] = useState("");
@@ -109,6 +113,7 @@ export function DataTable<T>({
     onSortingChange: setSorting,
     onGlobalFilterChange: setGlobalFilter,
     onPaginationChange: setPagination,
+    globalFilterFn: globalFilterFn as FilterFn<T> | undefined,
     getCoreRowModel: coreRM as ReturnType<typeof getCoreRowModel<T>>,
     getFilteredRowModel: filteredRM as ReturnType<typeof getFilteredRowModel<T>>,
     getSortedRowModel: sortedRM as ReturnType<typeof getSortedRowModel<T>>,

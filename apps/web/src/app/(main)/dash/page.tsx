@@ -1,8 +1,10 @@
 "use client";
 
 import { Calendar, type DayActivity } from "@/components/Calendar";
+import { ChartTooltip } from "@/components/ChartTooltip";
 import { DayDetailDialog } from "@/components/DayDetailDialog";
 import { EntryWizardDialog } from "@/components/EntryWizardDialog";
+import { KpiCard } from "@/components/KpiCard";
 import { type AnalyticsPeriod, PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
 import { PAGE_SIZE, TablePagination } from "@/components/TablePagination";
 import { exportToCsv } from "@/lib/csv-export";
@@ -44,6 +46,7 @@ import { IconChartArea, IconDots, IconDownload, IconPlus, IconTable } from "@tab
 import { format } from "date-fns";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   CrewProductionChart,
@@ -62,37 +65,11 @@ import { DeleteCuadrillaDialog } from "./_components/DeleteCuadrillaDialog";
 import { DeleteWorkTypeDialog } from "./_components/DeleteWorkTypeDialog";
 import { WorkTypeDialog } from "./_components/WorkTypeDialog";
 
-// ─── KPI Card ───────────────────────────────────────────────
-
-function KpiCard({
-  label,
-  value,
-  subtitle,
-  onClick,
-}: {
-  label: string;
-  value: number | string;
-  subtitle?: string;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-xl border border-gray-200 p-4 text-left transition-colors ${onClick ? "hover:bg-gray-50 cursor-pointer" : ""}`}
-    >
-      <p className="text-sm text-gray-500 font-medium">{label}</p>
-      <p className="text-2xl font-medium mt-1">{value}</p>
-      {subtitle && <p className="text-xs text-gray-400 font-medium mt-0.5">{subtitle}</p>}
-    </button>
-  );
-}
-
 // ─── Main Page ──────────────────────────────────────────────
 
 export default function DashPage() {
   const { projects, loading: projectsLoading, fetchProjects } = useProjectStore();
-  const { crews, loading: crewsLoading, fetchCrews } = useCrewStore();
+  const { crews, loading: crewsLoading, fetchCrews, createCrew } = useCrewStore();
   const {
     workTypes,
     loading: workTypesLoading,
@@ -420,6 +397,25 @@ export default function DashPage() {
     }
     return map;
   }, [filteredProdKpi, varWorkTypeMapEffective]);
+
+  // m² by work type
+  const m2ByWorkType = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of filteredProdKpi) {
+      const m2 = varM2Map.get(e.variableId) ?? 0;
+      if (m2 === 0) continue;
+      const workTypeIds = varWorkTypeMapEffective.get(e.variableId) ?? [];
+      if (workTypeIds.length === 0) {
+        const key = e.workTypeId || "sin-tipo";
+        map.set(key, (map.get(key) ?? 0) + e.quantity * m2);
+      } else {
+        for (const wtId of workTypeIds) {
+          map.set(wtId, (map.get(wtId) ?? 0) + e.quantity * m2);
+        }
+      }
+    }
+    return map;
+  }, [filteredProdKpi, varWorkTypeMapEffective, varM2Map]);
 
   // ─── Casas fabricadas por proyecto / tipología ───────────────
   // For each product: casas = min across variables of floor(produced / requiredPerUnit)
@@ -886,7 +882,7 @@ export default function DashPage() {
                   <div>
                     <div className="flex items-center justify-center mb-2">
                       <p className="text-lg font-medium text-black">
-                        Produccion / Objetivo -
+                        Tipologías fabricadas -
                         <span className="ml-2 text-gray-900">
                           {totalCasasFabricadas} / {totalCasasObjetivo}
                         </span>
@@ -920,31 +916,7 @@ export default function DashPage() {
                               axisLine={false}
                               width={140}
                             />
-                            <Tooltip
-                              content={({ active, payload, label }) => {
-                                if (!active || !payload || payload.length === 0) return null;
-                                return (
-                                  <div className="bg-white border border-gray-100 rounded-lg shadow-lg px-3 py-2">
-                                    <p className="text-xs font-medium text-gray-700 mb-1">
-                                      {label}
-                                    </p>
-                                    {payload.map((entry) => (
-                                      <div
-                                        key={entry.name}
-                                        className="flex items-center gap-2 text-xs font-medium"
-                                      >
-                                        <span
-                                          className="w-1.5 h-1.5 rounded-full"
-                                          style={{ backgroundColor: entry.color }}
-                                        />
-                                        <span className="text-gray-500">{entry.name}</span>
-                                        <span className="text-gray-900 ml-auto">{entry.value}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                );
-                              }}
-                            />
+                            <Tooltip content={<ChartTooltip />} />
                             <Bar
                               dataKey="fabricadas"
                               fill="#333"
@@ -1247,6 +1219,10 @@ export default function DashPage() {
                   setDeletingCrew(crew as Crew);
                   setDeleteDialogOpen(true);
                 }}
+                onDuplicateCrew={async (crew) => {
+                  await createCrew({ name: `${crew.name} (copia)` });
+                  toast.success("Cuadrilla duplicada");
+                }}
               />
               <button
                 type="button"
@@ -1275,6 +1251,7 @@ export default function DashPage() {
             <div className="space-y-2 mb-3 max-w-lg mx-auto">
               {effectiveWorkTypes.map((wt) => {
                 const qty = prodByWorkType.get(wt.id) ?? 0;
+                const m2 = Math.round((m2ByWorkType.get(wt.id) ?? 0) * 10) / 10;
                 const isEditingRate = editingRateId === wt.id;
 
                 async function handleSaveRate() {
@@ -1299,7 +1276,7 @@ export default function DashPage() {
                         <span className="text-sm font-medium text-gray-800">{wt.name}</span>
                         {qty > 0 && (
                           <span className="text-xs font-medium text-gray-400">
-                            {qty} componentes producidos
+                            {qty} componentes{m2 > 0 ? ` · ${m2.toLocaleString("es-CL")} m²` : ""}
                           </span>
                         )}
                       </div>
@@ -1423,51 +1400,60 @@ export default function DashPage() {
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <KpiCard
+              variant="border"
               label="Proyectos"
               value={effectiveProjects.length}
               subtitle={`${activeProjects.length} activos`}
               onClick={() => openAnalytics("projects")}
             />
             <KpiCard
+              variant="border"
               label="Componentes fabricados"
               value={totalProd}
               subtitle={totalM2Prod > 0 ? `${totalM2Prod.toFixed(1)} m²` : "componentes"}
               onClick={() => openAnalytics("production")}
             />
             <KpiCard
+              variant="border"
               label="Componentes despachados"
               value={totalDisp}
               subtitle={totalM2Disp > 0 ? `${totalM2Disp.toFixed(1)} m²` : "componentes"}
             />
             <KpiCard
+              variant="border"
               label="Stock"
               value={totalProd - totalDisp}
               subtitle="Fabricado − despachado"
             />
             <KpiCard
+              variant="border"
               label="Tipologías"
               value={flatProducts.length}
               subtitle={`Objetivo: ${totalObjective} unidades`}
               onClick={() => openAnalytics("products")}
             />
             <KpiCard
+              variant="border"
               label="Costo fabricación"
               value={formatCLP(totalFabCost)}
               subtitle="Σ costo componentes × cantidad"
             />
             <KpiCard
+              variant="border"
               label="Facturado"
               value={formatCLP(totalInvoicedValue)}
               subtitle={`${totalInvoicedQty} componentes facturados`}
             />
             <KpiCard
+              variant="border"
               label="Valor despachos"
               value={formatCLP(totalDispValue)}
               subtitle="Total despachos (con precio)"
             />
             {totalCasasObjetivo > 0 && (
               <KpiCard
-                label="Casas fabricadas"
+                variant="border"
+                label="Tipologías fabricadas"
                 value={`${totalCasasFabricadas} / ${totalCasasObjetivo}`}
                 subtitle={`${totalCasasObjetivo > 0 ? Math.round((totalCasasFabricadas / totalCasasObjetivo) * 100) : 0}% completado`}
               />

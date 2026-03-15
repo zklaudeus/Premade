@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
-import { Skeleton } from "@premade/ui/components/skeleton";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { IconDots, IconUsers } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMockData } from "@/stores/mock-store";
@@ -117,7 +117,7 @@ export default function CuadrillasPage() {
                     variant="ghost"
                     size="icon"
                     aria-label="Acciones de cuadrilla"
-                    className="size-8 cursor-pointer"
+                    className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <IconDots className="size-4 text-gray-500" />
@@ -172,21 +172,7 @@ export default function CuadrillasPage() {
     [crewProdTotals, router]
   );
 
-  if (loading) {
-    return (
-      <div>
-        <div className="flex items-center justify-between mb-6">
-          <Skeleton className="h-8 w-40" />
-          <Skeleton className="h-9 w-36" />
-        </div>
-        <div className="space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={`sk-${i}`} className="h-12 w-full" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton showTitle showAction />;
 
   return (
     <div>

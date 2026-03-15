@@ -47,6 +47,7 @@ interface CrewAnalyticsProps {
   varWorkTypeMap: Map<string, string[]>;
   onEditCrew?: (crew: { id: string; name: string }) => void;
   onDeleteCrew?: (crew: { id: string; name: string }) => void;
+  onDuplicateCrew?: (crew: { id: string; name: string }) => void;
 }
 
 interface CrewStat {
@@ -77,6 +78,7 @@ export function CrewAnalytics({
   varWorkTypeMap,
   onEditCrew,
   onDeleteCrew,
+  onDuplicateCrew,
 }: CrewAnalyticsProps) {
   const [expandedCrew, setExpandedCrew] = useState<string | null>(null);
 
@@ -261,7 +263,7 @@ export function CrewAnalytics({
               </button>
 
               {/* Edit/Delete dropdown */}
-              {(onEditCrew || onDeleteCrew) && (
+              {(onEditCrew || onDeleteCrew || onDuplicateCrew) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" aria-label="Acciones de cuadrilla" className="size-7 shrink-0 cursor-pointer">
@@ -275,6 +277,14 @@ export function CrewAnalytics({
                         onClick={() => onEditCrew({ id: crew.id, name: crew.name })}
                       >
                         Editar
+                      </DropdownMenuItem>
+                    )}
+                    {onDuplicateCrew && (
+                      <DropdownMenuItem
+                        className="cursor-pointer"
+                        onClick={() => onDuplicateCrew({ id: crew.id, name: crew.name })}
+                      >
+                        Duplicar
                       </DropdownMenuItem>
                     )}
                     {onDeleteCrew && (
@@ -315,7 +325,7 @@ export function CrewAnalytics({
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <RankingColumn title="Componentes más producidos" items={crew.topPanels} />
                   <WorkTypeRankingColumn title="Tipos de trabajo" items={crew.topWorkTypes} />
-                  <RankingColumn title="Tipologías/Casas" items={crew.topProducts} />
+                    <RankingColumn title="Tipologías" items={crew.topProducts} />
                   <RankingColumn title="Proyectos" items={crew.topProjects} />
                 </div>
 

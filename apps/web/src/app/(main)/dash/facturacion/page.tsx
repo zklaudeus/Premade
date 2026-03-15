@@ -1,6 +1,9 @@
 "use client";
 
 import { DataTable } from "@/components/DataTable";
+import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
+import { KpiCard } from "@/components/KpiCard";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { type FilterDef, TableFilters } from "@/components/TableFilters";
 import { callFunction } from "@/lib/firebase/functions";
 import { formatCLP } from "@/lib/format";
@@ -10,11 +13,9 @@ import { useProjectStore } from "@/stores/project-store";
 import type { DispatchEntry, Invoice, InvoiceStatus, Product, Variable } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
-import { Card, CardContent } from "@premade/ui/components/card";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -28,7 +29,6 @@ import {
 } from "@premade/ui/components/dropdown-menu";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
-import { Skeleton } from "@premade/ui/components/skeleton";
 import {
   Table,
   TableBody,
@@ -57,18 +57,16 @@ export default function FacturacionPage() {
   const { projects, fetchProjects } = useProjectStore();
   const { entries: dispatchEntries, fetchEntries: fetchDispatch } = useDispatchStore();
 
-  const [projectFilter, setProjectFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [projectFilter, setProjectFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [createOpen, setCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
-
   const [formNumber, setFormNumber] = useState("");
   const [selectedGuides, setSelectedGuides] = useState<Set<string>>(new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
-
   const [variableMap, setVariableMap] = useState<Record<string, { name: string; price: number }>>(
-    {}
+    {},
   );
 
   useEffect(() => {
@@ -92,8 +90,8 @@ export default function FacturacionPage() {
           callFunction<Product[]>("getProductsByProjectFn", { projectId: pid }).then((r) => ({
             projectId: pid,
             products: r.data ?? [],
-          }))
-        )
+          })),
+        ),
       );
       const varRequests: Array<{ projectId: string; productId: string }> = [];
       for (const { projectId, products } of productResults) {
@@ -101,8 +99,8 @@ export default function FacturacionPage() {
       }
       const varResults = await Promise.all(
         varRequests.map((req) =>
-          callFunction<Variable[]>("getVariablesByProductFn", req).then((r) => r.data ?? [])
-        )
+          callFunction<Variable[]>("getVariablesByProductFn", req).then((r) => r.data ?? []),
+        ),
       );
       for (const vars of varResults) {
         for (const v of vars) vMap[v.id] = { name: v.name, price: v.price ?? 0 };
@@ -117,9 +115,10 @@ export default function FacturacionPage() {
     if (dispatchEntries.length > 0) loadVariableData();
   }, [dispatchEntries.length, loadVariableData]);
 
+  // ── Uninvoiced guides ──
   const uninvoicedEntries = useMemo(
     () => dispatchEntries.filter((e) => !e.invoiced && e.guideNumber),
-    [dispatchEntries]
+    [dispatchEntries],
   );
 
   const groupedByGuide = useMemo(() => {
@@ -137,9 +136,7 @@ export default function FacturacionPage() {
     let total = 0;
     for (const [guide, entries] of groupedByGuide) {
       if (!selectedGuides.has(guide)) continue;
-      for (const e of entries) {
-        total += e.quantity * (variableMap[e.variableId]?.price ?? 0);
-      }
+      for (const e of entries) total += e.quantity * (variableMap[e.variableId]?.price ?? 0);
     }
     return total;
   }, [selectedGuides, groupedByGuide, variableMap]);
@@ -154,27 +151,18 @@ export default function FacturacionPage() {
   }
 
   function toggleAll() {
-    if (selectedGuides.size === groupedByGuide.size) {
-      setSelectedGuides(new Set());
-    } else {
-      setSelectedGuides(new Set(groupedByGuide.keys()));
-    }
+    if (selectedGuides.size === groupedByGuide.size) setSelectedGuides(new Set());
+    else setSelectedGuides(new Set(groupedByGuide.keys()));
   }
 
+  // ── CRUD ──
   async function handleCreate() {
-    if (selectedGuides.size === 0) {
-      toast.error("Selecciona al menos una guía");
-      return;
-    }
-    if (!formNumber.trim()) {
-      toast.error("Ingresa el N° de factura");
-      return;
-    }
+    if (selectedGuides.size === 0) return toast.error("Selecciona al menos una guía");
+    if (!formNumber.trim()) return toast.error("Ingresa el N° de factura");
     setIsSubmitting(true);
 
     const entryIds: string[] = [];
     let derivedProjectId = "";
-    let derivedClient = "";
     for (const [guide, entries] of groupedByGuide) {
       if (!selectedGuides.has(guide)) continue;
       for (const e of entries) {
@@ -182,29 +170,21 @@ export default function FacturacionPage() {
         if (!derivedProjectId) derivedProjectId = e.projectId;
       }
     }
-
     const proj = projects.find((p) => p.id === derivedProjectId);
-    derivedClient = proj?.client ?? proj?.name ?? "";
-
     const success = await createInvoice({
       projectId: derivedProjectId,
       invoiceNumber: formNumber.trim(),
       date: format(new Date(), "yyyy-MM-dd"),
-      clientName: derivedClient,
+      clientName: proj?.client ?? proj?.name ?? "",
       dispatchEntryIds: entryIds,
     });
-
     setIsSubmitting(false);
     if (success) {
       setCreateOpen(false);
-      resetForm();
+      setFormNumber("");
+      setSelectedGuides(new Set());
       fetchDispatch();
     }
-  }
-
-  function resetForm() {
-    setFormNumber("");
-    setSelectedGuides(new Set());
   }
 
   async function handleDelete() {
@@ -215,6 +195,7 @@ export default function FacturacionPage() {
     if (success) setDeleteTarget(null);
   }
 
+  // ── Filtered + KPIs ──
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
       if (projectFilter !== "all" && inv.projectId !== projectFilter) return false;
@@ -235,6 +216,7 @@ export default function FacturacionPage() {
     return { total, paid, pending, count: filteredInvoices.length };
   }, [filteredInvoices]);
 
+  // ── Columns ──
   const columns = useMemo<ColumnDef<Invoice, unknown>[]>(
     () => [
       {
@@ -253,16 +235,8 @@ export default function FacturacionPage() {
           }
         },
       },
-      {
-        accessorKey: "projectId",
-        header: "Proyecto",
-        cell: ({ row }) => projectMap[row.original.projectId] ?? row.original.projectId,
-      },
-      {
-        accessorKey: "clientName",
-        header: "Cliente",
-        cell: ({ row }) => row.original.clientName,
-      },
+      { accessorKey: "projectId", header: "Proyecto", cell: ({ row }) => projectMap[row.original.projectId] ?? row.original.projectId },
+      { accessorKey: "clientName", header: "Cliente" },
       {
         accessorKey: "total",
         header: "Total",
@@ -285,49 +259,24 @@ export default function FacturacionPage() {
             <div className="text-right">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Acciones de factura"
-                    className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
-                  >
+                  <Button variant="ghost" size="icon" aria-label="Acciones" className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity">
                     <IconDots className="size-4 text-gray-400" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {inv.status === "draft" && (
-                    <DropdownMenuItem
-                      className="cursor-pointer"
-                      onClick={() => updateStatus(inv.id, "sent")}
-                    >
-                      Marcar como enviada
-                    </DropdownMenuItem>
+                    <DropdownMenuItem className="cursor-pointer" onClick={() => updateStatus(inv.id, "sent")}>Marcar como enviada</DropdownMenuItem>
                   )}
                   {inv.status !== "paid" && (
-                    <DropdownMenuItem
-                      className="cursor-pointer"
-                      onClick={() => updateStatus(inv.id, "paid")}
-                    >
-                      Marcar como pagada
-                    </DropdownMenuItem>
+                    <DropdownMenuItem className="cursor-pointer" onClick={() => updateStatus(inv.id, "paid")}>Marcar como pagada</DropdownMenuItem>
                   )}
                   {inv.status === "sent" && (
-                    <DropdownMenuItem
-                      className="cursor-pointer"
-                      onClick={() => updateStatus(inv.id, "draft")}
-                    >
-                      Revertir a borrador
-                    </DropdownMenuItem>
+                    <DropdownMenuItem className="cursor-pointer" onClick={() => updateStatus(inv.id, "draft")}>Revertir a borrador</DropdownMenuItem>
                   )}
                   {inv.status !== "paid" && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="cursor-pointer text-red-600 focus:text-red-600"
-                        onClick={() => setDeleteTarget(inv)}
-                      >
-                        Eliminar
-                      </DropdownMenuItem>
+                      <DropdownMenuItem className="cursor-pointer text-red-600 focus:text-red-600" onClick={() => setDeleteTarget(inv)}>Eliminar</DropdownMenuItem>
                     </>
                   )}
                 </DropdownMenuContent>
@@ -338,29 +287,10 @@ export default function FacturacionPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, updateStatus]
+    [projectMap, updateStatus],
   );
 
-  if (loading && invoices.length === 0) {
-    return (
-      <div>
-        <div className="flex items-center justify-between mb-6">
-          <Skeleton className="h-8 w-40" />
-          <Skeleton className="h-9 w-36" />
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Card key={`sk-${i}`}>
-              <CardContent className="pt-4 space-y-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-8 w-16" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (loading && invoices.length === 0) return <PageSkeleton showTitle showAction kpiCount={4} />;
 
   return (
     <div>
@@ -373,30 +303,10 @@ export default function FacturacionPage() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium">Facturas</p>
-            <span className="text-2xl font-medium">{kpis.count}</span>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium">Total facturado</p>
-            <span className="text-2xl font-medium">{formatCLP(kpis.total)}</span>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium">Pagado</p>
-            <span className="text-2xl font-medium text-green-700">{formatCLP(kpis.paid)}</span>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium">Pendiente</p>
-            <span className="text-2xl font-medium text-amber-700">{formatCLP(kpis.pending)}</span>
-          </CardContent>
-        </Card>
+        <KpiCard label="Facturas" value={kpis.count} />
+        <KpiCard label="Total facturado" value={formatCLP(kpis.total)} />
+        <KpiCard label="Pagado" value={formatCLP(kpis.paid)} />
+        <KpiCard label="Pendiente" value={formatCLP(kpis.pending)} />
       </div>
 
       <DataTable
@@ -409,98 +319,43 @@ export default function FacturacionPage() {
           headers: ["N° Factura", "Fecha", "Proyecto", "Cliente", "Total", "Estado"],
           rowMapper: (row) => {
             const r = row as Invoice;
-            return [
-              r.invoiceNumber,
-              r.date,
-              projectMap[r.projectId] ?? r.projectId,
-              r.clientName,
-              String(r.total),
-              STATUS_CONFIG[r.status].label,
-            ];
+            return [r.invoiceNumber, r.date, projectMap[r.projectId] ?? r.projectId, r.clientName, String(r.total), STATUS_CONFIG[r.status].label];
           },
         }}
         emptyIcon={<IconFileInvoice className="size-8 text-gray-400" />}
         emptyTitle="Sin facturas"
         emptyDescription="Crea tu primera factura seleccionando guías de despacho"
-        emptyAction={
-          <Button onClick={() => setCreateOpen(true)} className="cursor-pointer">
-            Crear factura
-          </Button>
-        }
+        emptyAction={<Button onClick={() => setCreateOpen(true)} className="cursor-pointer">Crear factura</Button>}
         toolbar={
           <TableFilters
-            filters={
-              [
-                {
-                  key: "project",
-                  value: projectFilter,
-                  onChange: setProjectFilter,
-                  placeholder: "Proyecto",
-                  allLabel: "Todos los proyectos",
-                  options: projects.map((p) => ({ id: p.id, label: p.name })),
-                },
-                {
-                  key: "status",
-                  value: statusFilter,
-                  onChange: setStatusFilter,
-                  placeholder: "Estado",
-                  allLabel: "Todos los estados",
-                  options: [
-                    { id: "draft", label: "Borrador" },
-                    { id: "sent", label: "Enviada" },
-                    { id: "paid", label: "Pagada" },
-                  ],
-                },
-              ] satisfies FilterDef[]
-            }
+            filters={[
+              { key: "project", value: projectFilter, onChange: setProjectFilter, placeholder: "Proyecto", allLabel: "Todos los proyectos", options: projects.map((p) => ({ id: p.id, label: p.name })) },
+              { key: "status", value: statusFilter, onChange: setStatusFilter, placeholder: "Estado", allLabel: "Todos los estados", options: [{ id: "draft", label: "Borrador" }, { id: "sent", label: "Enviada" }, { id: "paid", label: "Pagada" }] },
+            ] satisfies FilterDef[]}
           />
         }
       />
 
       {/* Create Invoice Dialog */}
-      <Dialog
-        open={createOpen}
-        onOpenChange={(o) => {
-          setCreateOpen(o);
-          if (!o) resetForm();
-        }}
-      >
+      <Dialog open={createOpen} onOpenChange={(o) => { setCreateOpen(o); if (!o) { setFormNumber(""); setSelectedGuides(new Set()); } }}>
         <DialogContent className="max-w-[36rem] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-lg font-medium">Crear factura</DialogTitle>
-            <DialogDescription className="text-sm text-gray-500">
-              Selecciona las guías de despacho a facturar
-            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">N° Factura</Label>
-              <Input
-                variant="gris"
-                placeholder="Ej: F-001"
-                value={formNumber}
-                onChange={(e) => setFormNumber(e.target.value)}
-              />
+              <Input variant="gris" placeholder="Ej: F-001" value={formNumber} onChange={(e) => setFormNumber(e.target.value)} />
             </div>
 
             {groupedByGuide.size === 0 ? (
-              <p className="text-sm text-gray-400 py-6 text-center">
-                No hay guías de despacho pendientes de facturar
-              </p>
+              <p className="text-sm text-gray-400 py-6 text-center">No hay guías pendientes de facturar</p>
             ) : (
               <>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-gray-600">
-                    {groupedByGuide.size} guías sin facturar
-                  </span>
-                  <button
-                    type="button"
-                    onClick={toggleAll}
-                    className="text-xs font-medium text-gray-500 hover:text-gray-900 transition-colors cursor-pointer"
-                  >
-                    {selectedGuides.size === groupedByGuide.size
-                      ? "Deseleccionar todo"
-                      : "Seleccionar todo"}
+                  <span className="text-xs font-medium text-gray-600">{groupedByGuide.size} guías sin facturar</span>
+                  <button type="button" onClick={toggleAll} className="text-xs font-medium text-gray-500 hover:text-gray-900 transition-colors cursor-pointer">
+                    {selectedGuides.size === groupedByGuide.size ? "Deseleccionar todo" : "Seleccionar todo"}
                   </button>
                 </div>
                 <Table>
@@ -517,52 +372,25 @@ export default function FacturacionPage() {
                   <TableBody>
                     {[...groupedByGuide.entries()].map(([guide, entries]) => {
                       const isSelected = selectedGuides.has(guide);
-                      const total = entries.reduce(
-                        (s, e) => s + e.quantity * (variableMap[e.variableId]?.price ?? 0),
-                        0
-                      );
+                      const total = entries.reduce((s, e) => s + e.quantity * (variableMap[e.variableId]?.price ?? 0), 0);
                       const qty = entries.reduce((s, e) => s + e.quantity, 0);
-                      const projName = entries[0]?.projectId
-                        ? (projectMap[entries[0].projectId] ?? "")
-                        : "";
+                      const projName = entries[0]?.projectId ? (projectMap[entries[0].projectId] ?? "") : "";
                       return (
-                        <TableRow
-                          key={guide}
-                          className={`cursor-pointer transition-colors ${isSelected ? "bg-gray-50" : "bg-white hover:bg-gray-100/50"}`}
-                          onClick={() => toggleGuide(guide)}
-                        >
+                        <TableRow key={guide} className={`cursor-pointer transition-colors ${isSelected ? "bg-gray-50" : "bg-white hover:bg-gray-100/50"}`} onClick={() => toggleGuide(guide)}>
                           <TableCell className="w-10">
-                            <div
-                              className={`size-4 rounded border-2 transition-colors flex items-center justify-center ${isSelected ? "bg-gray-900 border-gray-900" : "border-gray-300"}`}
-                            >
+                            <div className={`size-4 rounded border-2 transition-colors flex items-center justify-center ${isSelected ? "bg-gray-900 border-gray-900" : "border-gray-300"}`}>
                               {isSelected && (
-                                <svg
-                                  className="size-3 text-white"
-                                  fill="none"
-                                  viewBox="0 0 24 24"
-                                  stroke="currentColor"
-                                  strokeWidth={3}
-                                  role="img"
-                                  aria-label="Seleccionado"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    d="M5 13l4 4L19 7"
-                                  />
+                                <svg className="size-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} role="img" aria-label="Seleccionado">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                                 </svg>
                               )}
                             </div>
                           </TableCell>
                           <TableCell className="font-medium">{guide}</TableCell>
                           <TableCell className="font-medium text-gray-600">{projName}</TableCell>
-                          <TableCell className="font-medium text-gray-600">
-                            {entries[0]?.date ?? ""}
-                          </TableCell>
+                          <TableCell className="font-medium text-gray-600">{entries[0]?.date ?? ""}</TableCell>
                           <TableCell className="font-medium text-right">{qty}</TableCell>
-                          <TableCell className="font-medium text-right">
-                            {formatCLP(total)}
-                          </TableCell>
+                          <TableCell className="font-medium text-right">{formatCLP(total)}</TableCell>
                         </TableRow>
                       );
                     })}
@@ -573,65 +401,28 @@ export default function FacturacionPage() {
 
             {selectedGuides.size > 0 && (
               <div className="bg-gris rounded-xl p-3 flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-600">
-                  {selectedGuides.size} guías seleccionadas
-                </span>
+                <span className="text-sm font-medium text-gray-600">{selectedGuides.size} guías seleccionadas</span>
                 <span className="text-lg font-medium">{formatCLP(selectedTotal)}</span>
               </div>
             )}
           </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setCreateOpen(false);
-                resetForm();
-              }}
-              className="cursor-pointer"
-            >
-              Cancelar
-            </Button>
-            <Button
-              onClick={handleCreate}
-              disabled={isSubmitting || selectedGuides.size === 0 || !formNumber.trim()}
-              className="cursor-pointer"
-            >
+            <Button variant="outline" onClick={() => { setCreateOpen(false); setFormNumber(""); setSelectedGuides(new Set()); }} className="cursor-pointer">Cancelar</Button>
+            <Button onClick={handleCreate} disabled={isSubmitting || selectedGuides.size === 0 || !formNumber.trim()} className="cursor-pointer">
               {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : "Crear factura"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
-      <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <DialogContent className="max-w-[24rem]">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-medium">Eliminar factura</DialogTitle>
-            <DialogDescription className="text-sm text-gray-500">
-              ¿Eliminar la factura{" "}
-              <span className="font-medium text-gray-900">{deleteTarget?.invoiceNumber}</span>?
-              Esta acción no se puede deshacer.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeleteTarget(null)}
-              className="cursor-pointer"
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDelete}
-              disabled={deleteSubmitting}
-              className="cursor-pointer"
-            >
-              {deleteSubmitting ? <Loader2 className="size-4 animate-spin" /> : "Eliminar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title="Eliminar factura"
+        description={`¿Eliminar la factura ${deleteTarget?.invoiceNumber}? Esta acción no se puede deshacer.`}
+        onConfirm={handleDelete}
+        isSubmitting={deleteSubmitting}
+      />
     </div>
   );
 }
