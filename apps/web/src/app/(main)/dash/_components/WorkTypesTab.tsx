@@ -71,7 +71,7 @@ export function WorkTypesTab({
                   {isEditing ? (
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-medium text-gray-500">$</span>
-                      <Input variant="gris" type="number" min={1} step="any" className="w-24 h-8 text-sm"
+                      <Input variant="gris" type="number" min={1} step="any" className="w-24 text-sm"
                         value={editingRateValue} onChange={(e) => setEditingRateValue(e.target.value)}
                         onKeyDown={(e) => { if (e.key === "Enter") handleSaveRate(wt); if (e.key === "Escape") setEditingRateId(null); }}
                         onBlur={() => handleSaveRate(wt)} disabled={savingRate} autoFocus />

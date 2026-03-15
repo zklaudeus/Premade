@@ -554,20 +554,22 @@ export function EntryWizardDialog({
 
               {/* Production or Componentes mode — editable rows */}
               {(entryType === "produccion" || dispatchMode === "panels") && (
-                <div className="space-y-2 max-h-[20rem] overflow-y-auto hide-scrollbar">
+                <div className="divide-y divide-gray-100 max-h-[20rem] overflow-y-auto hide-scrollbar px-1">
                   {rows.map((row) => {
                     const stock =
                       entryType === "despacho" ? (stockMap.get(row.variableId) ?? 0) : null;
                     const qty = Number.parseInt(row.quantity, 10) || 0;
                     const overStock = stock !== null && qty > stock;
                     return (
-                      <div key={row.variableId} className="flex items-center gap-3">
-                        <span className="text-sm font-medium text-gray-700 w-20 shrink-0">
-                          {row.variableCode}
-                        </span>
-                        <span className="text-sm font-medium text-gray-500 flex-1 truncate">
-                          {row.variableName}
-                        </span>
+                      <div key={row.variableId} className="flex items-center gap-3 py-2.5">
+                        <div className="flex flex-col min-w-0 flex-1">
+                          <span className="text-sm font-medium text-gray-800 truncate">
+                            {row.variableName}
+                          </span>
+                          <span className="text-xs font-medium text-gray-400">
+                            {row.variableCode}
+                          </span>
+                        </div>
                         {stock !== null && (
                           <span
                             className={`text-xs font-medium shrink-0 ${overStock ? "text-red-500" : "text-gray-400"}`}
@@ -582,7 +584,7 @@ export function EntryWizardDialog({
                           placeholder="0"
                           value={row.quantity}
                           onChange={(e) => updateQuantity(row.variableId, e.target.value)}
-                          className="w-20 text-center"
+                          className="w-20 text-center shrink-0"
                         />
                       </div>
                     );
