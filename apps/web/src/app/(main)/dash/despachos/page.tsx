@@ -5,7 +5,7 @@ import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { EntryWizardDialog } from "@/components/EntryWizardDialog";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import { type FilterDef, TableFilters } from "@/components/TableFilters";
+import type { FilterDef } from "@/components/FilterDropdown";
 import { formatDateShort } from "@/lib/format";
 import { useProductVariableMaps } from "@/lib/hooks/useProductVariableMaps";
 import { useMockData } from "@/stores/mock-store";
@@ -30,6 +30,7 @@ import {
 } from "@premade/ui/components/dropdown-menu";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
+import { TooltipProvider } from "@premade/ui/components/tooltip";
 import { IconDots, IconTruck } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { format, isAfter, parseISO, startOfWeek } from "date-fns";
@@ -370,11 +371,13 @@ export default function DespachosPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-        <KpiCard label="Hoy" value={kpis.todayTotal} />
-        <KpiCard label="Esta semana" value={kpis.weekTotal} />
-        <KpiCard label="Total acumulado" value={kpis.allTotal} />
-      </div>
+      <TooltipProvider delayDuration={200}>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-1 mb-6">
+          <KpiCard label="Hoy" value={kpis.todayTotal} tooltip="Componentes despachados hoy" />
+          <KpiCard label="Esta semana" value={kpis.weekTotal} tooltip="Componentes despachados esta semana" />
+          <KpiCard label="Total acumulado" value={kpis.allTotal} tooltip="Despachos totales acumulados" />
+        </div>
+      </TooltipProvider>
 
       <DataTable
         columns={columns}
@@ -382,23 +385,6 @@ export default function DespachosPage() {
         showPeriodFilter
         defaultSorting={[{ id: "date", desc: true }]}
         globalFilterFn={searchFilterFn}
-        csvExport={{
-          filename: "despachos",
-          headers: ["Fecha", "Proyecto", "Tipología", "Componente", "Cantidad", "Destino", "N° Guía", "Facturado"],
-          rowMapper: (row) => {
-            const r = row as DispatchEntry;
-            return [
-              r.date,
-              projectMap[r.projectId] ?? r.projectId,
-              effectiveProductMap[r.productId] ?? r.productId,
-              effectiveVariableMap[r.variableId] ?? r.variableId,
-              String(r.quantity),
-              r.destination ?? "",
-              r.guideNumber ?? "",
-              r.invoiced ? "Sí" : "No",
-            ];
-          },
-        }}
         emptyIcon={<IconTruck className="size-8 text-gray-400" />}
         emptyTitle="Sin registros de despacho"
         emptyDescription="Registra el primer despacho para comenzar"
@@ -407,37 +393,33 @@ export default function DespachosPage() {
             Registrar despacho
           </Button>
         }
-        toolbar={
-          <TableFilters
-            filters={
-              [
-                {
-                  key: "project",
-                  value: projectFilter,
-                  onChange: handleProjectFilterChange,
-                  placeholder: "Proyecto",
-                  allLabel: "Todos los proyectos",
-                  options: effectiveProjects.map((p) => ({ id: p.id, label: p.name })),
-                },
-                {
-                  key: "product",
-                  value: productFilter,
-                  onChange: handleProductFilterChange,
-                  placeholder: "Tipología",
-                  allLabel: "Todas las tipologías",
-                  options: productOptions,
-                },
-                {
-                  key: "variable",
-                  value: variableFilter,
-                  onChange: setVariableFilter,
-                  placeholder: "Componente",
-                  allLabel: "Todos los componentes",
-                  options: variableOptions,
-                },
-              ] satisfies FilterDef[]
-            }
-          />
+        filters={
+          [
+            {
+              key: "project",
+              value: projectFilter,
+              onChange: handleProjectFilterChange,
+              placeholder: "Proyecto",
+              allLabel: "Todos los proyectos",
+              options: effectiveProjects.map((p) => ({ id: p.id, label: p.name })),
+            },
+            {
+              key: "product",
+              value: productFilter,
+              onChange: handleProductFilterChange,
+              placeholder: "Tipología",
+              allLabel: "Todas las tipologías",
+              options: productOptions,
+            },
+            {
+              key: "variable",
+              value: variableFilter,
+              onChange: setVariableFilter,
+              placeholder: "Componente",
+              allLabel: "Todos los componentes",
+              options: variableOptions,
+            },
+          ] satisfies FilterDef[]
         }
       />
 

@@ -138,11 +138,6 @@ export default function ProyectosPage() {
         columns={columns}
         data={projects}
         showPeriodFilter={false}
-        csvExport={{
-          filename: "proyectos",
-          headers: ["Nombre", "Código", "Cliente", "Estado", "Casas"],
-          rowMapper: (row) => { const p = row as Project; return [p.name, p.code, p.client, STATUS_CONFIG[p.status]?.label ?? p.status, String(p.totalHouses)]; },
-        }}
         onRowClick={(project) => router.push(`/dash/proyectos/${project.id}`)}
         emptyIcon={<IconFolderPlus className="size-8 text-gray-400" />}
         emptyTitle="Sin proyectos"

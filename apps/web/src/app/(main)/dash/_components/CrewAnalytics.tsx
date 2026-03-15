@@ -408,7 +408,7 @@ export function CrewAnalytics({
                   <p className="text-xs font-medium text-gray-500 mb-2">Historial por fecha</p>
                   <Table>
                     <TableHeader>
-                      <TableRow className="bg-gris rounded-xl">
+                      <TableRow className="bg-gris rounded-t-2xl">
                         <TableHead>Fecha</TableHead>
                         <TableHead className="text-right">Cantidad</TableHead>
                         {crew.totalPayment > 0 && (

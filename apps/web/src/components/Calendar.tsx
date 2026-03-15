@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@premade/ui/lib/utils";
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { IconBuildingFactory2, IconChevronLeft, IconChevronRight, IconTruckDelivery } from "@tabler/icons-react";
 import {
   addMonths,
   eachDayOfInterval,
@@ -16,7 +16,7 @@ import {
   subMonths,
 } from "date-fns";
 import { es } from "date-fns/locale";
-import Image from "next/image";
+
 import { useState } from "react";
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -27,7 +27,7 @@ export interface DayActivity {
 }
 
 interface CalendarProps {
-  onDayClick?: (date: Date) => void;
+  onDayClick?: (date: Date, originRect: DOMRect) => void;
   /** Dates that have activity (production/dispatch) — shown as dots */
   activityDates?: Set<string>;
   /** Per-day production/dispatch counts for icon display */
@@ -58,9 +58,10 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
     setSelectedDate(new Date());
   }
 
-  function handleDayClick(day: Date) {
+  function handleDayClick(day: Date, e: React.MouseEvent<HTMLButtonElement>) {
     setSelectedDate(day);
-    onDayClick?.(day);
+    const rect = e.currentTarget.getBoundingClientRect();
+    onDayClick?.(day, rect);
   }
 
   const monthLabel = format(currentMonth, "MMMM yyyy", { locale: es });
@@ -68,7 +69,7 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
   const monthLabelFormatted = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
 
   return (
-    <div className="w-full mx-auto p-14">
+    <div className="w-full mx-auto p-14 py-8">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-medium">{monthLabelFormatted}</h3>
@@ -124,58 +125,38 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
               <button
                 key={dateKey}
                 type="button"
-                onClick={() => handleDayClick(day)}
+                onClick={(e) => handleDayClick(day, e)}
                 className={cn(
-                  "relative h-16 md:h-20 border-t border-r border-gray-100 p-1.5 text-right transition-colors cursor-pointer",
+                  "relative h-16 md:h-20 border-t border-r border-gray-100 p-1.5 transition-colors cursor-pointer",
                   "hover:bg-blue-50/50",
                   !inMonth && "bg-gray-50/50",
                   selected && "bg-blue-50 ring-1 ring-inset ring-blue-200",
                   "last:border-r-0 [&:nth-child(7n)]:border-r-0"
                 )}
               >
-                <span
-                  className={cn(
-                    "text-sm font-medium",
-                    !inMonth && "text-gray-300",
-                    inMonth && "text-gray-700",
-                    today && "text-blue-600 font-bold",
-                    selected && "text-blue-700"
-                  )}
-                >
-                  {format(day, "d")}
-                </span>
-                {hasActivity && inMonth && dayAct && (
-                  <div className="absolute bottom-2 left-2 flex flex-col items-center justify-center gap-1.5">
-                    {dayAct.production > 0 && (
-                      <div className="flex items-center gap-0.5">
-                        <Image
-                          src="/produccion.png"
-                          alt="Producción"
-                          width={16}
-                          height={16}
-                          className="shrink-0"
-                        />
-                        <span className="text-[10px] font-medium text-gray-500">
-                          {dayAct.production}
-                        </span>
-                      </div>
+                <div className="flex flex-col items-center justify-between h-full py-1">
+                  {/* Icons row — fixed height so day number stays in same position */}
+                  <div className="flex items-center justify-center gap-1 h-5">
+                    {(dayAct?.production ?? 0) > 0 && (
+                      <IconBuildingFactory2 className="size-4 text-purple-500" strokeWidth={1.8} />
                     )}
-                    {dayAct.dispatch > 0 && (
-                      <div className="flex items-center gap-0.5">
-                        <Image
-                          src="/despacho.png"
-                          alt="Despacho"
-                          width={16}
-                          height={16}
-                          className="shrink-0"
-                        />
-                        <span className="text-[10px] font-medium text-gray-500">
-                          {dayAct.dispatch}
-                        </span>
-                      </div>
+                    {(dayAct?.dispatch ?? 0) > 0 && (
+                      <IconTruckDelivery className="size-4 text-sky-500" strokeWidth={1.8} />
                     )}
                   </div>
-                )}
+                  {/* Day number — always at the bottom */}
+                  <span
+                    className={cn(
+                      "text-sm font-medium",
+                      !inMonth && "text-gray-300",
+                      inMonth && "text-gray-700",
+                      today && "text-blue-600 font-bold",
+                      selected && "text-blue-700"
+                    )}
+                  >
+                    {format(day, "d")}
+                  </span>
+                </div>
               </button>
             );
           })}

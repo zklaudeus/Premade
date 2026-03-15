@@ -9,6 +9,7 @@ import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
 import type { Variable } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
+import { TooltipProvider } from "@premade/ui/components/tooltip";
 import { Button } from "@premade/ui/components/button";
 import {
   DropdownMenu,
@@ -109,13 +110,14 @@ export default function ProductDetailPage() {
         <Badge variant={product.status === "active" ? "default" : "secondary"}>{product.status === "active" ? "Activo" : "Completado"}</Badge>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KpiCard label="Código" value={product.code} />
-        <KpiCard label="Cantidad" value={product.quantity} />
-        <KpiCard label="Componentes" value={totalVariables} />
-        <KpiCard label="Valor total" value={formatCLP(valorTotal)} />
-      </div>
+      <TooltipProvider delayDuration={200}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
+          <KpiCard label="Código" value={product.code} tooltip="Código de la tipología" />
+          <KpiCard label="Cantidad" value={product.quantity} tooltip="Cantidad objetivo de unidades" />
+          <KpiCard label="Componentes" value={totalVariables} tooltip="Número de componentes definidos" />
+          <KpiCard label="Valor total" value={formatCLP(valorTotal)} tooltip="Valor estimado total (precio × cantidad)" />
+        </div>
+      </TooltipProvider>
 
       {/* Variables section */}
       <div className="space-y-4">
@@ -136,7 +138,7 @@ export default function ProductDetailPage() {
         ) : (
           <Table>
             <TableHeader>
-              <TableRow className="bg-gris rounded-xl">
+              <TableRow className="bg-gris rounded-t-2xl">
                 <TableHead>Componente</TableHead>
                 <TableHead>Código</TableHead>
                 <TableHead>Req/unidad</TableHead>

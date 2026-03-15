@@ -1,10 +1,10 @@
 "use client";
 
-import { ChartTooltip } from "@/components/ChartTooltip";
+import type { FilterDef } from "@/components/FilterDropdown";
+import { FilterDropdown, FilterTags } from "@/components/FilterDropdown";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { KpiCard } from "@/components/KpiCard";
 import { type AnalyticsPeriod, PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
-import { exportToCsv } from "@/lib/csv-export";
 import { callFunction } from "@/lib/firebase/functions";
 import { formatCLP } from "@/lib/format";
 import { useDispatchStore } from "@/stores/dispatch-store";
@@ -22,13 +22,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@premade/ui/components/select";
 import { Separator } from "@premade/ui/components/separator";
 import { Skeleton } from "@premade/ui/components/skeleton";
 import {
@@ -45,15 +38,12 @@ import {
   IconBox,
   IconChevronDown,
   IconDots,
-  IconDownload,
   IconPencil,
 } from "@tabler/icons-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
-import { ProductionDispatchChart } from "../../_components/ActivityCharts";
 import { ProyectoDrawer } from "../_components/ProyectoDrawer";
 import { ProductoDrawer } from "./_components/ProductoDrawer";
 
@@ -135,24 +125,10 @@ export default function ProjectDetailPage() {
   const varNameMap = useMemo(() => { const m: Record<string, string> = {}; for (const v of effectiveVars) m[v.id] = v.name; return m; }, [effectiveVars]);
   const productNameMap = useMemo(() => { const m: Record<string, string> = {}; for (const p of effectiveProducts) m[p.id] = p.name; return m; }, [effectiveProducts]);
 
-  const handleExportProduction = useCallback(() => {
-    exportToCsv(`produccion-${project?.code ?? projectId}`, ["Fecha", "Producto", "Variable", "Cuadrilla", "Cantidad", "Notas"], statsProd.map((e) => [e.date, productNameMap[e.productId] ?? e.productId, varNameMap[e.variableId] ?? e.variableId, e.crewId ?? "", String(e.quantity), e.notes ?? ""]));
-  }, [statsProd, project, projectId, productNameMap, varNameMap]);
-
-  const handleExportDispatch = useCallback(() => {
-    exportToCsv(`despachos-${project?.code ?? projectId}`, ["Fecha", "Producto", "Variable", "Destino", "Cantidad", "N° Guía", "Facturado"], statsDisp.map((e) => [e.date, productNameMap[e.productId] ?? e.productId, varNameMap[e.variableId] ?? e.variableId, e.destination ?? "", String(e.quantity), e.guideNumber ?? "", e.invoiced ? "Sí" : "No"]));
-  }, [statsDisp, project, projectId, productNameMap, varNameMap]);
-
   // ── KPIs ──
   const projectKpis = useMemo(() => {
     const totalProd = statsProd.reduce((s, e) => s + e.quantity, 0);
     const totalDisp = statsDisp.reduce((s, e) => s + e.quantity, 0);
-    const varM2Map = new Map<string, number>();
-    for (const v of effectiveVars) if (v.m2) varM2Map.set(v.id, v.m2);
-    let m2Prod = 0;
-    for (const e of statsProd) m2Prod += e.quantity * (varM2Map.get(e.variableId) ?? 0);
-    let m2Disp = 0;
-    for (const e of statsDisp) m2Disp += e.quantity * (varM2Map.get(e.variableId) ?? 0);
     const varPriceMap = new Map<string, number>();
     for (const v of effectiveVars) if (v.price) varPriceMap.set(v.id, v.price);
     const productPriceMap = new Map<string, number>();
@@ -162,7 +138,7 @@ export default function ProjectDetailPage() {
     for (const e of statsDisp.filter((e) => e.invoiced)) totalInvoicedValue += e.quantity * getPrice(e);
     let fabCost = 0;
     for (const e of statsProd) fabCost += e.quantity * (varPriceMap.get(e.variableId) ?? 0);
-    return { totalProducido: totalProd, totalDespachado: totalDisp, stock: totalProd - totalDisp, m2Prod: Math.round(m2Prod * 10) / 10, m2Disp: Math.round(m2Disp * 10) / 10, totalInvoicedValue, fabCost };
+    return { totalProducido: totalProd, totalDespachado: totalDisp, stock: totalProd - totalDisp, totalInvoicedValue, fabCost };
   }, [statsProd, statsDisp, effectiveVars, effectiveProducts]);
 
   const filteredProducts = useMemo(() => statsProductFilter === "all" ? effectiveProducts : effectiveProducts.filter((p) => p.id === statsProductFilter), [effectiveProducts, statsProductFilter]);
@@ -270,7 +246,7 @@ export default function ProjectDetailPage() {
         ) : (
           <Table>
             <TableHeader>
-              <TableRow className="bg-gris rounded-xl">
+              <TableRow className="bg-gris rounded-t-2xl">
                 <TableHead className="w-8" />
                 <TableHead>Tipología</TableHead>
                 <TableHead>Código</TableHead>
@@ -357,78 +333,42 @@ export default function ProjectDetailPage() {
         <Separator className="bg-gray-200 mt-10" />
 
         {/* Statistics section */}
-        <div className="flex items-center justify-between mt-4 mb-3">
-          <h2 className="text-lg font-medium">Estadísticas</h2>
-          <div className="flex items-center gap-2">
-            {statsProd.length > 0 && <Button variant="outline" size="sm" onClick={handleExportProduction} className="cursor-pointer"><IconDownload className="size-4 mr-1.5" />CSV Producción</Button>}
-            {statsDisp.length > 0 && <Button variant="outline" size="sm" onClick={handleExportDispatch} className="cursor-pointer"><IconDownload className="size-4 mr-1.5" />CSV Despachos</Button>}
-            <PeriodFilter period={period} onPeriodChange={setPeriod} />
-          </div>
+        <h2 className="text-lg font-medium mt-4 mb-3">Estadísticas</h2>
+        <div className="flex items-center justify-between mb-3">
+          <PeriodFilter period={period} onPeriodChange={setPeriod} />
+          <FilterDropdown filters={[
+            { key: "product", value: statsProductFilter, onChange: handleStatsProductChange, placeholder: "Tipología", allLabel: "Todas las tipologías", options: statsProductOptions },
+            { key: "variable", value: statsVariableFilter, onChange: setStatsVariableFilter, placeholder: "Componente", allLabel: "Todos los componentes", options: statsVariableOptions },
+          ] satisfies FilterDef[]} />
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 mb-3">
-          <Select value={statsProductFilter} onValueChange={handleStatsProductChange}>
-            <SelectTrigger variant="gris" className="w-[14rem]"><SelectValue placeholder="Tipología" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas las tipologías</SelectItem>
-              {statsProductOptions.map((opt) => <SelectItem key={opt.id} value={opt.id}>{opt.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={statsVariableFilter} onValueChange={setStatsVariableFilter}>
-            <SelectTrigger variant="gris" className="w-[14rem]"><SelectValue placeholder="Componente" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los componentes</SelectItem>
-              {statsVariableOptions.map((opt) => <SelectItem key={opt.id} value={opt.id}>{opt.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
+        <FilterTags filters={[
+          { key: "product", value: statsProductFilter, onChange: handleStatsProductChange, placeholder: "Tipología", allLabel: "Todas las tipologías", options: statsProductOptions },
+          { key: "variable", value: statsVariableFilter, onChange: setStatsVariableFilter, placeholder: "Componente", allLabel: "Todos los componentes", options: statsVariableOptions },
+        ] satisfies FilterDef[]} />
 
         <TooltipProvider delayDuration={200}>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <KpiCard variant="border" label="Fabricados" value={projectKpis.totalProducido} tooltip="Total de componentes producidos en el periodo" />
-            <KpiCard variant="border" label="Despachados" value={projectKpis.totalDespachado} tooltip="Total de componentes despachados en el periodo" />
-            <KpiCard variant="border" label="Stock" value={projectKpis.stock} tooltip="Fabricados − Despachados" />
-            {statsProductFilter === "all" && statsVariableFilter === "all" && <KpiCard variant="border" label="Tipologías" value={effectiveProducts.length} tooltip="Cantidad de tipologías en este proyecto" />}
-            {projectKpis.m2Prod > 0 && <KpiCard variant="border" label="m² producidos" value={projectKpis.m2Prod} tooltip="Metros cuadrados totales producidos" />}
-            {projectKpis.m2Disp > 0 && <KpiCard variant="border" label="m² despachados" value={projectKpis.m2Disp} tooltip="Metros cuadrados totales despachados" />}
-            {statsVariableFilter === "all" && totalCasasObj > 0 && <KpiCard variant="border" label="Avance tipologías" value={`${totalCasasFab} / ${totalCasasObj}`} tooltip="Tipologías equivalentes fabricadas vs objetivo total" />}
-            {statsVariableFilter === "all" && totalCasasObj > 0 && <KpiCard variant="border" label="% Completitud" value={`${Math.round((totalCasasFab / totalCasasObj) * 100)}%`} tooltip="Porcentaje de avance global del proyecto" />}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
+            <KpiCard label="Fabricados" value={projectKpis.totalProducido} tooltip="Total de componentes producidos en el periodo" />
+            <KpiCard label="Despachados" value={projectKpis.totalDespachado} tooltip="Total de componentes despachados en el periodo" />
+            <KpiCard label="Stock" value={projectKpis.stock} tooltip="Fabricados − Despachados" />
+            {statsProductFilter === "all" && statsVariableFilter === "all" && <KpiCard label="Tipologías" value={effectiveProducts.length} tooltip="Cantidad de tipologías en este proyecto" />}
+            {statsVariableFilter === "all" && totalCasasObj > 0 && <KpiCard label="Avance tipologías" value={`${totalCasasFab} / ${totalCasasObj}`} tooltip="Tipologías equivalentes fabricadas vs objetivo total" />}
+            {statsVariableFilter === "all" && totalCasasObj > 0 && <KpiCard label="% Completitud" value={`${Math.round((totalCasasFab / totalCasasObj) * 100)}%`} tooltip="Porcentaje de avance global del proyecto" />}
             {statsVariableFilter !== "all" && (() => {
               const selectedVar = effectiveVars.find((v) => v.id === statsVariableFilter);
               if (!selectedVar) return null;
               const parentProduct = effectiveProducts.find((p) => p.id === statsProductFilter) ?? effectiveProducts.find((p) => effectiveVarsByProduct.get(p.id)?.some((v) => v.id === statsVariableFilter));
               const objective = parentProduct ? selectedVar.requiredPerUnit * parentProduct.quantity : 0;
               const pct = objective > 0 ? Math.round((projectKpis.totalProducido / objective) * 100) : 0;
-              return (<><KpiCard variant="border" label="Objetivo" value={objective} tooltip={`${selectedVar.requiredPerUnit} requeridos/unidad × ${parentProduct?.quantity ?? 0} unidades`} /><KpiCard variant="border" label="% Avance" value={`${Math.min(pct, 100)}%`} tooltip={`${projectKpis.totalProducido} fabricados de ${objective} requeridos`} /></>);
+              return (<><KpiCard label="Objetivo" value={objective} tooltip={`${selectedVar.requiredPerUnit} requeridos/unidad × ${parentProduct?.quantity ?? 0} unidades`} /><KpiCard label="% Avance" value={`${Math.min(pct, 100)}%`} tooltip={`${projectKpis.totalProducido} fabricados de ${objective} requeridos`} /></>);
             })()}
-            <KpiCard variant="border" label="Costo fabricación" value={formatCLP(projectKpis.fabCost)} tooltip="Costo total de componentes producidos" />
-            <KpiCard variant="border" label="Facturado" value={formatCLP(projectKpis.totalInvoicedValue)} tooltip="Valor total de despachos facturados" />
+            <KpiCard label="Costo fabricación" value={formatCLP(projectKpis.fabCost)} tooltip="Costo total de componentes producidos" />
+            <KpiCard label="Facturado" value={formatCLP(projectKpis.totalInvoicedValue)} tooltip="Valor total de despachos facturados" />
           </div>
         </TooltipProvider>
 
-        {(statsProd.length > 0 || statsDisp.length > 0) && (
-          <div className="mt-6">
-            <p className="text-sm font-medium text-gray-500 mb-2">Producción vs Despacho</p>
-            <ProductionDispatchChart prodEntries={statsProd} dispEntries={statsDisp} />
-          </div>
-        )}
 
-        {statsVariableFilter === "all" && casasFabricadas.length > 0 && casasFabricadas.some((r) => r.fabricadas > 0 || r.objective > 0) && (
-          <div className="mt-6">
-            <Separator className="bg-gray-200 mb-4" />
-            <p className="text-sm font-medium text-gray-500 mb-3">Tipologías fabricadas <span className="ml-2 text-gray-900">{totalCasasFab} / {totalCasasObj}</span></p>
-            <ResponsiveContainer width="100%" height={Math.max(100, casasFabricadas.length * 48)}>
-              <BarChart data={casasFabricadas} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 10, fill: "#999" }} tickLine={false} axisLine={false} />
-                <YAxis type="category" dataKey="productName" tick={{ fontSize: 11, fill: "#666" }} tickLine={false} axisLine={false} width={140} />
-                <Tooltip content={<ChartTooltip />} />
-                <Bar dataKey="fabricadas" fill="#333" radius={[0, 4, 4, 0]} name="Fabricadas" />
-                <Bar dataKey="objective" fill="#e5e7eb" radius={[0, 4, 4, 0]} name="Objetivo" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
       </div>
 
       <ProductoDrawer open={drawerOpen} onOpenChange={(open) => { setDrawerOpen(open); if (!open) loadVariables(); }} product={editingProduct} projectId={projectId} />

@@ -4,19 +4,13 @@ import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProductionStore } from "@/stores/production-store";
 import type { DispatchEntry, ProductionEntry } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@premade/ui/components/dialog";
 import { Input } from "@premade/ui/components/input";
-import { IconCheck, IconHammer, IconPlus, IconTrash, IconTruck, IconX } from "@tabler/icons-react";
+import { IconBuildingFactory2, IconCheck, IconHammer, IconPlus, IconTrash, IconTruck, IconTruckDelivery, IconX } from "@tabler/icons-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { AnimatedDialog } from "./AnimatedDialog";
 
 interface DayDetailDialogProps {
   open: boolean;
@@ -24,13 +18,13 @@ interface DayDetailDialogProps {
   date: Date;
   prodEntries: ProductionEntry[];
   dispEntries: DispatchEntry[];
-  /** Maps for display names */
   projectMap: Map<string, string>;
   productMap: Map<string, string>;
   variableMap: Map<string, string>;
   crewMap: Map<string, string>;
   onAddEntry: () => void;
   onEntriesChanged: () => void;
+  originRect?: DOMRect | null;
 }
 
 type EntryItem =
@@ -49,6 +43,7 @@ export function DayDetailDialog({
   crewMap,
   onAddEntry,
   onEntriesChanged,
+  originRect,
 }: DayDetailDialogProps) {
   const dateStr = format(date, "yyyy-MM-dd");
   const dateLabel = format(date, "EEEE d 'de' MMMM", { locale: es });
@@ -76,26 +71,26 @@ export function DayDetailDialog({
   const totalDisp = dayDisp.reduce((s, e) => s + e.quantity, 0);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[28rem] p-0 gap-0 overflow-hidden max-h-[85vh]">
-        <DialogHeader className="px-6 pt-6 pb-3">
-          <DialogTitle className="text-lg font-medium">{dateLabelFormatted}</DialogTitle>
-          <DialogDescription className="text-sm text-gray-500">
+    <AnimatedDialog open={open} onOpenChange={onOpenChange} originRect={originRect}>
+      <div className="max-h-[85vh] overflow-hidden flex flex-col">
+        <div className="px-6 pt-6 pb-3">
+          <h2 className="text-lg font-medium leading-none tracking-tight">{dateLabelFormatted}</h2>
+          <p className="text-sm text-gray-500 font-medium mt-1.5">
             {totalProd > 0 && (
               <span className="inline-flex items-center gap-1 mr-3">
-                <img src="/produccion.png" alt="Producción" className="size-3.5" /> {totalProd}{" "}
+                <IconBuildingFactory2 className="size-3.5 text-purple-500" strokeWidth={1.8} /> {totalProd}{" "}
                 producidos
               </span>
             )}
             {totalDisp > 0 && (
               <span className="inline-flex items-center gap-1">
-                <img src="/despacho.png" alt="Despacho" className="size-3.5" /> {totalDisp}{" "}
+                <IconTruckDelivery className="size-3.5 text-sky-500" strokeWidth={1.8} /> {totalDisp}{" "}
                 despachados
               </span>
             )}
             {totalProd === 0 && totalDisp === 0 && "Sin registros"}
-          </DialogDescription>
-        </DialogHeader>
+          </p>
+        </div>
 
         {/* Add entry button */}
         <div className="px-6 pb-3">
@@ -125,8 +120,8 @@ export function DayDetailDialog({
             </div>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </AnimatedDialog>
   );
 }
 

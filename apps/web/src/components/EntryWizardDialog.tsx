@@ -9,13 +9,6 @@ import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
 import type { DispatchEntry, ProductionEntry } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@premade/ui/components/dialog";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
 import {
@@ -25,11 +18,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@premade/ui/components/select";
-import { IconArrowLeft, IconBox, IconHome, IconPlus } from "@tabler/icons-react";
+import { IconArrowLeft, IconBox, IconBuildingFactory2, IconHome, IconPlus, IconTruckDelivery } from "@tabler/icons-react";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { AnimatedDialog } from "./AnimatedDialog";
 
 type EntryType = "produccion" | "despacho";
 type DispatchMode = "complete" | "panels";
@@ -41,6 +35,7 @@ interface EntryWizardDialogProps {
   defaultDate?: Date;
   defaultEntryType?: EntryType;
   onSuccess?: () => void;
+  originRect?: DOMRect | null;
 }
 
 interface QuantityRow {
@@ -57,6 +52,7 @@ export function EntryWizardDialog({
   defaultDate,
   defaultEntryType,
   onSuccess,
+  originRect,
 }: EntryWizardDialogProps) {
   const { projects } = useProjectStore();
   const { products, fetchProducts } = useProductStore();
@@ -312,10 +308,13 @@ export function EntryWizardDialog({
     }
   }
 
+  const activeProjects = projects.filter((p) => p.status === "active");
+  const activeCrews = crews.filter((c) => c.status === "active");
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[28rem] p-0 gap-0 overflow-hidden">
-        <DialogHeader className="px-6 pt-6 pb-4">
+    <AnimatedDialog open={open} onOpenChange={onOpenChange} originRect={originRect}>
+      <div className="p-0 gap-0 overflow-hidden">
+        <div className="px-6 pt-6 pb-4">
           <div className="flex items-center gap-2">
             {step !== "type" && step !== initialStep && (
               <button
@@ -328,13 +327,13 @@ export function EntryWizardDialog({
               </button>
             )}
             <div>
-              <DialogTitle className="text-lg font-medium">{getStepTitle()}</DialogTitle>
-              <DialogDescription className="text-sm text-gray-500">
+              <h2 className="text-lg font-medium leading-none tracking-tight">{getStepTitle()}</h2>
+              <p className="text-sm text-gray-500 font-medium mt-1">
                 {format(defaultDate ?? new Date(), "dd/MM/yyyy")}
-              </DialogDescription>
+              </p>
             </div>
           </div>
-        </DialogHeader>
+        </div>
 
         <div className="px-6 pb-6">
           {/* Step 1: Type selection */}
@@ -345,7 +344,7 @@ export function EntryWizardDialog({
                 onClick={() => selectType("produccion")}
                 className="flex flex-col items-center gap-3 p-6 rounded-xl border border-gray-200 hover:border-gray-300 hover:bg-gris transition-colors cursor-pointer"
               >
-                <img src="/produccion.png" alt="Producción" className="w-20" />
+                <IconBuildingFactory2 className="size-10 text-purple-500" strokeWidth={1.5} />
                 <span className="text-sm font-medium">Producción</span>
               </button>
               <button
@@ -353,7 +352,7 @@ export function EntryWizardDialog({
                 onClick={() => selectType("despacho")}
                 className="flex flex-col items-center gap-3 p-6 rounded-xl border border-gray-200 hover:border-gray-300 hover:bg-gris transition-colors cursor-pointer"
               >
-                <img src="/despacho.png" alt="Despacho" className="w-20" />
+                <IconTruckDelivery className="size-10 text-sky-500" strokeWidth={1.5} />
                 <span className="text-sm font-medium">Despacho</span>
               </button>
             </div>
@@ -396,18 +395,19 @@ export function EntryWizardDialog({
             <div className="space-y-4">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-gray-600">Proyecto</Label>
-                <Select value={projectId} onValueChange={setProjectId}>
+                <Select value={projectId} onValueChange={(v) => { if (v === "__create__") { onOpenChange(false); window.location.href = "/dash/proyectos"; } else setProjectId(v); }}>
                   <SelectTrigger variant="gris">
                     <SelectValue placeholder="Seleccionar proyecto" />
                   </SelectTrigger>
                   <SelectContent>
-                    {projects
-                      .filter((p) => p.status === "active")
-                      .map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.name}
-                        </SelectItem>
-                      ))}
+                    {activeProjects.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="__create__" className="text-gray-500">
+                      <span className="flex items-center gap-1.5"><IconPlus className="size-3.5" /> Crear proyecto</span>
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -415,7 +415,7 @@ export function EntryWizardDialog({
               {projectId && (
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium text-gray-600">Tipología</Label>
-                  <Select value={productId} onValueChange={setProductId}>
+                  <Select value={productId} onValueChange={(v) => { if (v === "__create__") { onOpenChange(false); window.location.href = `/dash/proyectos/${projectId}`; } else setProductId(v); }}>
                     <SelectTrigger variant="gris">
                       <SelectValue placeholder="Seleccionar tipología" />
                     </SelectTrigger>
@@ -425,6 +425,9 @@ export function EntryWizardDialog({
                           {p.name}
                         </SelectItem>
                       ))}
+                      <SelectItem value="__create__" className="text-gray-500">
+                        <span className="flex items-center gap-1.5"><IconPlus className="size-3.5" /> Crear tipología</span>
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -433,7 +436,7 @@ export function EntryWizardDialog({
               {entryType === "produccion" && projectId && (
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
-                  {crews.filter((c) => c.status === "active").length === 0 ? (
+                  {activeCrews.length === 0 ? (
                     <div className="flex items-center gap-2">
                       <Input
                         variant="gris"
@@ -468,13 +471,11 @@ export function EntryWizardDialog({
                         <SelectValue placeholder="Seleccionar cuadrilla" />
                       </SelectTrigger>
                       <SelectContent>
-                        {crews
-                          .filter((c) => c.status === "active")
-                          .map((c) => (
-                            <SelectItem key={c.id} value={c.id}>
-                              {c.name}
-                            </SelectItem>
-                          ))}
+                        {activeCrews.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   )}
@@ -626,7 +627,7 @@ export function EntryWizardDialog({
             </div>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </AnimatedDialog>
   );
 }

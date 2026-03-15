@@ -9,7 +9,7 @@ const inputVariants = cva(
       variant: {
         default:
           "h-9 border border-input bg-transparent px-3 py-1 shadow-sm placeholder:text-muted-foreground",
-        gris: "bg-gris border-0 text-gray-600 rounded-lg h-auto py-2.5 px-2.5 text-sm font-medium placeholder:text-gray-400 placeholder:font-medium",
+        gris: "bg-gris border-0 text-gray-600 rounded-full h-auto py-2.5 px-2.5 text-sm font-medium placeholder:text-gray-400 placeholder:font-medium",
       },
     },
     defaultVariants: {

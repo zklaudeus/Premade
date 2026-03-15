@@ -45,7 +45,7 @@ export default function DashLayout({
   return (
     <div className="min-h-screen bg-white flex flex-col">
       <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-sm border-b border-gray-100">
-        <div className="max-w-[64rem] mx-auto px-6 flex items-center justify-between h-12">
+        <div className="max-w-4xl mx-auto max-md:px-6 flex items-center justify-between h-12">
           <div className="flex items-center gap-1">
             <Link href="/dash" className="cursor-pointer">
               <img src="/premad_logo.png" alt="Logo" className="h-10 w-auto" />
@@ -59,7 +59,7 @@ export default function DashLayout({
           </div>
         </div>
       </header>
-      <main className="max-w-[64rem] mx-auto px-6 py-8 flex-1 w-full">{children}</main>
+      <main className="max-w-4xl mx-auto max-md:px-6 px-4 py-8 flex-1 w-full">{children}</main>
       <Footer />
       <CreateProjectDialog open={createProjectOpen} onOpenChange={setCreateProjectOpen} />
     </div>

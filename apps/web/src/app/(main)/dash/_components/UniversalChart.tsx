@@ -1,0 +1,336 @@
+"use client";
+
+import { ChartTooltip } from "@/components/ChartTooltip";
+import type { FilterDef } from "@/components/FilterDropdown";
+import { FilterDropdown, FilterTags } from "@/components/FilterDropdown";
+import { type AnalyticsPeriod, PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
+import { formatDateShort } from "@/lib/format";
+import type { DispatchEntry, ProductionEntry } from "@premade/types";
+import { Loader2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+// ─── Types ──────────────────────────────────────────────────
+
+type Metric = "produccion" | "despachos" | "stock";
+type ChartMode = "area" | "bar";
+
+interface FilterOption {
+  id: string;
+  label: string;
+}
+
+interface Props {
+  prodEntries: ProductionEntry[];
+  dispEntries: DispatchEntry[];
+  loading: boolean;
+  projectMap: Map<string, string>;
+  productMap: Map<string, string>;
+  variableMap: Map<string, string>;
+  crewMap: Map<string, string>;
+  workTypeMap: Map<string, string>;
+}
+
+// ─── Constants ──────────────────────────────────────────────
+
+const METRIC_OPTIONS: FilterOption[] = [
+  { id: "produccion", label: "Producción" },
+  { id: "despachos", label: "Despachos" },
+  { id: "stock", label: "Stock" },
+];
+
+const CHART_COLORS: Record<Metric, string> = {
+  produccion: "#a855f7",
+  despachos: "#38bdf8",
+  stock: "#34d399",
+};
+
+const METRIC_LABELS: Record<Metric, string> = {
+  produccion: "Producción",
+  despachos: "Despachos",
+  stock: "Stock",
+};
+
+// ─── Component ──────────────────────────────────────────────
+
+export function UniversalChart({
+  prodEntries,
+  dispEntries,
+  loading,
+  projectMap,
+  productMap,
+  variableMap,
+  crewMap,
+  workTypeMap,
+}: Props) {
+  // ─── Filter state ───────────────────────────────────────
+  const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
+  const [metric, setMetric] = useState<string>("produccion");
+  const [projectFilter, setProjectFilter] = useState("all");
+  const [productFilter, setProductFilter] = useState("all");
+  const [variableFilter, setVariableFilter] = useState("all");
+  const [crewFilter, setCrewFilter] = useState("all");
+  const [workTypeFilter, setWorkTypeFilter] = useState("all");
+  const [chartMode, setChartMode] = useState<ChartMode>("area");
+
+  // ─── Filter options (from maps) ─────────────────────────
+  const projectOptions = useMemo<FilterOption[]>(
+    () => Array.from(projectMap.entries()).map(([id, label]) => ({ id, label })),
+    [projectMap],
+  );
+  const productOptions = useMemo<FilterOption[]>(
+    () => Array.from(productMap.entries()).map(([id, label]) => ({ id, label })),
+    [productMap],
+  );
+  const variableOptions = useMemo<FilterOption[]>(
+    () => Array.from(variableMap.entries()).map(([id, label]) => ({ id, label })),
+    [variableMap],
+  );
+  const crewOptions = useMemo<FilterOption[]>(
+    () => Array.from(crewMap.entries()).map(([id, label]) => ({ id, label })),
+    [crewMap],
+  );
+  const workTypeOptions = useMemo<FilterOption[]>(
+    () => Array.from(workTypeMap.entries()).map(([id, label]) => ({ id, label })),
+    [workTypeMap],
+  );
+
+  // ─── Apply filters to entries ───────────────────────────
+  const filteredProd = useMemo(() => {
+    let entries = filterByPeriod(prodEntries, period);
+    if (projectFilter !== "all") entries = entries.filter((e) => e.projectId === projectFilter);
+    if (productFilter !== "all") entries = entries.filter((e) => e.productId === productFilter);
+    if (variableFilter !== "all") entries = entries.filter((e) => e.variableId === variableFilter);
+    if (crewFilter !== "all") entries = entries.filter((e) => e.crewId === crewFilter);
+    if (workTypeFilter !== "all") entries = entries.filter((e) => e.workTypeId === workTypeFilter);
+    return entries;
+  }, [prodEntries, period, projectFilter, productFilter, variableFilter, crewFilter, workTypeFilter]);
+
+  const filteredDisp = useMemo(() => {
+    let entries = filterByPeriod(dispEntries, period);
+    if (projectFilter !== "all") entries = entries.filter((e) => e.projectId === projectFilter);
+    if (productFilter !== "all") entries = entries.filter((e) => e.productId === productFilter);
+    if (variableFilter !== "all") entries = entries.filter((e) => e.variableId === variableFilter);
+    return entries;
+  }, [dispEntries, period, projectFilter, productFilter, variableFilter]);
+
+  // ─── Build chart data ───────────────────────────────────
+  const chartData = useMemo(() => {
+    const m = metric as Metric;
+    const map = new Map<string, { date: string; value: number }>();
+
+    if (m === "produccion") {
+      for (const e of filteredProd) {
+        const existing = map.get(e.date) ?? { date: e.date, value: 0 };
+        existing.value += e.quantity;
+        map.set(e.date, existing);
+      }
+    } else if (m === "despachos") {
+      for (const e of filteredDisp) {
+        const existing = map.get(e.date) ?? { date: e.date, value: 0 };
+        existing.value += e.quantity;
+        map.set(e.date, existing);
+      }
+    } else {
+      // Stock = producción - despachos per date (cumulative)
+      const allDates = new Set<string>();
+      for (const e of filteredProd) allDates.add(e.date);
+      for (const e of filteredDisp) allDates.add(e.date);
+      const prodByDate = new Map<string, number>();
+      const dispByDate = new Map<string, number>();
+      for (const e of filteredProd) prodByDate.set(e.date, (prodByDate.get(e.date) ?? 0) + e.quantity);
+      for (const e of filteredDisp) dispByDate.set(e.date, (dispByDate.get(e.date) ?? 0) + e.quantity);
+
+      const sortedDates = Array.from(allDates).sort();
+      let cumulProd = 0;
+      let cumulDisp = 0;
+      for (const date of sortedDates) {
+        cumulProd += prodByDate.get(date) ?? 0;
+        cumulDisp += dispByDate.get(date) ?? 0;
+        map.set(date, { date, value: cumulProd - cumulDisp });
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
+  }, [metric, filteredProd, filteredDisp]);
+
+  // ─── Filter definitions ─────────────────────────────────
+  const filters: FilterDef[] = useMemo(
+    () => [
+      { key: "metric", value: metric, onChange: setMetric, placeholder: "Métrica", allLabel: "Producción", options: METRIC_OPTIONS },
+      ...(projectOptions.length > 0
+        ? [{ key: "project", value: projectFilter, onChange: setProjectFilter, placeholder: "Proyecto", allLabel: "Todos los proyectos", options: projectOptions }]
+        : []),
+      ...(productOptions.length > 0
+        ? [{ key: "product", value: productFilter, onChange: setProductFilter, placeholder: "Tipología", allLabel: "Todas las tipologías", options: productOptions }]
+        : []),
+      ...(variableOptions.length > 0
+        ? [{ key: "variable", value: variableFilter, onChange: setVariableFilter, placeholder: "Componente", allLabel: "Todos los componentes", options: variableOptions }]
+        : []),
+      ...(crewOptions.length > 0 && metric !== "despachos"
+        ? [{ key: "crew", value: crewFilter, onChange: setCrewFilter, placeholder: "Cuadrilla", allLabel: "Todas las cuadrillas", options: crewOptions }]
+        : []),
+      ...(workTypeOptions.length > 0 && metric !== "despachos"
+        ? [{ key: "workType", value: workTypeFilter, onChange: setWorkTypeFilter, placeholder: "Tipo de trabajo", allLabel: "Todos los tipos", options: workTypeOptions }]
+        : []),
+    ],
+    [metric, projectFilter, productFilter, variableFilter, crewFilter, workTypeFilter, projectOptions, productOptions, variableOptions, crewOptions, workTypeOptions],
+  );
+
+  // Exclude metric from tags display
+  const tagFilters = useMemo(() => filters.filter((f) => f.key !== "metric"), [filters]);
+
+  const color = CHART_COLORS[(metric as Metric) || "produccion"];
+  const metricLabel = METRIC_LABELS[(metric as Metric) || "produccion"];
+
+  // ─── Loading ────────────────────────────────────────────
+  if (loading) {
+    return (
+      <div className="h-[280px] flex items-center justify-center bg-gris rounded-lg">
+        <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+      </div>
+    );
+  }
+
+  const maxY = chartData.length > 0 ? Math.max(...chartData.map((d) => d.value), 1) : 1;
+  const firstDate = chartData[0]?.date || "";
+  const lastDate = chartData[chartData.length - 1]?.date || "";
+  const xTicks = firstDate === lastDate ? [firstDate] : [firstDate, lastDate];
+
+  return (
+    <div className="space-y-3">
+      {/* Title + chart mode */}
+      <div className="flex items-center gap-3">
+        <h3 className="text-3xl font-bold ">{metricLabel}</h3>
+        <div className="flex items-center gap-1 rounded-full border border-gray-200 p-0.5">
+          <button
+            type="button"
+            onClick={() => setChartMode("area")}
+            className={`px-2.5 py-1 text-[10px] font-medium rounded-full transition-colors cursor-pointer ${
+              chartMode === "area" ? "bg-gray-900 text-white" : "text-gray-500 hover:text-gray-700"
+            }`}
+          >
+            Línea
+          </button>
+          <button
+            type="button"
+            onClick={() => setChartMode("bar")}
+            className={`px-2.5 py-1 text-[10px] font-medium rounded-full transition-colors cursor-pointer ${
+              chartMode === "bar" ? "bg-gray-900 text-white" : "text-gray-500 hover:text-gray-700"
+            }`}
+          >
+            Barras
+          </button>
+        </div>
+      </div>
+
+      {/* Period + filters — standard row */}
+      <div className="flex items-center justify-between">
+        <PeriodFilter period={period} onPeriodChange={setPeriod} />
+        <FilterDropdown filters={filters} />
+      </div>
+
+      <FilterTags filters={tagFilters} />
+
+      {/* Chart — full-width breakout */}
+      {chartData.length === 0 ? (
+        <div className="h-[280px] flex items-center justify-center bg-gris rounded-lg">
+          <p className="text-gris-suave font-medium text-xs">Sin datos disponibles</p>
+        </div>
+      ) : (
+        <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] px-4 w-screen">
+          <div className="h-[280px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+            {chartMode === "area" ? (
+              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="universalGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={color} stopOpacity={0.3} />
+                    <stop offset="95%" stopColor={color} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                <XAxis
+                  dataKey="date"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: "#666666" }}
+                  ticks={xTicks}
+                  interval="preserveStartEnd"
+                  tickFormatter={formatDateShort}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: "#666666" }}
+                  width={30}
+                  domain={[0, Math.ceil(maxY * 1.1)]}
+                  tickCount={4}
+                  tickFormatter={(v: number) => (v === 0 ? "" : String(v))}
+                />
+                <Tooltip content={<ChartTooltip />} />
+                <Area
+                  type="monotone"
+                  dataKey="value"
+                  name={metricLabel}
+                  stroke={color}
+                  strokeWidth={2}
+                  fill="url(#universalGrad)"
+                  dot={false}
+                  activeDot={{ r: 4, fill: color }}
+                />
+              </AreaChart>
+            ) : (
+              <BarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                <XAxis
+                  dataKey="date"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: "#666666" }}
+                  ticks={xTicks}
+                  interval="preserveStartEnd"
+                  tickFormatter={formatDateShort}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: "#666666" }}
+                  width={30}
+                  domain={[0, Math.ceil(maxY * 1.1)]}
+                  tickCount={4}
+                  tickFormatter={(v: number) => (v === 0 ? "" : String(v))}
+                />
+                <Tooltip content={<ChartTooltip />} />
+                <Bar
+                  dataKey="value"
+                  name={metricLabel}
+                  fill={color}
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={32}
+                />
+              </BarChart>
+            )}
+          </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
+      {/* Legend */}
+      <div className="flex items-center gap-1.5 px-1">
+        <span className="size-2 rounded-full" style={{ backgroundColor: color }} />
+        <span className="text-xs font-medium text-gray-600">{metricLabel}</span>
+      </div>
+    </div>
+  );
+}

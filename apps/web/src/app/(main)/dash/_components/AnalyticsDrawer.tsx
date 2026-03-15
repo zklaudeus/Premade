@@ -442,7 +442,7 @@ function ProductionView({
       {/* Date table */}
       <Table>
         <TableHeader>
-          <TableRow className="bg-gris rounded-xl">
+          <TableRow className="bg-gris rounded-t-2xl">
             <TableHead>Fecha</TableHead>
             <TableHead>Cantidad</TableHead>
             <TableHead>Proyectos</TableHead>

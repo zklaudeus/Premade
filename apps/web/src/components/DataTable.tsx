@@ -1,9 +1,9 @@
 "use client";
 
+import type { FilterDef } from "@/components/FilterDropdown";
+import { FilterDropdown, FilterTags } from "@/components/FilterDropdown";
 import type { AnalyticsPeriod } from "@/components/PeriodFilter";
 import { PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
-import { exportToCsv } from "@/lib/csv-export";
-import { Button } from "@premade/ui/components/button";
 import { Input } from "@premade/ui/components/input";
 import {
   Table,
@@ -13,7 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
-import { IconChevronLeft, IconChevronRight, IconDownload, IconSearch } from "@tabler/icons-react";
+import { Button } from "@premade/ui/components/button";
+import { IconChevronLeft, IconChevronRight, IconSearch } from "@tabler/icons-react";
 import {
   type ColumnDef,
   type FilterFn,
@@ -26,7 +27,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import type { PaginationState } from "@tanstack/react-table";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 // ─── Pre-create row models outside component (avoid infinite re-renders) ──
 const coreRM = getCoreRowModel();
@@ -35,13 +36,6 @@ const sortedRM = getSortedRowModel();
 const paginationRM = getPaginationRowModel();
 
 // ─── Types ──────────────────────────────────────────────────
-
-export interface CsvConfig {
-  filename: string;
-  headers: string[];
-  /** Map each row to an array of string values matching headers order */
-  rowMapper: (row: unknown) => string[];
-}
 
 export interface DataTableProps<T> {
   /** Column definitions (tanstack) */
@@ -54,8 +48,6 @@ export interface DataTableProps<T> {
   showSearch?: boolean;
   /** Search placeholder */
   searchPlaceholder?: string;
-  /** CSV export config. If provided, shows export button */
-  csvExport?: CsvConfig;
   /** Rows per page (default 25) */
   pageSize?: number;
   /** Called when a row is clicked */
@@ -67,8 +59,8 @@ export interface DataTableProps<T> {
   emptyAction?: React.ReactNode;
   /** Default sorting */
   defaultSorting?: SortingState;
-  /** Extra toolbar elements (rendered before search) */
-  toolbar?: React.ReactNode;
+  /** Filter definitions — renders FilterDropdown + FilterTags automatically */
+  filters?: FilterDef[];
   /** Custom global filter function for searching resolved values */
   globalFilterFn?: FilterFn<T>;
 }
@@ -81,7 +73,6 @@ export function DataTable<T>({
   showPeriodFilter = false,
   showSearch = true,
   searchPlaceholder = "Buscar...",
-  csvExport,
   pageSize = 25,
   onRowClick,
   emptyIcon,
@@ -89,7 +80,7 @@ export function DataTable<T>({
   emptyDescription = "",
   emptyAction,
   defaultSorting = [],
-  toolbar,
+  filters,
   globalFilterFn,
 }: DataTableProps<T>) {
   const [period, setPeriod] = useState<AnalyticsPeriod>("all");
@@ -120,17 +111,6 @@ export function DataTable<T>({
     getPaginationRowModel: paginationRM as ReturnType<typeof getPaginationRowModel<T>>,
   });
 
-  // CSV export handler
-  const handleExport = useCallback(() => {
-    if (!csvExport) return;
-    const allRows = table.getFilteredRowModel().rows.map((r) => r.original);
-    exportToCsv(
-      csvExport.filename,
-      csvExport.headers,
-      allRows.map((row) => csvExport.rowMapper(row))
-    );
-  }, [csvExport, table]);
-
   const { pageIndex } = table.getState().pagination;
   const pageCount = table.getPageCount();
   const totalFiltered = table.getFilteredRowModel().rows.length;
@@ -138,33 +118,29 @@ export function DataTable<T>({
   return (
     <div className="space-y-3">
       {/* ── Toolbar ── */}
-      <div className="flex flex-wrap items-center gap-3">
-        {showPeriodFilter && <PeriodFilter period={period} onPeriodChange={setPeriod} />}
-        {toolbar}
-        {showSearch && (
-          <div className="relative flex-1 max-w-[20rem]">
-            <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
-            <Input
-              variant="gris"
-              placeholder={searchPlaceholder}
-              value={globalFilter}
-              onChange={(e) => setGlobalFilter(e.target.value)}
-              className="pl-8"
-            />
-          </div>
-        )}
-        {csvExport && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExport}
-            className="ml-auto cursor-pointer"
-          >
-            <IconDownload className="size-4 mr-1.5" />
-            CSV
-          </Button>
-        )}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          {showPeriodFilter && <PeriodFilter period={period} onPeriodChange={setPeriod} />}
+          {showSearch && (
+            <div className="relative max-w-[20rem]">
+              <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
+              <Input
+                variant="gris"
+                placeholder={searchPlaceholder}
+                value={globalFilter}
+                onChange={(e) => setGlobalFilter(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          {filters && filters.length > 0 && <FilterDropdown filters={filters} />}
+        </div>
       </div>
+
+      {/* ── Filter tags ── */}
+      {filters && filters.length > 0 && <FilterTags filters={filters} />}
 
       {/* ── Table ── */}
       {filteredData.length === 0 ? (
@@ -181,7 +157,7 @@ export function DataTable<T>({
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((hg) => (
-                <TableRow key={hg.id} className="bg-gris rounded-xl">
+                <TableRow key={hg.id} className="bg-gris rounded-t-2xl">
                   {hg.headers.map((h) => (
                     <TableHead
                       key={h.id}

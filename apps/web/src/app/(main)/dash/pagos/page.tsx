@@ -3,7 +3,7 @@
 import { DataTable } from "@/components/DataTable";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import { type FilterDef, TableFilters } from "@/components/TableFilters";
+import type { FilterDef } from "@/components/FilterDropdown";
 import { formatCLP } from "@/lib/format";
 import { useBillingStore } from "@/stores/billing-store";
 import { useCrewStore } from "@/stores/crew-store";
@@ -241,25 +241,13 @@ export default function PagosPage() {
         data={effectiveEntries}
         showPeriodFilter={false}
         onRowClick={(entry) => setSelectedEntry(entry)}
-        csvExport={{
-          filename: "pagos-cuadrillas",
-          headers: ["Proyecto", "Cuadrilla", "Período", "Total", "Estado"],
-          rowMapper: (row) => {
-            const e = row as BillingEntry;
-            return [projectMap[e.projectId] ?? e.projectId, crewMap[e.crewId] ?? e.crewId, e.period, formatCLP(e.totalAmount), STATUS_CONFIG[e.status]?.label ?? e.status];
-          },
-        }}
         emptyIcon={<IconReceipt className="size-8 text-gray-400" />}
         emptyTitle="Sin informes de pago"
         emptyDescription="Genera tu primer informe seleccionando proyecto, cuadrilla y período"
-        toolbar={
-          <TableFilters
-            filters={[
-              { key: "project", value: projectFilter, onChange: setProjectFilter, placeholder: "Proyecto", allLabel: "Todos los proyectos", options: effectiveProjects.map((p) => ({ id: p.id, label: p.name })) },
-              { key: "crew", value: crewFilter, onChange: setCrewFilter, placeholder: "Cuadrilla", allLabel: "Todas las cuadrillas", options: effectiveCrews.map((c) => ({ id: c.id, label: c.name })) },
-            ] satisfies FilterDef[]}
-          />
-        }
+        filters={[
+          { key: "project", value: projectFilter, onChange: setProjectFilter, placeholder: "Proyecto", allLabel: "Todos los proyectos", options: effectiveProjects.map((p) => ({ id: p.id, label: p.name })) },
+          { key: "crew", value: crewFilter, onChange: setCrewFilter, placeholder: "Cuadrilla", allLabel: "Todas las cuadrillas", options: effectiveCrews.map((c) => ({ id: c.id, label: c.name })) },
+        ] satisfies FilterDef[]}
       />
 
       {/* Detail Drawer */}
@@ -282,7 +270,7 @@ export default function PagosPage() {
               </div>
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-gris rounded-xl">
+                  <TableRow className="bg-gris rounded-t-2xl">
                     <TableHead>Variable</TableHead>
                     <TableHead>Cantidad</TableHead>
                     <TableHead>m²</TableHead>

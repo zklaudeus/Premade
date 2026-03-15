@@ -1,218 +1,113 @@
 "use client";
 
-import { DataTable } from "@/components/DataTable";
-import { useCrewStore } from "@/stores/crew-store";
-import { useProductionStore } from "@/stores/production-store";
-import type { Crew } from "@premade/types";
-import { Badge } from "@premade/ui/components/badge";
-import { Button } from "@premade/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@premade/ui/components/dropdown-menu";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import { IconDots, IconUsers } from "@tabler/icons-react";
-import type { ColumnDef } from "@tanstack/react-table";
-import { useMockData } from "@/stores/mock-store";
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import type { Crew, WorkType } from "@premade/types";
+import { Button } from "@premade/ui/components/button";
+import { Skeleton } from "@premade/ui/components/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@premade/ui/components/tabs";
+import { useState } from "react";
+import { toast } from "sonner";
+import { CrewAnalytics } from "../_components/CrewAnalytics";
+import { DeleteWorkTypeDialog } from "../_components/DeleteWorkTypeDialog";
+import { WorkTypeDialog } from "../_components/WorkTypeDialog";
+import { WorkTypesTab } from "../_components/WorkTypesTab";
 import { CuadrillaDialog } from "./_components/CuadrillaDialog";
 import { DeleteCuadrillaDialog } from "./_components/DeleteCuadrillaDialog";
+import { useCuadrillasData } from "./_hooks/useCuadrillasData";
 
-const STATUS_CONFIG = {
-  active: { label: "Activa", variant: "default" as const },
-  inactive: { label: "Inactiva", variant: "outline" as const },
-};
+const TAB_CLASS =
+  "rounded-none border-b-2 border-transparent data-[state=active]:border-black data-[state=active]:shadow-none px-1 pb-2 text-sm font-medium cursor-pointer";
 
 export default function CuadrillasPage() {
-  const { crews, loading, fetchCrews, updateCrew } = useCrewStore();
-  const { entries: prodEntries, fetchEntries: fetchProdEntries } = useProductionStore();
-  const { hasMock, mockData } = useMockData();
-  const router = useRouter();
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const {
+    crewsLoading, workTypesLoading, dataLoading,
+    effectiveCrews, effectiveWorkTypes, effectiveProd, effectiveVariables,
+    projectMap, productMap, workTypeMap, workTypeRateMap, varWorkTypeMap,
+    prodByWorkType, m2ByWorkType,
+    createCrew, updateWorkType,
+  } = useCuadrillasData();
+
+  // ─── Cuadrilla dialogs ────────────────────────────────────
+  const [cuadrillaDialogOpen, setCuadrillaDialogOpen] = useState(false);
   const [editingCrew, setEditingCrew] = useState<Crew | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [crewToDelete, setCrewToDelete] = useState<Crew | null>(null);
+  const [deletingCrew, setDeletingCrew] = useState<Crew | null>(null);
 
-  useEffect(() => {
-    fetchCrews();
-    fetchProdEntries({});
-  }, [fetchCrews, fetchProdEntries]);
+  // ─── WorkType dialogs ─────────────────────────────────────
+  const [workTypeDialogOpen, setWorkTypeDialogOpen] = useState(false);
+  const [editingWorkType, setEditingWorkType] = useState<WorkType | null>(null);
+  const [deleteWtDialogOpen, setDeleteWtDialogOpen] = useState(false);
+  const [deletingWorkType, setDeletingWorkType] = useState<WorkType | null>(null);
 
-  // Effective data (merge mock when switch is on)
-  const effectiveCrews = useMemo(
-    () => (hasMock && mockData ? [...crews, ...mockData.crews] : crews),
-    [crews, hasMock, mockData],
-  );
-
-  const effectiveProdEntries = useMemo(
-    () => (hasMock && mockData ? [...prodEntries, ...mockData.prodEntries] : prodEntries),
-    [prodEntries, hasMock, mockData],
-  );
-
-  // Production totals per crew
-  const crewProdTotals = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const e of effectiveProdEntries) {
-      map[e.crewId] = (map[e.crewId] ?? 0) + e.quantity;
-    }
-    return map;
-  }, [effectiveProdEntries]);
-
-  function handleCreate() {
-    setEditingCrew(null);
-    setDialogOpen(true);
-  }
-
-  function handleEdit(crew: Crew) {
-    setEditingCrew(crew);
-    setDialogOpen(true);
-  }
-
-  function handleToggleStatus(crew: Crew) {
-    const newStatus = crew.status === "active" ? "inactive" : "active";
-    updateCrew({ id: crew.id, status: newStatus });
-  }
-
-  function handleDeleteClick(crew: Crew) {
-    setCrewToDelete(crew);
-    setDeleteDialogOpen(true);
-  }
-
-  const columns = useMemo<ColumnDef<Crew, unknown>[]>(
-    () => [
-      {
-        accessorKey: "name",
-        header: "Nombre",
-      },
-      {
-        id: "totalProduced",
-        header: "Total producción",
-        cell: ({ row }) => {
-          const total = crewProdTotals[row.original.id] ?? 0;
-          return <span className={total > 0 ? "" : "text-gray-400"}>{total}</span>;
-        },
-      },
-      {
-        accessorKey: "status",
-        header: "Estado",
-        cell: ({ row }) => {
-          const status = STATUS_CONFIG[row.original.status] ?? STATUS_CONFIG.active;
-          return <Badge variant={status.variant}>{status.label}</Badge>;
-        },
-      },
-      {
-        id: "actions",
-        header: () => <span className="text-right block">Acciones</span>,
-        cell: ({ row }) => {
-          const crew = row.original;
-          return (
-            <div className="text-right">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Acciones de cuadrilla"
-                    className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <IconDots className="size-4 text-gray-500" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    className="cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleEdit(crew);
-                    }}
-                  >
-                    Editar
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      router.push(`/dash/produccion?crew=${crew.id}`);
-                    }}
-                  >
-                    Ver producción
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleToggleStatus(crew);
-                    }}
-                  >
-                    {crew.status === "active" ? "Desactivar" : "Activar"}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="cursor-pointer text-red-600 focus:text-red-600"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteClick(crew);
-                    }}
-                  >
-                    Eliminar
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          );
-        },
-        enableSorting: false,
-      },
-    ],
-    [crewProdTotals, router]
-  );
-
-  if (loading) return <PageSkeleton showTitle showAction />;
+  if (crewsLoading && effectiveCrews.length === 0) return <PageSkeleton showTitle showAction />;
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-medium tracking-tight">Cuadrillas</h1>
-        <Button onClick={handleCreate} className="cursor-pointer">
+        <Button onClick={() => { setEditingCrew(null); setCuadrillaDialogOpen(true); }} className="cursor-pointer">
           + Crear cuadrilla
         </Button>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={effectiveCrews}
-        showPeriodFilter={false}
-        showSearch={false}
-        csvExport={{
-          filename: "cuadrillas",
-          headers: ["Nombre", "Estado"],
-          rowMapper: (row) => {
-            const c = row as Crew;
-            return [c.name, c.status === "active" ? "Activa" : "Inactiva"];
-          },
-        }}
-        emptyIcon={<IconUsers className="size-8 text-gray-400" />}
-        emptyTitle="Sin cuadrillas"
-        emptyDescription="Crea tu primera cuadrilla para asignar producción"
-        emptyAction={
-          <Button onClick={handleCreate} className="cursor-pointer">
-            Crear cuadrilla
-          </Button>
-        }
-      />
+      <Tabs defaultValue="cuadrillas">
+        <TabsList className="bg-transparent border-b border-gray-200 rounded-none flex-1 justify-start gap-4 px-0 h-auto pb-0">
+          <TabsTrigger value="cuadrillas" className={TAB_CLASS}>Cuadrillas</TabsTrigger>
+          <TabsTrigger value="trabajos" className={TAB_CLASS}>Tipos de trabajo</TabsTrigger>
+        </TabsList>
 
-      <CuadrillaDialog open={dialogOpen} onOpenChange={setDialogOpen} crew={editingCrew} />
+        <TabsContent value="cuadrillas" className="pt-4">
+          {crewsLoading || dataLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : (
+            <>
+              <CrewAnalytics
+                crews={effectiveCrews}
+                prodEntries={effectiveProd}
+                allVariables={effectiveVariables}
+                projectMap={projectMap}
+                productMap={productMap}
+                workTypeMap={workTypeMap}
+                workTypeRateMap={workTypeRateMap}
+                varWorkTypeMap={varWorkTypeMap}
+                onEditCrew={(c) => { setEditingCrew(c as Crew); setCuadrillaDialogOpen(true); }}
+                onDeleteCrew={(c) => { setDeletingCrew(c as Crew); setDeleteDialogOpen(true); }}
+                onDuplicateCrew={async (c) => { await createCrew({ name: `${c.name} (copia)` }); toast.success("Cuadrilla duplicada"); }}
+              />
+              <button
+                type="button"
+                onClick={() => { setEditingCrew(null); setCuadrillaDialogOpen(true); }}
+                className="mt-3 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+              >
+                Crear cuadrilla +
+              </button>
+            </>
+          )}
+        </TabsContent>
 
-      <DeleteCuadrillaDialog
-        open={deleteDialogOpen}
-        onOpenChange={setDeleteDialogOpen}
-        crew={crewToDelete}
-      />
+        <TabsContent value="trabajos">
+          <WorkTypesTab
+            workTypes={effectiveWorkTypes}
+            prodByWorkType={prodByWorkType}
+            m2ByWorkType={m2ByWorkType}
+            loading={workTypesLoading}
+            onUpdateRate={async (id, name, rate) => { await updateWorkType({ id, name, ratePerM2: rate }); }}
+            onEdit={(wt) => { setEditingWorkType(wt); setWorkTypeDialogOpen(true); }}
+            onDelete={(wt) => { setDeletingWorkType(wt); setDeleteWtDialogOpen(true); }}
+            onCreate={() => { setEditingWorkType(null); setWorkTypeDialogOpen(true); }}
+          />
+        </TabsContent>
+      </Tabs>
+
+      {/* Dialogs */}
+      <CuadrillaDialog open={cuadrillaDialogOpen} onOpenChange={setCuadrillaDialogOpen} crew={editingCrew} />
+      <DeleteCuadrillaDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} crew={deletingCrew} />
+      <WorkTypeDialog open={workTypeDialogOpen} onOpenChange={setWorkTypeDialogOpen} workType={editingWorkType} />
+      <DeleteWorkTypeDialog open={deleteWtDialogOpen} onOpenChange={setDeleteWtDialogOpen} workType={deletingWorkType} />
     </div>
   );
 }

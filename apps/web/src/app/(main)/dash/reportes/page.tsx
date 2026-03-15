@@ -1,23 +1,17 @@
 "use client";
 
 import { ChartTooltip } from "@/components/ChartTooltip";
+import type { FilterDef } from "@/components/FilterDropdown";
+import { FilterDropdown, FilterTags } from "@/components/FilterDropdown";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import { exportToCsv } from "@/lib/csv-export";
+import { type AnalyticsPeriod, PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
 import { useProductVariableMaps } from "@/lib/hooks/useProductVariableMaps";
 import { formatCLP, formatDateShort } from "@/lib/format";
 import { useCrewStore } from "@/stores/crew-store";
 import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
-import { Button } from "@premade/ui/components/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@premade/ui/components/select";
 import {
   Table,
   TableBody,
@@ -26,32 +20,10 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
-import { IconDownload, IconReport } from "@tabler/icons-react";
-import {
-  endOfMonth,
-  endOfWeek,
-  isWithinInterval,
-  parseISO,
-  startOfMonth,
-  startOfWeek,
-  subMonths,
-  subWeeks,
-} from "date-fns";
+import { TooltipProvider } from "@premade/ui/components/tooltip";
+import { IconReport } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-
-type ReportPeriod = "this-week" | "last-week" | "this-month" | "last-month" | "last-3-months";
-
-function periodToRange(period: ReportPeriod): { start: Date; end: Date } {
-  const now = new Date();
-  switch (period) {
-    case "this-week": return { start: startOfWeek(now, { weekStartsOn: 1 }), end: now };
-    case "last-week": { const lw = subWeeks(now, 1); return { start: startOfWeek(lw, { weekStartsOn: 1 }), end: endOfWeek(lw, { weekStartsOn: 1 }) }; }
-    case "this-month": return { start: startOfMonth(now), end: now };
-    case "last-month": { const lm = subMonths(now, 1); return { start: startOfMonth(lm), end: endOfMonth(lm) }; }
-    case "last-3-months": return { start: startOfMonth(subMonths(now, 2)), end: now };
-  }
-}
 
 export default function ReportesPage() {
   const { entries: prodEntries, loading: prodLoading, fetchEntries: fetchProd } = useProductionStore();
@@ -59,7 +31,7 @@ export default function ReportesPage() {
   const { projects, fetchProjects } = useProjectStore();
   const { crews, fetchCrews } = useCrewStore();
 
-  const [period, setPeriod] = useState<ReportPeriod>("this-month");
+  const [period, setPeriod] = useState<AnalyticsPeriod>("this-month");
   const [projectFilter, setProjectFilter] = useState("all");
 
   useEffect(() => { fetchProjects(); fetchCrews(); fetchProd(); fetchDisp(); }, [fetchProjects, fetchCrews, fetchProd, fetchDisp]);
@@ -78,17 +50,17 @@ export default function ReportesPage() {
     return m;
   }, [rawVarMap, variablePriceMap, variableM2Map]);
 
-  const range = useMemo(() => periodToRange(period), [period]);
+  const filteredProd = useMemo(() => {
+    let entries = filterByPeriod(prodEntries, period);
+    if (projectFilter !== "all") entries = entries.filter((e) => e.projectId !== projectFilter ? false : true);
+    return entries;
+  }, [prodEntries, period, projectFilter]);
 
-  const filteredProd = useMemo(() => prodEntries.filter((e) => {
-    if (projectFilter !== "all" && e.projectId !== projectFilter) return false;
-    try { return isWithinInterval(parseISO(e.date), range); } catch { return false; }
-  }), [prodEntries, projectFilter, range]);
-
-  const filteredDisp = useMemo(() => dispEntries.filter((e) => {
-    if (projectFilter !== "all" && e.projectId !== projectFilter) return false;
-    try { return isWithinInterval(parseISO(e.date), range); } catch { return false; }
-  }), [dispEntries, projectFilter, range]);
+  const filteredDisp = useMemo(() => {
+    let entries = filterByPeriod(dispEntries, period);
+    if (projectFilter !== "all") entries = entries.filter((e) => e.projectId !== projectFilter ? false : true);
+    return entries;
+  }, [dispEntries, period, projectFilter]);
 
   const projectNameMap = useMemo(() => { const m: Record<string, string> = {}; for (const p of projects) m[p.id] = p.name; return m; }, [projects]);
   const crewNameMap = useMemo(() => { const m: Record<string, string> = {}; for (const c of crews) m[c.id] = c.name; return m; }, [crews]);
@@ -121,17 +93,6 @@ export default function ReportesPage() {
     return [...map.entries()].map(([date, vals]) => ({ date, ...vals })).sort((a, b) => a.date.localeCompare(b.date));
   }, [filteredProd, filteredDisp]);
 
-  function handleExport() {
-    exportToCsv(
-      `reporte-${period}`,
-      ["Tipo", "Fecha", "Proyecto", "Cuadrilla", "Variable", "Cantidad", "Valor"],
-      [
-        ...filteredProd.map((e) => ["Producción", e.date, projectNameMap[e.projectId] ?? e.projectId, crewNameMap[e.crewId] ?? "", variableMap[e.variableId]?.name ?? e.variableId, String(e.quantity), String(e.quantity * (variableMap[e.variableId]?.price ?? 0))]),
-        ...filteredDisp.map((e) => ["Despacho", e.date, projectNameMap[e.projectId] ?? e.projectId, "", variableMap[e.variableId]?.name ?? e.variableId, String(e.quantity), String(e.quantity * (variableMap[e.variableId]?.price ?? 0))]),
-      ],
-    );
-  }
-
   const loading = prodLoading || dispLoading;
   if (loading && prodEntries.length === 0) return <PageSkeleton showTitle kpiCount={4} />;
 
@@ -139,38 +100,27 @@ export default function ReportesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-medium tracking-tight">Reportes</h1>
-        <Button variant="outline" size="sm" onClick={handleExport} className="cursor-pointer">
-          <IconDownload className="size-4 mr-1.5" />
-          Exportar CSV
-        </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Select value={period} onValueChange={(v) => setPeriod(v as ReportPeriod)}>
-          <SelectTrigger variant="gris" className="w-[14rem]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="this-week">Esta semana</SelectItem>
-            <SelectItem value="last-week">Semana pasada</SelectItem>
-            <SelectItem value="this-month">Este mes</SelectItem>
-            <SelectItem value="last-month">Mes pasado</SelectItem>
-            <SelectItem value="last-3-months">Últimos 3 meses</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={projectFilter} onValueChange={setProjectFilter}>
-          <SelectTrigger variant="gris" className="w-[14rem]"><SelectValue placeholder="Proyecto" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los proyectos</SelectItem>
-            {projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
+      <div className="flex items-center justify-between">
+        <PeriodFilter period={period} onPeriodChange={setPeriod} />
+        <FilterDropdown filters={[
+          { key: "project", value: projectFilter, onChange: setProjectFilter, placeholder: "Proyecto", allLabel: "Todos los proyectos", options: projects.map((p) => ({ id: p.id, label: p.name })) },
+        ] satisfies FilterDef[]} />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KpiCard label="Producidos" value={kpis.totalProd} />
-        <KpiCard label="Despachados" value={kpis.totalDisp} />
-        <KpiCard label="Stock" value={kpis.stock} />
-        <KpiCard label="Valor producido" value={formatCLP(kpis.prodValue)} />
-      </div>
+      <FilterTags filters={[
+        { key: "project", value: projectFilter, onChange: setProjectFilter, placeholder: "Proyecto", allLabel: "Todos los proyectos", options: projects.map((p) => ({ id: p.id, label: p.name })) },
+      ] satisfies FilterDef[]} />
+
+      <TooltipProvider delayDuration={200}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
+          <KpiCard label="Producidos" value={kpis.totalProd} tooltip="Componentes producidos en el periodo" />
+          <KpiCard label="Despachados" value={kpis.totalDisp} tooltip="Componentes despachados en el periodo" />
+          <KpiCard label="Stock" value={kpis.stock} tooltip="Fabricados − Despachados" />
+          <KpiCard label="Valor producido" value={formatCLP(kpis.prodValue)} tooltip="Valor total de producción" />
+        </div>
+      </TooltipProvider>
 
       {dailyData.length > 0 && (
         <div>
@@ -193,7 +143,7 @@ export default function ReportesPage() {
           <div>
             <p className="text-sm font-medium text-gray-500 mb-2">Producción por proyecto</p>
             <Table>
-              <TableHeader><TableRow className="bg-gris rounded-xl"><TableHead>Proyecto</TableHead><TableHead className="text-right">Cantidad</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="bg-gris rounded-t-2xl"><TableHead>Proyecto</TableHead><TableHead className="text-right">Cantidad</TableHead></TableRow></TableHeader>
               <TableBody>
                 {prodByProject.map((row) => (
                   <TableRow key={row.project} className="bg-white hover:bg-gray-100/50">
@@ -209,7 +159,7 @@ export default function ReportesPage() {
           <div>
             <p className="text-sm font-medium text-gray-500 mb-2">Producción por cuadrilla</p>
             <Table>
-              <TableHeader><TableRow className="bg-gris rounded-xl"><TableHead>Cuadrilla</TableHead><TableHead className="text-right">Cantidad</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="bg-gris rounded-t-2xl"><TableHead>Cuadrilla</TableHead><TableHead className="text-right">Cantidad</TableHead></TableRow></TableHeader>
               <TableBody>
                 {prodByCrew.map((row) => (
                   <TableRow key={row.cuadrilla} className="bg-white hover:bg-gray-100/50">

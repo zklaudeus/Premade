@@ -26,7 +26,7 @@ const NAV_LINKS = [
 export function Footer() {
   return (
     <footer className="border-t border-gray-100 mt-16">
-      <div className="max-w-[64rem] mx-auto px-6 py-10">
+      <div className="max-w-4xl mx-auto px-6 py-10">
         <div className="flex flex-col md:flex-row items-start justify-between gap-8">
           {/* Logo + tagline */}
           <div className="flex flex-col gap-2">

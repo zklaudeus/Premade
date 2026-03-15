@@ -22,6 +22,7 @@ import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
 import type { Product, Variable } from "@premade/types";
 import { Card, CardContent } from "@premade/ui/components/card";
+import { TooltipProvider } from "@premade/ui/components/tooltip";
 import { Progress } from "@premade/ui/components/progress";
 import {
   Select,
@@ -194,14 +195,16 @@ export default function KPIsPage() {
         </Select>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <KpiCard label="Casas equivalentes" value={equivalentHouses.produced} subtitle={`/ ${equivalentHouses.total}`} />
-        <KpiCard label="% Completado" value={`${completionPct}%`} />
-        <KpiCard label="Valor producido" value={formatCLP(productionValue)} />
-        <KpiCard label="Producción semana" value={weekProductionTotal} />
-        <KpiCard label="Tasa diaria promedio" value={dailyRate} subtitle="uds/día" />
-        <KpiCard label="Tasa despacho" value={`${deliveryRate}%`} />
-      </div>
+      <TooltipProvider delayDuration={200}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 mb-6">
+          <KpiCard label="Casas equivalentes" value={equivalentHouses.produced} tooltip={`Objetivo: ${equivalentHouses.total} casas`} />
+          <KpiCard label="% Completado" value={`${completionPct}%`} tooltip="Porcentaje de avance global" />
+          <KpiCard label="Valor producido" value={formatCLP(productionValue)} tooltip="Valor total de componentes producidos" />
+          <KpiCard label="Producción semana" value={weekProductionTotal} tooltip="Componentes producidos esta semana" />
+          <KpiCard label="Tasa diaria promedio" value={dailyRate} tooltip="Promedio de unidades producidas por día" />
+          <KpiCard label="Tasa despacho" value={`${deliveryRate}%`} tooltip="Porcentaje de producción despachada" />
+        </div>
+      </TooltipProvider>
 
       {/* Charts */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
@@ -252,11 +255,6 @@ export default function KPIsPage() {
           data={stockData}
           showPeriodFilter={false}
           showSearch={false}
-          csvExport={{
-            filename: `stock-${isAllProjects ? "global" : selectedProject?.code ?? "proyecto"}`,
-            headers: ["Variable", "Producido", "Despachado", "Stock", "Requerido", "% Avance"],
-            rowMapper: (row) => { const r = row as StockRow; return [r.variableName, String(r.produced), String(r.dispatched), String(r.stock), String(r.required), `${r.percentage}%`]; },
-          }}
           emptyIcon={<IconChartBar className="size-8 text-gray-400" />}
           emptyTitle="Sin variables registradas"
           emptyDescription="Agrega tipologías y componentes al proyecto para ver stock"

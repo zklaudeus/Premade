@@ -4,7 +4,7 @@ import { DataTable } from "@/components/DataTable";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import { type FilterDef, TableFilters } from "@/components/TableFilters";
+import type { FilterDef } from "@/components/FilterDropdown";
 import { callFunction } from "@/lib/firebase/functions";
 import { formatCLP, formatDateShort } from "@/lib/format";
 import { useDispatchStore } from "@/stores/dispatch-store";
@@ -29,6 +29,7 @@ import {
 } from "@premade/ui/components/dropdown-menu";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
+import { TooltipProvider } from "@premade/ui/components/tooltip";
 import {
   Table,
   TableBody,
@@ -295,38 +296,28 @@ export default function FacturacionPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <KpiCard label="Facturas" value={kpis.count} />
-        <KpiCard label="Total facturado" value={formatCLP(kpis.total)} />
-        <KpiCard label="Pagado" value={formatCLP(kpis.paid)} />
-        <KpiCard label="Pendiente" value={formatCLP(kpis.pending)} />
-      </div>
+      <TooltipProvider delayDuration={200}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 mb-6">
+          <KpiCard label="Facturas" value={kpis.count} tooltip="Total de facturas emitidas" />
+          <KpiCard label="Total facturado" value={formatCLP(kpis.total)} tooltip="Suma de todas las facturas" />
+          <KpiCard label="Pagado" value={formatCLP(kpis.paid)} tooltip="Total de facturas pagadas" />
+          <KpiCard label="Pendiente" value={formatCLP(kpis.pending)} tooltip="Total de facturas pendientes de pago" />
+        </div>
+      </TooltipProvider>
 
       <DataTable
         columns={columns}
         data={filteredInvoices}
         showPeriodFilter
         defaultSorting={[{ id: "date", desc: true }]}
-        csvExport={{
-          filename: "facturas",
-          headers: ["N° Factura", "Fecha", "Proyecto", "Cliente", "Total", "Estado"],
-          rowMapper: (row) => {
-            const r = row as Invoice;
-            return [r.invoiceNumber, r.date, projectMap[r.projectId] ?? r.projectId, r.clientName, String(r.total), STATUS_CONFIG[r.status].label];
-          },
-        }}
         emptyIcon={<IconFileInvoice className="size-8 text-gray-400" />}
         emptyTitle="Sin facturas"
         emptyDescription="Crea tu primera factura seleccionando guías de despacho"
         emptyAction={<Button onClick={() => setCreateOpen(true)} className="cursor-pointer">Crear factura</Button>}
-        toolbar={
-          <TableFilters
-            filters={[
-              { key: "project", value: projectFilter, onChange: setProjectFilter, placeholder: "Proyecto", allLabel: "Todos los proyectos", options: projects.map((p) => ({ id: p.id, label: p.name })) },
-              { key: "status", value: statusFilter, onChange: setStatusFilter, placeholder: "Estado", allLabel: "Todos los estados", options: [{ id: "draft", label: "Borrador" }, { id: "sent", label: "Enviada" }, { id: "paid", label: "Pagada" }] },
-            ] satisfies FilterDef[]}
-          />
-        }
+        filters={[
+          { key: "project", value: projectFilter, onChange: setProjectFilter, placeholder: "Proyecto", allLabel: "Todos los proyectos", options: projects.map((p) => ({ id: p.id, label: p.name })) },
+          { key: "status", value: statusFilter, onChange: setStatusFilter, placeholder: "Estado", allLabel: "Todos los estados", options: [{ id: "draft", label: "Borrador" }, { id: "sent", label: "Enviada" }, { id: "paid", label: "Pagada" }] },
+        ] satisfies FilterDef[]}
       />
 
       {/* Create Invoice Dialog */}
@@ -353,7 +344,7 @@ export default function FacturacionPage() {
                 </div>
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-gris rounded-xl">
+                    <TableRow className="bg-gris rounded-t-2xl">
                       <TableHead className="w-10" />
                       <TableHead>Guía</TableHead>
                       <TableHead>Proyecto</TableHead>
