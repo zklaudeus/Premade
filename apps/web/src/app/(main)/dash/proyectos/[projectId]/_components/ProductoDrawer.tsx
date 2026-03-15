@@ -223,7 +223,7 @@ function ComponentItem({
               })}
               {/* Inline create — type name + rate + Enter */}
               <div className="flex items-center gap-1.5">
-                <div className="inline-flex items-center gap-1 rounded-full bg-gris pl-2 pr-1 py-0.5">
+                <div className="inline-flex items-center gap-1 rounded-lg bg-gris px-2.5 py-2.5">
                   <input
                     type="text"
                     value={newWtName}
@@ -235,13 +235,13 @@ function ComponentItem({
                       }
                     }}
                     placeholder="+ Nuevo tipo"
-                    className="bg-transparent text-xs font-medium text-gray-600 placeholder:text-gray-400 outline-none w-20 focus:w-28 transition-all"
+                    className="bg-transparent text-sm font-medium text-gray-600 placeholder:text-gray-400 outline-none w-20 focus:w-28 transition-all"
                     disabled={creatingWt}
                   />
                 </div>
                 {newWtName.trim() && (
                   <>
-                    <div className="inline-flex items-center gap-1 rounded-full bg-gris pl-2 pr-1 py-0.5">
+                    <div className="inline-flex items-center gap-1 rounded-lg bg-gris px-2.5 py-2.5">
                       <input
                         type="number"
                         value={newWtRate}
@@ -254,7 +254,7 @@ function ComponentItem({
                         }}
                         placeholder="$/m²"
                         min={1}
-                        className="bg-transparent text-xs font-medium text-gray-600 placeholder:text-gray-400 outline-none w-14 transition-all"
+                        className="bg-transparent text-sm font-medium text-gray-600 placeholder:text-gray-400 outline-none w-14 transition-all"
                         disabled={creatingWt}
                       />
                     </div>

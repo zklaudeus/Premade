@@ -14,15 +14,11 @@ import { useDashboardData } from "./_hooks/useDashboardData";
 export default function DashPage() {
   const {
     dataLoading,
-    effectiveProjects, effectiveProd, effectiveDisp,
+    effectiveProjects, effectiveCrews, effectiveProd, effectiveDisp,
     effectiveProducts, effectiveVariables, flatProducts,
     crewMap, projectMap, productMap, variableMap, workTypeMap,
     activityDates, dayActivityMap,
     periodKpi, setPeriodKpi,
-    activeProjects, totalProd, totalDisp, totalObjective,
-    totalFabCost,
-    totalInvoicedQty, totalInvoicedValue, totalDispValue,
-    totalCasasFabricadas, totalCasasObjetivo,
     fetchProdEntries, fetchDispEntries,
   } = useDashboardData();
 
@@ -73,15 +69,11 @@ export default function DashPage() {
         <h2 className="text-3xl font-bold tracking-tight">Indicadores clave (KPIs)</h2>
 
         <KpiSection period={periodKpi} onPeriodChange={setPeriodKpi} loading={dataLoading}
-          projectCount={effectiveProjects.length} activeProjectCount={activeProjects.length}
-          totalProd={totalProd} totalDisp={totalDisp}
-          typologyCount={flatProducts.length} totalObjective={totalObjective}
-          totalFabCost={totalFabCost}
-          totalInvoicedValue={totalInvoicedValue} totalInvoicedQty={totalInvoicedQty}
-          totalDispValue={totalDispValue}
-          totalCasasFab={totalCasasFabricadas} totalCasasObj={totalCasasObjetivo}
-          onAnalytics={openAnalytics}
-          rawProdEntries={effectiveProd} rawDispEntries={effectiveDisp} />
+          rawProdEntries={effectiveProd} rawDispEntries={effectiveDisp}
+          projects={effectiveProjects} crews={effectiveCrews}
+          flatProducts={flatProducts} effectiveVariables={effectiveVariables}
+          effectiveProducts={effectiveProducts}
+          onAnalytics={openAnalytics} />
       </div>
 
       {/* Dialogs */}

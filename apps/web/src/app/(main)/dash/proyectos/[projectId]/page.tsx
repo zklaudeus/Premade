@@ -4,7 +4,7 @@ import type { FilterDef } from "@/components/FilterDropdown";
 import { FilterDropdown, FilterTags } from "@/components/FilterDropdown";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { KpiCard } from "@/components/KpiCard";
-import { type AnalyticsPeriod, PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
+import { type AnalyticsPeriod, PeriodFilter, filterByPeriod, getDateRange } from "@/components/PeriodFilter";
 import { callFunction } from "@/lib/firebase/functions";
 import { formatCLP } from "@/lib/format";
 import { useDispatchStore } from "@/stores/dispatch-store";
@@ -22,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
+import { Label } from "@premade/ui/components/label";
 import { Separator } from "@premade/ui/components/separator";
 import { Skeleton } from "@premade/ui/components/skeleton";
 import {
@@ -32,6 +33,7 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
+import { Switch } from "@premade/ui/components/switch";
 import { TooltipProvider } from "@premade/ui/components/tooltip";
 import {
   IconArrowLeft,
@@ -46,6 +48,23 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ProyectoDrawer } from "../_components/ProyectoDrawer";
 import { ProductoDrawer } from "./_components/ProductoDrawer";
+
+function getPreviousPeriodEntries<T extends { date: string }>(entries: T[], period: AnalyticsPeriod): T[] {
+  if (period === "all") return [];
+  const { start, end } = getDateRange(period);
+  if (!start) return [];
+  const durationMs = end.getTime() - start.getTime();
+  const prevEnd = new Date(start.getTime() - 1);
+  const prevStart = new Date(prevEnd.getTime() - durationMs);
+  const prevStartStr = prevStart.toISOString().slice(0, 10);
+  const prevEndStr = prevEnd.toISOString().slice(0, 10);
+  return entries.filter((e) => e.date >= prevStartStr && e.date <= prevEndStr);
+}
+
+function calcChange(current: number, previous: number): number | null {
+  if (previous === 0) return current > 0 ? 1 : null;
+  return (current - previous) / previous;
+}
 
 export default function ProjectDetailPage() {
   const params = useParams();
@@ -68,6 +87,7 @@ export default function ProjectDetailPage() {
   const [expandedProducts, setExpandedProducts] = useState<Set<string>>(new Set());
   const [statsProductFilter, setStatsProductFilter] = useState("all");
   const [statsVariableFilter, setStatsVariableFilter] = useState("all");
+  const [showComparison, setShowComparison] = useState(false);
   const { mockData } = useMockData();
 
   const isMockProject = projectId.startsWith("proj-");
@@ -140,6 +160,15 @@ export default function ProjectDetailPage() {
     for (const e of statsProd) fabCost += e.quantity * (varPriceMap.get(e.variableId) ?? 0);
     return { totalProducido: totalProd, totalDespachado: totalDisp, stock: totalProd - totalDisp, totalInvoicedValue, fabCost };
   }, [statsProd, statsDisp, effectiveVars, effectiveProducts]);
+
+  // ── Comparison ──
+  const prevProd = useMemo(() => getPreviousPeriodEntries(statsProd, period), [statsProd, period]);
+  const prevDisp = useMemo(() => getPreviousPeriodEntries(statsDisp, period), [statsDisp, period]);
+  const prevTotalProd = prevProd.reduce((s, e) => s + e.quantity, 0);
+  const prevTotalDisp = prevDisp.reduce((s, e) => s + e.quantity, 0);
+  const changeProd = calcChange(projectKpis.totalProducido, prevTotalProd);
+  const changeDisp = calcChange(projectKpis.totalDespachado, prevTotalDisp);
+  const changeStock = calcChange(projectKpis.stock, prevTotalProd - prevTotalDisp);
 
   const filteredProducts = useMemo(() => statsProductFilter === "all" ? effectiveProducts : effectiveProducts.filter((p) => p.id === statsProductFilter), [effectiveProducts, statsProductFilter]);
 
@@ -336,10 +365,20 @@ export default function ProjectDetailPage() {
         <h2 className="text-lg font-medium mt-4 mb-3">Estadísticas</h2>
         <div className="flex items-center justify-between mb-3">
           <PeriodFilter period={period} onPeriodChange={setPeriod} />
-          <FilterDropdown filters={[
-            { key: "product", value: statsProductFilter, onChange: handleStatsProductChange, placeholder: "Tipología", allLabel: "Todas las tipologías", options: statsProductOptions },
-            { key: "variable", value: statsVariableFilter, onChange: setStatsVariableFilter, placeholder: "Componente", allLabel: "Todos los componentes", options: statsVariableOptions },
-          ] satisfies FilterDef[]} />
+          <div className="flex items-center gap-3">
+            {period !== "all" && (
+              <div className="flex items-center gap-2">
+                <Switch id="compare-stats" checked={showComparison} onCheckedChange={setShowComparison} />
+                <Label htmlFor="compare-stats" className="text-[10px] font-medium text-gray-500 cursor-pointer">
+                  Comparar
+                </Label>
+              </div>
+            )}
+            <FilterDropdown filters={[
+              { key: "product", value: statsProductFilter, onChange: handleStatsProductChange, placeholder: "Tipología", allLabel: "Todas las tipologías", options: statsProductOptions },
+              { key: "variable", value: statsVariableFilter, onChange: setStatsVariableFilter, placeholder: "Componente", allLabel: "Todos los componentes", options: statsVariableOptions },
+            ] satisfies FilterDef[]} />
+          </div>
         </div>
 
         <FilterTags filters={[
@@ -349,9 +388,9 @@ export default function ProjectDetailPage() {
 
         <TooltipProvider delayDuration={200}>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
-            <KpiCard label="Fabricados" value={projectKpis.totalProducido} tooltip="Total de componentes producidos en el periodo" />
-            <KpiCard label="Despachados" value={projectKpis.totalDespachado} tooltip="Total de componentes despachados en el periodo" />
-            <KpiCard label="Stock" value={projectKpis.stock} tooltip="Fabricados − Despachados" />
+            <KpiCard label="Fabricados" value={projectKpis.totalProducido} tooltip="Total de componentes producidos en el periodo" change={changeProd} showChange={showComparison} />
+            <KpiCard label="Despachados" value={projectKpis.totalDespachado} tooltip="Total de componentes despachados en el periodo" change={changeDisp} showChange={showComparison} />
+            <KpiCard label="Stock" value={projectKpis.stock} tooltip="Fabricados − Despachados" change={changeStock} showChange={showComparison} />
             {statsProductFilter === "all" && statsVariableFilter === "all" && <KpiCard label="Tipologías" value={effectiveProducts.length} tooltip="Cantidad de tipologías en este proyecto" />}
             {statsVariableFilter === "all" && totalCasasObj > 0 && <KpiCard label="Avance tipologías" value={`${totalCasasFab} / ${totalCasasObj}`} tooltip="Tipologías equivalentes fabricadas vs objetivo total" />}
             {statsVariableFilter === "all" && totalCasasObj > 0 && <KpiCard label="% Completitud" value={`${Math.round((totalCasasFab / totalCasasObj) * 100)}%`} tooltip="Porcentaje de avance global del proyecto" />}

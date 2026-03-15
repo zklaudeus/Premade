@@ -36,7 +36,7 @@ export function KpiCard({
       className={`text-left w-full py-2 px-2 transition-colors rounded-lg ${onClick ? "hover:bg-gray-50 cursor-pointer" : ""}`}
     >
   
-        <p className="text-sm text-gray-500 font-medium">{label}</p>
+        <p className="text-sm text-gray-500 tracking-tighter leading-tight font-medium">{label}</p>
         
 
       <p className="text-sm font-medium">{value}</p>

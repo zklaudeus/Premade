@@ -2,50 +2,29 @@
 
 import { ChartTooltip } from "@/components/ChartTooltip";
 import { DataTable } from "@/components/DataTable";
+import { FilterDropdown, type FilterDef } from "@/components/FilterDropdown";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { type AnalyticsPeriod, PeriodFilter, filterByPeriod, getDateRange } from "@/components/PeriodFilter";
 import { formatCLP, formatDateShort } from "@/lib/format";
-import {
-  aggregateProductionByWeek,
-  calculateCompletionPercentage,
-  calculateEquivalentHouses,
-  calculateProductionValue,
-  calculateStock,
-  cumulativeProduction,
-} from "@/lib/kpi-calculations";
-import { callFunction } from "@/lib/firebase/functions";
-import { useDispatchStore } from "@/stores/dispatch-store";
-import { useMockData } from "@/stores/mock-store";
-import { useProductStore } from "@/stores/product-store";
-import { useProductionStore } from "@/stores/production-store";
-import { useProjectStore } from "@/stores/project-store";
-import { useVariableStore } from "@/stores/variable-store";
-import type { Product, Variable } from "@premade/types";
-import { Card, CardContent } from "@premade/ui/components/card";
-import { TooltipProvider } from "@premade/ui/components/tooltip";
+import { calculateStock, cumulativeProduction } from "@/lib/kpi-calculations";
+import { Label } from "@premade/ui/components/label";
 import { Progress } from "@premade/ui/components/progress";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@premade/ui/components/select";
+import { Switch } from "@premade/ui/components/switch";
+import { TooltipProvider } from "@premade/ui/components/tooltip";
 import { IconChartBar } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
-
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  Bar,
-  BarChart,
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { useDashboardData } from "../_hooks/useDashboardData";
 
 interface StockRow {
   variableId: string;
@@ -57,108 +36,164 @@ interface StockRow {
   percentage: number;
 }
 
+function getPreviousPeriodEntries<T extends { date: string }>(entries: T[], period: AnalyticsPeriod): T[] {
+  if (period === "all") return [];
+  const { start, end } = getDateRange(period);
+  if (!start) return [];
+  const durationMs = end.getTime() - start.getTime();
+  const prevEnd = new Date(start.getTime() - 1);
+  const prevStart = new Date(prevEnd.getTime() - durationMs);
+  return entries.filter((e) => e.date >= prevStart.toISOString().slice(0, 10) && e.date <= prevEnd.toISOString().slice(0, 10));
+}
+
+function calcChange(current: number, previous: number): number | null {
+  if (previous === 0) return current > 0 ? 1 : null;
+  return (current - previous) / previous;
+}
+
 export default function KPIsPage() {
-  const { projects, fetchProjects } = useProjectStore();
-  const { products, fetchProducts } = useProductStore();
-  const { fetchAllVariablesForProject } = useVariableStore();
-  const { entries: productionEntries, fetchEntries: fetchProduction } = useProductionStore();
-  const { entries: dispatchEntries, fetchEntries: fetchDispatch } = useDispatchStore();
-  const { hasMock, mockData } = useMockData();
+  const {
+    dataLoading,
+    effectiveProjects, effectiveCrews,
+    effectiveProd, effectiveDisp,
+    effectiveProducts, effectiveVariables, flatProducts,
+  } = useDashboardData();
 
-  const [selectedProjectId, setSelectedProjectId] = useState("all");
-  const [allVariables, setAllVariables] = useState<Variable[]>([]);
-  const [loadingData, setLoadingData] = useState(false);
+  const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
+  const [showComparison, setShowComparison] = useState(false);
+  const [projectFilter, setProjectFilter] = useState("all");
+  const [crewFilter, setCrewFilter] = useState("all");
 
-  const isAllProjects = selectedProjectId === "all";
+  // ── Filter entries ────────────────────────────────────────
+  const filteredProd = useMemo(() => {
+    let entries = effectiveProd;
+    if (projectFilter !== "all") entries = entries.filter((e) => e.projectId === projectFilter);
+    if (crewFilter !== "all") entries = entries.filter((e) => e.crewId === crewFilter);
+    return entries;
+  }, [effectiveProd, projectFilter, crewFilter]);
 
-  useEffect(() => { fetchProjects(); }, [fetchProjects]);
+  const filteredDisp = useMemo(() => {
+    let entries = effectiveDisp;
+    if (projectFilter !== "all") entries = entries.filter((e) => e.projectId === projectFilter);
+    return entries;
+  }, [effectiveDisp, projectFilter]);
 
-  useEffect(() => {
-    async function loadProjectData() {
-      setLoadingData(true);
-      if (isAllProjects) {
-        await Promise.all([fetchProduction(), fetchDispatch()]);
-      } else {
-        await Promise.all([fetchProducts(selectedProjectId), fetchProduction({ projectId: selectedProjectId }), fetchDispatch({ projectId: selectedProjectId })]);
-      }
-      setLoadingData(false);
-    }
-    loadProjectData();
-  }, [selectedProjectId, isAllProjects, fetchProducts, fetchProduction, fetchDispatch]);
+  const periodProd = useMemo(() => filterByPeriod(filteredProd, period), [filteredProd, period]);
+  const periodDisp = useMemo(() => filterByPeriod(filteredDisp, period), [filteredDisp, period]);
 
-  useEffect(() => {
-    if (isAllProjects) {
-      if (projects.length === 0) { setAllVariables([]); return; }
-      async function loadAllVars() {
-        try {
-          const productResults = await Promise.all(
-            projects.map((project) =>
-              callFunction<Product[]>("getProductsByProjectFn", { projectId: project.id }).then((r) => ({ projectId: project.id, products: r.data ?? [] })),
-            ),
-          );
-          const varRequests: Array<{ projectId: string; productId: string }> = [];
-          for (const { projectId, products: prods } of productResults) {
-            for (const product of prods) varRequests.push({ projectId, productId: product.id });
-          }
-          const varResults = await Promise.all(
-            varRequests.map((req) => callFunction<Variable[]>("getVariablesByProductFn", req).then((r) => r.data ?? [])),
-          );
-          setAllVariables(varResults.flat());
-        } catch { setAllVariables([]); }
-      }
-      loadAllVars();
-      return;
-    }
-    if (products.length === 0) { setAllVariables([]); return; }
-    async function loadVars() {
-      const vars = await fetchAllVariablesForProject(selectedProjectId, products.map((p) => p.id));
-      setAllVariables(vars);
-    }
-    loadVars();
-  }, [selectedProjectId, isAllProjects, projects, products, fetchAllVariablesForProject]);
+  // ── KPIs ──────────────────────────────────────────────────
+  const totalProd = periodProd.reduce((s, e) => s + e.quantity, 0);
+  const totalDisp = periodDisp.reduce((s, e) => s + e.quantity, 0);
 
-  // Effective data (merge mock)
-  const effectiveProjects = useMemo(() => (hasMock && mockData ? [...projects, ...mockData.projects] : projects), [projects, hasMock, mockData]);
-  const effectiveProducts = useMemo(() => {
-    if (!hasMock || !mockData) return products;
-    const mockProds: Product[] = [];
-    for (const [, prods] of mockData.productsByProject) mockProds.push(...prods);
-    return [...products, ...mockProds];
-  }, [products, hasMock, mockData]);
-  const effectiveVariables = useMemo(() => (hasMock && mockData ? [...allVariables, ...mockData.allVariables] : allVariables), [allVariables, hasMock, mockData]);
-  const effectiveProdEntries = useMemo(() => (hasMock && mockData ? [...productionEntries, ...mockData.prodEntries] : productionEntries), [productionEntries, hasMock, mockData]);
-  const effectiveDispEntries = useMemo(() => (hasMock && mockData ? [...dispatchEntries, ...mockData.dispEntries] : dispatchEntries), [dispatchEntries, hasMock, mockData]);
+  const filteredProductsList = useMemo(() => {
+    if (projectFilter === "all") return flatProducts;
+    return flatProducts.filter((p) => {
+      const prods = effectiveProducts.get(projectFilter);
+      return prods?.some((pp) => pp.id === p.id) ?? false;
+    });
+  }, [flatProducts, projectFilter, effectiveProducts]);
 
-  const selectedProject = useMemo(() => projects.find((p) => p.id === selectedProjectId), [projects, selectedProjectId]);
-  const totalHouses = isAllProjects ? effectiveProjects.reduce((s, p) => s + (p.totalHouses ?? 0), 0) : selectedProject?.totalHouses ?? 0;
+  const filteredVars = useMemo(() => {
+    if (projectFilter === "all") return effectiveVariables;
+    return effectiveVariables.filter((v) => v.projectId === projectFilter);
+  }, [effectiveVariables, projectFilter]);
 
-  const equivalentHouses = useMemo(() => calculateEquivalentHouses(effectiveProdEntries, effectiveVariables, totalHouses), [effectiveProdEntries, effectiveVariables, totalHouses]);
-  const completionPct = useMemo(() => calculateCompletionPercentage(effectiveProdEntries, effectiveVariables, totalHouses), [effectiveProdEntries, effectiveVariables, totalHouses]);
-  const productionValue = useMemo(() => calculateProductionValue(effectiveProdEntries, effectiveVariables), [effectiveProdEntries, effectiveVariables]);
-  const stockData = useMemo(() => calculateStock(effectiveProdEntries, effectiveDispEntries, effectiveVariables, totalHouses), [effectiveProdEntries, effectiveDispEntries, effectiveVariables, totalHouses]);
-  const weeklyData = useMemo(() => aggregateProductionByWeek(effectiveProdEntries), [effectiveProdEntries]);
-  const cumulativeData = useMemo(() => cumulativeProduction(effectiveProdEntries), [effectiveProdEntries]);
-  const weekProductionTotal = useMemo(() => weeklyData.length > 0 ? weeklyData[weeklyData.length - 1]?.quantity ?? 0 : 0, [weeklyData]);
+  const varPriceMap = useMemo(() => {
+    const m = new Map<string, number>();
+    const pp = new Map<string, number>();
+    for (const [, prods] of effectiveProducts) for (const p of prods) if (p.price) pp.set(p.id, p.price);
+    for (const v of effectiveVariables) m.set(v.id, v.price ?? pp.get(v.productId) ?? 0);
+    return m;
+  }, [effectiveVariables, effectiveProducts]);
+
+  const productionValue = periodProd.reduce((s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0), 0);
 
   const dailyRate = useMemo(() => {
-    if (effectiveProdEntries.length === 0) return 0;
-    const uniqueDays = new Set(effectiveProdEntries.map((e) => e.date));
-    const total = effectiveProdEntries.reduce((s, e) => s + e.quantity, 0);
+    if (periodProd.length === 0) return 0;
+    const uniqueDays = new Set(periodProd.map((e) => e.date));
+    const total = periodProd.reduce((s, e) => s + e.quantity, 0);
     return uniqueDays.size > 0 ? Math.round(total / uniqueDays.size) : 0;
-  }, [effectiveProdEntries]);
+  }, [periodProd]);
 
-  const deliveryRate = useMemo(() => {
-    const totalProd = effectiveProdEntries.reduce((s, e) => s + e.quantity, 0);
-    const totalDisp = effectiveDispEntries.reduce((s, e) => s + e.quantity, 0);
-    return totalProd === 0 ? 0 : Math.round((totalDisp / totalProd) * 100);
-  }, [effectiveProdEntries, effectiveDispEntries]);
+  const deliveryRate = totalProd === 0 ? 0 : Math.round((totalDisp / totalProd) * 100);
 
+  const { totalCasasFab, totalCasasObj } = useMemo(() => {
+    const prodByVar = new Map<string, number>();
+    for (const e of periodProd) prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
+    let fab = 0;
+    let obj = 0;
+    const prodsToCheck = projectFilter !== "all"
+      ? new Map([[projectFilter, effectiveProducts.get(projectFilter) ?? []]])
+      : effectiveProducts;
+    for (const [projectId, products] of prodsToCheck) {
+      for (const product of products) {
+        const pVars = effectiveVariables.filter((v) => v.projectId === projectId && v.productId === product.id);
+        if (pVars.length === 0) continue;
+        let minCasas = Number.POSITIVE_INFINITY;
+        for (const v of pVars) {
+          const produced = prodByVar.get(v.id) ?? 0;
+          minCasas = Math.min(minCasas, v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0);
+        }
+        if (minCasas === Number.POSITIVE_INFINITY) minCasas = 0;
+        fab += minCasas;
+        obj += product.quantity;
+      }
+    }
+    return { totalCasasFab: fab, totalCasasObj: obj };
+  }, [periodProd, effectiveProducts, effectiveVariables, projectFilter]);
+
+  const completionPct = totalCasasObj > 0 ? Math.round((totalCasasFab / totalCasasObj) * 100) : 0;
+
+  // ── Comparison ────────────────────────────────────────────
+  const prevProd = useMemo(() => getPreviousPeriodEntries(filteredProd, period), [filteredProd, period]);
+  const prevDisp = useMemo(() => getPreviousPeriodEntries(filteredDisp, period), [filteredDisp, period]);
+  const prevTotalProd = prevProd.reduce((s, e) => s + e.quantity, 0);
+  const prevTotalDisp = prevDisp.reduce((s, e) => s + e.quantity, 0);
+  const changeProd = calcChange(totalProd, prevTotalProd);
+  const changeDisp = calcChange(totalDisp, prevTotalDisp);
+  const changeStock = calcChange(totalProd - totalDisp, prevTotalProd - prevTotalDisp);
+
+  // ── Stock (all-time, project/crew filtered) ───────────────
+  const totalHouses = useMemo(() => {
+    if (projectFilter !== "all") return effectiveProjects.find((p) => p.id === projectFilter)?.totalHouses ?? 0;
+    return effectiveProjects.reduce((s, p) => s + (p.totalHouses ?? 0), 0);
+  }, [effectiveProjects, projectFilter]);
+
+  const stockData = useMemo(
+    () => calculateStock(filteredProd, filteredDisp, filteredVars, totalHouses),
+    [filteredProd, filteredDisp, filteredVars, totalHouses],
+  );
+
+  // ── Cumulative chart ──────────────────────────────────────
+  const cumulativeData = useMemo(() => cumulativeProduction(periodProd), [periodProd]);
+
+  // ── Progress by typology ──────────────────────────────────
+  const typologyProgress = useMemo(() => {
+    const prodByVar = new Map<string, number>();
+    for (const e of filteredProd) prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
+    const rows: Array<{ id: string; name: string; pct: number }> = [];
+    for (const product of filteredProductsList) {
+      const pVars = filteredVars.filter((v) => v.productId === product.id);
+      if (pVars.length === 0) { rows.push({ id: product.id, name: product.name, pct: 0 }); continue; }
+      let totalReq = 0;
+      let totalProdQty = 0;
+      for (const v of pVars) {
+        const req = v.requiredPerUnit * product.quantity;
+        totalReq += req;
+        totalProdQty += Math.min(prodByVar.get(v.id) ?? 0, req);
+      }
+      rows.push({ id: product.id, name: product.name, pct: totalReq > 0 ? Math.round((totalProdQty / totalReq) * 100) : 0 });
+    }
+    return rows;
+  }, [filteredProd, filteredProductsList, filteredVars]);
+
+  // ── Table columns ─────────────────────────────────────────
   const stockColumns = useMemo<ColumnDef<StockRow, unknown>[]>(
     () => [
-      { accessorKey: "variableName", header: "Variable" },
+      { accessorKey: "variableName", header: "Componente" },
       { accessorKey: "produced", header: "Producido", cell: ({ row }) => <span className="text-gray-600">{row.original.produced}</span> },
       { accessorKey: "dispatched", header: "Despachado", cell: ({ row }) => <span className="text-gray-600">{row.original.dispatched}</span> },
-      { accessorKey: "stock", header: "Stock", cell: ({ row }) => <span className={row.original.stock < 0 ? "text-red-600" : ""}>{row.original.stock}</span> },
+      { accessorKey: "stock", header: "Stock", cell: ({ row }) => <span className={row.original.stock < 0 ? "text-red-600 font-medium" : ""}>{row.original.stock}</span> },
       { accessorKey: "required", header: "Requerido", cell: ({ row }) => <span className="text-gray-600">{row.original.required}</span> },
       {
         accessorKey: "percentage",
@@ -174,119 +209,170 @@ export default function KPIsPage() {
     [],
   );
 
-  if (!selectedProjectId) return null;
-  if (loadingData) return <PageSkeleton showTitle kpiCount={6} tableRows={5} />;
+  // ── Filter definitions ────────────────────────────────────
+  const filterDefs = useMemo<FilterDef[]>(() => [
+    {
+      key: "project",
+      value: projectFilter,
+      onChange: (v: string) => { setProjectFilter(v); setCrewFilter("all"); },
+      placeholder: "Proyecto",
+      allLabel: "Todos los proyectos",
+      options: effectiveProjects.map((p) => ({ id: p.id, label: p.name })),
+    },
+    ...(effectiveCrews.length > 0 ? [{
+      key: "crew",
+      value: crewFilter,
+      onChange: setCrewFilter,
+      placeholder: "Cuadrilla",
+      allLabel: "Todas las cuadrillas",
+      options: effectiveCrews.map((c) => ({ id: c.id, label: c.name })),
+    }] : []),
+  ], [effectiveProjects, effectiveCrews, projectFilter, crewFilter]);
+
+  if (dataLoading) return <PageSkeleton showTitle kpiCount={8} tableRows={5} />;
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold tracking-tight">KPIs</h1>
+    <div className="space-y-8">
+      <h1 className="text-3xl font-bold tracking-tight">KPIs</h1>
+
+      {/* Filters */}
+      <div className="flex items-center justify-between">
+        <PeriodFilter period={period} onPeriodChange={setPeriod} />
+        <div className="flex items-center gap-3">
+          {period !== "all" && (
+            <div className="flex items-center gap-2">
+              <Switch id="kpi-compare" checked={showComparison} onCheckedChange={setShowComparison} />
+              <Label htmlFor="kpi-compare" className="text-[10px] font-medium text-gray-500 cursor-pointer">
+                Comparar
+              </Label>
+            </div>
+          )}
+          <FilterDropdown filters={filterDefs} />
+        </div>
       </div>
 
-      <div className="mb-6">
-        <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-          <SelectTrigger variant="gris" className="w-[18rem]">
-            <SelectValue placeholder="Seleccionar proyecto" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los proyectos</SelectItem>
-            {effectiveProjects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
-
+      {/* KPIs Grid */}
       <TooltipProvider delayDuration={200}>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 mb-6">
-          <KpiCard label="Casas equivalentes" value={equivalentHouses.produced} tooltip={`Objetivo: ${equivalentHouses.total} casas`} />
-          <KpiCard label="% Completado" value={`${completionPct}%`} tooltip="Porcentaje de avance global" />
-          <KpiCard label="Valor producido" value={formatCLP(productionValue)} tooltip="Valor total de componentes producidos" />
-          <KpiCard label="Producción semana" value={weekProductionTotal} tooltip="Componentes producidos esta semana" />
-          <KpiCard label="Tasa diaria promedio" value={dailyRate} tooltip="Promedio de unidades producidas por día" />
-          <KpiCard label="Tasa despacho" value={`${deliveryRate}%`} tooltip="Porcentaje de producción despachada" />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
+          <KpiCard label="Componentes fabricados" value={totalProd}
+            tooltip="Total de componentes producidos"
+            change={changeProd} showChange={showComparison} />
+          <KpiCard label="Componentes despachados" value={totalDisp}
+            tooltip="Total de componentes despachados"
+            change={changeDisp} showChange={showComparison} />
+          <KpiCard label="Stock" value={totalProd - totalDisp}
+            tooltip="Fabricados − Despachados"
+            change={changeStock} showChange={showComparison} />
+          <KpiCard label="Valor producido" value={formatCLP(productionValue)}
+            tooltip="Valor total de componentes producidos" />
+          {totalCasasObj > 0 && (
+            <KpiCard label="Tipologías fabricadas"
+              value={`${totalCasasFab} / ${totalCasasObj}`}
+              tooltip={`${completionPct}% completado`} />
+          )}
+          <KpiCard label="% Completado" value={`${completionPct}%`}
+            tooltip="Porcentaje de avance global" />
+          <KpiCard label="Tasa diaria" value={dailyRate}
+            tooltip="Promedio de componentes por día" />
+          <KpiCard label="Tasa despacho" value={`${deliveryRate}%`}
+            tooltip="Porcentaje de producción despachada" />
         </div>
       </TooltipProvider>
 
-      {/* Charts */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium mb-4">Producción por semana</p>
-            {weeklyData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={240}>
-                <BarChart data={weeklyData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                  <XAxis dataKey="week" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip content={<ChartTooltip />} />
-                  <Bar dataKey="quantity" fill="#1f2937" radius={[4, 4, 0, 0]} name="Cantidad" />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <p className="text-sm text-gray-400 text-center py-8">Sin datos</p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-4">
-            <p className="text-sm text-gray-500 font-medium mb-4">Producción acumulada</p>
-            {cumulativeData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={240}>
-                <LineChart data={cumulativeData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                  <XAxis dataKey="date" tick={{ fontSize: 12 }} tickFormatter={formatDateShort} />
-                  <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip content={<ChartTooltip />} labelFormatter={(label) => formatDateShort(String(label))} />
-                  <Line type="monotone" dataKey="cumulative" stroke="#1f2937" strokeWidth={2} dot={false} name="Acumulado" />
-                </LineChart>
-              </ResponsiveContainer>
-            ) : (
-              <p className="text-sm text-gray-400 text-center py-8">Sin datos</p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      {/* Cumulative chart */}
+      {cumulativeData.length > 0 && (() => {
+        const maxY = Math.max(...cumulativeData.map((d) => d.cumulative), 1);
+        const firstDate = cumulativeData[0]?.date || "";
+        const lastDate = cumulativeData[cumulativeData.length - 1]?.date || "";
+        const xTicks = firstDate === lastDate ? [firstDate] : [firstDate, lastDate];
+        return (
+          <div className="space-y-3">
+            <h2 className="text-xl font-medium">Producción acumulada</h2>
+            {/* Full-width breakout */}
+            <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] px-4 w-screen">
+              <div className="h-[280px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={cumulativeData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="kpiCumulGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#a855f7" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="#a855f7" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                    <XAxis
+                      dataKey="date"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: "#666666" }}
+                      ticks={xTicks}
+                      interval="preserveStartEnd"
+                      tickFormatter={formatDateShort}
+                    />
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: "#666666" }}
+                      width={30}
+                      domain={[0, Math.ceil(maxY * 1.1)]}
+                      tickCount={4}
+                      tickFormatter={(v: number) => (v === 0 ? "" : String(v))}
+                    />
+                    <Tooltip content={<ChartTooltip />} labelFormatter={(label) => formatDateShort(String(label))} />
+                    <Area
+                      type="monotone"
+                      dataKey="cumulative"
+                      name="Acumulado"
+                      stroke="#a855f7"
+                      strokeWidth={2}
+                      fill="url(#kpiCumulGrad)"
+                      dot={false}
+                      activeDot={{ r: 4, fill: "#a855f7" }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+            {/* Legend */}
+            <div className="flex items-center gap-1.5 px-1">
+              <span className="size-2 rounded-full bg-purple-500" />
+              <span className="text-xs font-medium text-gray-600">Acumulado</span>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Stock Table */}
-      <div className="mb-8">
-        <h2 className="text-xl font-medium mb-4">Stock por variable</h2>
+      <div>
+        <h2 className="text-xl font-medium mb-4">Stock por componente</h2>
         <DataTable
           columns={stockColumns}
           data={stockData}
           showPeriodFilter={false}
           showSearch={false}
           emptyIcon={<IconChartBar className="size-8 text-gray-400" />}
-          emptyTitle="Sin variables registradas"
-          emptyDescription="Agrega tipologías y componentes al proyecto para ver stock"
+          emptyTitle="Sin componentes registrados"
+          emptyDescription="Agrega tipologías y componentes para ver stock"
         />
       </div>
 
-      {/* Progress by product */}
-      <div>
-        <h2 className="text-xl font-medium mb-4">Progreso por tipología</h2>
-        {effectiveProducts.length === 0 ? (
-          <p className="text-sm text-gray-500">Sin tipologías registradas</p>
-        ) : (
+      {/* Progress by typology */}
+      {typologyProgress.length > 0 && (
+        <div>
+          <h2 className="text-xl font-medium mb-4">Progreso por tipología</h2>
           <div className="space-y-3">
-            {effectiveProducts.map((product) => {
-              const productVars = effectiveVariables.filter((v) =>
-                stockData.some((s) => s.variableId === v.id && effectiveProdEntries.some((e) => e.productId === product.id && e.variableId === v.id)),
-              );
-              const relatedStock = stockData.filter((s) => productVars.some((v) => v.id === s.variableId));
-              const avgPct = relatedStock.length > 0 ? Math.round(relatedStock.reduce((sum, s) => sum + s.percentage, 0) / relatedStock.length) : 0;
-              return (
-                <div key={product.id} className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="font-medium text-gray-600">{product.name}</span>
-                    <span className="font-medium text-gray-500">{avgPct}%</span>
-                  </div>
-                  <Progress value={avgPct} className="h-2" />
+            {typologyProgress.map((item) => (
+              <div key={item.id} className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="font-medium text-gray-600">{item.name}</span>
+                  <span className="font-medium text-gray-500">{item.pct}%</span>
                 </div>
-              );
-            })}
+                <Progress value={item.pct} className="h-2" />
+              </div>
+            ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

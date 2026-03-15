@@ -72,7 +72,7 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
     <div className="w-full mx-auto p-14 py-8">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-medium">{monthLabelFormatted}</h3>
+        <h3 className="text-lg font-bold">{monthLabelFormatted}</h3>
         <div className="flex items-center gap-1">
           <button
             type="button"
