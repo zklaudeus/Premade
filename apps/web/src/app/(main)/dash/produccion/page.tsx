@@ -341,7 +341,7 @@ export default function ProduccionPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-medium tracking-tight">Producción</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Producción</h1>
         <Button onClick={() => setWizardOpen(true)} className="cursor-pointer">
           + Registrar producción
         </Button>

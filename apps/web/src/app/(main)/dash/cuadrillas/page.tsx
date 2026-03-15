@@ -44,7 +44,7 @@ export default function CuadrillasPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-medium tracking-tight">Cuadrillas</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Cuadrillas</h1>
         <Button onClick={() => { setEditingCrew(null); setCuadrillaDialogOpen(true); }} className="cursor-pointer">
           + Crear cuadrilla
         </Button>

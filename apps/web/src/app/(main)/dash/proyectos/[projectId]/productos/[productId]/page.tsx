@@ -106,7 +106,7 @@ export default function ProductDetailPage() {
         <Button variant="ghost" size="icon" className="size-8 cursor-pointer" onClick={() => router.push(`/dash/proyectos/${projectId}`)} title="Volver al proyecto">
           <IconArrowLeft className="size-4" />
         </Button>
-        <h1 className="text-2xl font-medium tracking-tight">{product.name}</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{product.name}</h1>
         <Badge variant={product.status === "active" ? "default" : "secondary"}>{product.status === "active" ? "Activo" : "Completado"}</Badge>
       </div>
 

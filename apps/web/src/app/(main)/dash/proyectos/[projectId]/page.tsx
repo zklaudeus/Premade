@@ -211,7 +211,7 @@ export default function ProjectDetailPage() {
       </div>
 
       <div className="flex items-center gap-3">
-        <h1 className="text-3xl font-medium tracking-tight">{project.name}</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{project.name}</h1>
         <Button variant="ghost" size="icon" className="size-8 cursor-pointer" onClick={() => setEditProjectOpen(true)} aria-label="Editar proyecto">
           <IconPencil className="size-4 text-gray-500" />
         </Button>
