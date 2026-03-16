@@ -1,5 +1,6 @@
 "use client";
 
+import { CLPInput } from "@/components/CLPInput";
 import { useProjectStore } from "@/stores/project-store";
 import { Button } from "@premade/ui/components/button";
 import {
@@ -173,13 +174,11 @@ export function CreateProjectDialog({
                 <Label className="text-xs font-medium text-gray-600">
                   Precio OC <span className="text-gray-400">(opcional)</span>
                 </Label>
-                <Input
-                  variant="gris"
-                  type="number"
-                  min={0}
-                  placeholder="Ej: 5000000"
+                <CLPInput
                   value={purchaseOrderPrice}
-                  onChange={(e) => setPurchaseOrderPrice(e.target.value)}
+                  onChange={setPurchaseOrderPrice}
+                  placeholder="Ej: $5.000.000"
+                  min={0}
                 />
               </div>
             </div>

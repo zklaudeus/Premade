@@ -72,54 +72,58 @@ export default function ProyectosPage() {
   const handleDuplicateProject = useCallback(
     async (project: Project) => {
       toast.info("Duplicando proyecto...");
-      const newProjectId = await createProject({
-        name: `${project.name} (copia)`,
-        code: `${project.code}-copia`,
-        client: project.client,
-        totalHouses: project.totalHouses,
-        purchaseOrderQty: project.purchaseOrderQty,
-        purchaseOrderPrice: project.purchaseOrderPrice,
-        startDate: project.startDate,
-        targetEndDate: project.targetEndDate,
-      });
-      if (!newProjectId) return;
-
-      const productsResp = await callFunction<import("@premade/types").Product[]>(
-        "getProductsByProjectFn",
-        { projectId: project.id }
-      );
-      const origProducts = productsResp.data ?? [];
-
-      for (const prod of origProducts) {
-        const newProdId = await createProduct({
-          projectId: newProjectId,
-          name: prod.name,
-          code: prod.code,
-          quantity: prod.quantity,
-          price: prod.price,
-          costPerM2: prod.costPerM2,
+      try {
+        const newProjectId = await createProject({
+          name: `${project.name} (copia)`,
+          code: `${project.code}-copia`,
+          client: project.client,
+          totalHouses: project.totalHouses,
+          purchaseOrderQty: project.purchaseOrderQty,
+          purchaseOrderPrice: project.purchaseOrderPrice,
+          startDate: project.startDate,
+          targetEndDate: project.targetEndDate,
         });
-        if (!newProdId) continue;
-        const varsResp = await callFunction<import("@premade/types").Variable[]>(
-          "getVariablesByProductFn",
-          { projectId: project.id, productId: prod.id }
+        if (!newProjectId) return;
+
+        const productsResp = await callFunction<import("@premade/types").Product[]>(
+          "getProductsByProjectFn",
+          { projectId: project.id }
         );
-        for (const v of varsResp.data ?? []) {
-          await createVariable({
+        const origProducts = productsResp.data ?? [];
+
+        for (const prod of origProducts) {
+          const newProdId = await createProduct({
             projectId: newProjectId,
-            productId: newProdId,
-            name: v.name,
-            code: v.code,
-            requiredPerUnit: v.requiredPerUnit,
-            m2: v.m2 ?? 0,
-            price: v.price ?? 0,
-            unit: v.unit,
-            workTypeIds: v.workTypeIds ?? [],
+            name: prod.name,
+            code: prod.code,
+            quantity: prod.quantity,
+            price: prod.price,
           });
+          if (!newProdId) continue;
+          const varsResp = await callFunction<import("@premade/types").Variable[]>(
+            "getVariablesByProductFn",
+            { projectId: project.id, productId: prod.id }
+          );
+          for (const v of varsResp.data ?? []) {
+            await createVariable({
+              projectId: newProjectId,
+              productId: newProdId,
+              name: v.name,
+              code: v.code,
+              requiredPerUnit: v.requiredPerUnit,
+              m2: v.m2 ?? 0,
+              price: v.price ?? 0,
+              unit: v.unit,
+              workTypeIds: v.workTypeIds ?? [],
+            });
+          }
         }
+        toast.success("Proyecto duplicado con todas sus tipologías y componentes");
+        fetchProjects();
+      } catch (err) {
+        console.error("handleDuplicateProject error:", err);
+        toast.error("Error al duplicar el proyecto. Intenta de nuevo.");
       }
-      toast.success("Proyecto duplicado con todas sus tipologías y componentes");
-      fetchProjects();
     },
     [createProject, createProduct, createVariable, fetchProjects]
   );

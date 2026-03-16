@@ -1,5 +1,6 @@
 "use client";
 
+import { CLPInput } from "@/components/CLPInput";
 import { useWorkTypeStore } from "@/stores/work-type-store";
 import type { WorkType } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
@@ -80,14 +81,12 @@ export function WorkTypeDialog({
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Tarifa por m² (CLP)</Label>
-              <Input
-                variant="gris"
-                type="number"
-                min={1}
-                step={1}
-                placeholder="Ej: 3500"
+              <CLPInput
                 value={ratePerM2}
-                onChange={(e) => setRatePerM2(e.target.value)}
+                onChange={setRatePerM2}
+                placeholder="Ej: $3.500"
+                min={1}
+                step="1"
                 required
               />
               <p className="text-xs text-gray-400">Se usa para calcular el pago a las cuadrillas</p>

@@ -38,12 +38,19 @@ export async function getUsers(): Promise<
   FunctionResponse<Array<{ uid: string; email: string; role: UserRole }>>
 > {
   try {
-    const listResult = await auth.listUsers(100);
-    const users = listResult.users.map((u) => ({
-      uid: u.uid,
-      email: u.email ?? "",
-      role: getUserRole(u.customClaims ?? {}),
-    }));
+    const users: Array<{ uid: string; email: string; role: UserRole }> = [];
+    let pageToken: string | undefined;
+    do {
+      const listResult = await auth.listUsers(1000, pageToken);
+      for (const u of listResult.users) {
+        users.push({
+          uid: u.uid,
+          email: u.email ?? "",
+          role: getUserRole(u.customClaims ?? {}),
+        });
+      }
+      pageToken = listResult.pageToken;
+    } while (pageToken);
     return { data: users, error: null };
   } catch (err) {
     console.error("getUsers error:", err);

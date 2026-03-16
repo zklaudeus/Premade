@@ -1,4 +1,4 @@
-import type { FunctionResponse } from "@premade/types";
+import type { BillingEntry, FunctionResponse } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import {
@@ -20,7 +20,7 @@ const VALID_TRANSITIONS: Record<string, string[]> = {
 export async function generateBillingReport(
   data: unknown,
   userId: string
-): Promise<FunctionResponse<any>> {
+): Promise<FunctionResponse<BillingEntry>> {
   const parsed = generateBillingSchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -172,14 +172,17 @@ export async function generateBillingReport(
     };
 
     await docRef.set(billingEntry);
-    return { data: { ...billingEntry, createdAt: new Date() }, error: null };
+    return {
+      data: { ...billingEntry, createdAt: new Date() } as unknown as BillingEntry,
+      error: null,
+    };
   } catch (err) {
     console.error("generateBillingReport error:", err);
     return { data: null, error: "Error al generar informe de facturación" };
   }
 }
 
-export async function getBillingEntries(data: unknown): Promise<FunctionResponse<any[]>> {
+export async function getBillingEntries(data: unknown): Promise<FunctionResponse<BillingEntry[]>> {
   const parsed = getBillingEntriesSchema.safeParse(data ?? {});
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -197,7 +200,7 @@ export async function getBillingEntries(data: unknown): Promise<FunctionResponse
 
     const snapshot = await query.get();
     const entries = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
-    return { data: entries, error: null };
+    return { data: entries as unknown as BillingEntry[], error: null };
   } catch (err) {
     console.error("getBillingEntries error:", err);
     return { data: null, error: "Error al obtener facturaciones" };
@@ -207,7 +210,7 @@ export async function getBillingEntries(data: unknown): Promise<FunctionResponse
 export async function updateBillingStatus(
   data: unknown,
   _userId: string
-): Promise<FunctionResponse<any>> {
+): Promise<FunctionResponse<BillingEntry>> {
   const parsed = updateBillingStatusSchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -231,7 +234,7 @@ export async function updateBillingStatus(
 
     await docRef.update({ status, updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
-    return { data: { ...updated.data(), id: updated.id }, error: null };
+    return { data: { ...updated.data(), id: updated.id } as unknown as BillingEntry, error: null };
   } catch (err) {
     console.error("updateBillingStatus error:", err);
     return { data: null, error: "Error al actualizar estado" };

@@ -1,4 +1,4 @@
-import type { FunctionResponse } from "@premade/types";
+import type { FunctionResponse, ProductionEntry } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import {
@@ -40,7 +40,7 @@ async function validateFKs(
 export async function createProductionEntry(
   data: unknown,
   userId: string
-): Promise<FunctionResponse<any>> {
+): Promise<FunctionResponse<ProductionEntry>> {
   const parsed = createProductionEntrySchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -56,28 +56,24 @@ export async function createProductionEntry(
     );
     if (fkErr) return { data: null, error: fkErr };
 
-    // Duplicate check
-    const dupSnap = await db
-      .collection(COLLECTION)
-      .where("projectId", "==", parsed.data.projectId)
-      .where("variableId", "==", parsed.data.variableId)
-      .where("crewId", "==", parsed.data.crewId)
-      .where("date", "==", parsed.data.date)
-      .limit(1)
-      .get();
-    if (!dupSnap.empty) {
-      return { data: null, error: "Ya existe un registro para esta variable, cuadrilla y fecha" };
-    }
-
-    const docRef = db.collection(COLLECTION).doc();
+    // Deterministic ID prevents duplicate race conditions (atomic create)
+    const deterministicId = `${parsed.data.projectId}_${parsed.data.variableId}_${parsed.data.crewId}_${parsed.data.date}`;
+    const docRef = db.collection(COLLECTION).doc(deterministicId);
     const entry = {
       id: docRef.id,
       ...parsed.data,
       createdBy: userId,
       createdAt: FieldValue.serverTimestamp(),
     };
-    await docRef.set(entry);
-    return { data: { ...entry, createdAt: new Date() }, error: null };
+    try {
+      await docRef.create(entry);
+    } catch (err: unknown) {
+      if (err instanceof Error && "code" in err && (err as { code: number }).code === 6) {
+        return { data: null, error: "Ya existe un registro para esta variable, cuadrilla y fecha" };
+      }
+      throw err;
+    }
+    return { data: { ...entry, createdAt: new Date() } as unknown as ProductionEntry, error: null };
   } catch (err) {
     console.error("createProductionEntry error:", err);
     return { data: null, error: "Error al registrar producción" };
@@ -131,34 +127,12 @@ export async function bulkCreateProductionEntries(
       }
     }
 
-    // Duplicate check: any item with same variableId + crewId + date already existing?
-    const dupChecks = await Promise.all(
-      items.map((item) =>
-        db
-          .collection(COLLECTION)
-          .where("projectId", "==", projectId)
-          .where("variableId", "==", item.variableId)
-          .where("crewId", "==", crewId)
-          .where("date", "==", date)
-          .limit(1)
-          .get()
-      )
-    );
-    for (let i = 0; i < dupChecks.length; i++) {
-      const check = dupChecks[i];
-      const item = items[i];
-      if (check && !check.empty) {
-        return {
-          data: null,
-          error: `Ya existe registro para variable "${item?.variableId}" en esta fecha y cuadrilla`,
-        };
-      }
-    }
-
+    // Deterministic IDs prevent duplicates atomically (batch.create fails if exists)
     const batch = db.batch();
     for (const item of items) {
-      const docRef = db.collection(COLLECTION).doc();
-      batch.set(docRef, {
+      const deterministicId = `${projectId}_${item.variableId}_${crewId}_${date}`;
+      const docRef = db.collection(COLLECTION).doc(deterministicId);
+      batch.create(docRef, {
         id: docRef.id,
         projectId,
         productId,
@@ -172,7 +146,17 @@ export async function bulkCreateProductionEntries(
         createdAt: FieldValue.serverTimestamp(),
       });
     }
-    await batch.commit();
+    try {
+      await batch.commit();
+    } catch (err: unknown) {
+      if (err instanceof Error && "code" in err && (err as { code: number }).code === 6) {
+        return {
+          data: null,
+          error: "Ya existen registros para algunas variables en esta fecha y cuadrilla",
+        };
+      }
+      throw err;
+    }
     return { data: { count: items.length }, error: null };
   } catch (err) {
     console.error("bulkCreateProductionEntries error:", err);
@@ -180,7 +164,9 @@ export async function bulkCreateProductionEntries(
   }
 }
 
-export async function getProductionEntries(data: unknown): Promise<FunctionResponse<any[]>> {
+export async function getProductionEntries(
+  data: unknown
+): Promise<FunctionResponse<ProductionEntry[]>> {
   const parsed = getProductionEntriesSchema.safeParse(data ?? {});
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -200,14 +186,16 @@ export async function getProductionEntries(data: unknown): Promise<FunctionRespo
 
     const snapshot = await query.get();
     const entries = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
-    return { data: entries, error: null };
+    return { data: entries as unknown as ProductionEntry[], error: null };
   } catch (err) {
     console.error("getProductionEntries error:", err);
     return { data: null, error: "Error al obtener registros de producción" };
   }
 }
 
-export async function updateProductionEntry(data: unknown): Promise<FunctionResponse<any>> {
+export async function updateProductionEntry(
+  data: unknown
+): Promise<FunctionResponse<ProductionEntry>> {
   const parsed = updateProductionEntrySchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -255,7 +243,11 @@ export async function updateProductionEntry(data: unknown): Promise<FunctionResp
     }
 
     await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
-    return { data: { id: entryId, ...doc.data(), ...updates }, error: null };
+    const updated = await docRef.get();
+    return {
+      data: { ...updated.data(), id: updated.id } as unknown as ProductionEntry,
+      error: null,
+    };
   } catch (err) {
     console.error("updateProductionEntry error:", err);
     return { data: null, error: "Error al actualizar registro" };

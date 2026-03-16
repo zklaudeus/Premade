@@ -1,4 +1,4 @@
-import type { FunctionResponse } from "@premade/types";
+import type { FunctionResponse, Product, Variable } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import {
@@ -30,7 +30,7 @@ function variablesCollection(projectId: string, productId: string) {
 export async function createProduct(
   data: unknown,
   _userId: string
-): Promise<FunctionResponse<any>> {
+): Promise<FunctionResponse<Product>> {
   const parsed = createProductSchema.safeParse(data);
   if (!parsed.success) {
     return {
@@ -48,6 +48,20 @@ export async function createProduct(
       return { data: null, error: "Proyecto no encontrado" };
     }
 
+    // Code uniqueness within project
+    if (rest.code) {
+      const existing = await productsCollection(projectId)
+        .where("code", "==", rest.code)
+        .limit(1)
+        .get();
+      if (!existing.empty) {
+        return {
+          data: null,
+          error: `Ya existe un producto con código "${rest.code}" en este proyecto`,
+        };
+      }
+    }
+
     const docRef = productsCollection(projectId).doc();
     const product = {
       id: docRef.id,
@@ -58,7 +72,7 @@ export async function createProduct(
 
     await docRef.set(product);
     return {
-      data: { ...product, createdAt: new Date() },
+      data: { ...product, createdAt: new Date() } as unknown as Product,
       error: null,
     };
   } catch (err) {
@@ -67,7 +81,7 @@ export async function createProduct(
   }
 }
 
-export async function getProductsByProject(data: unknown): Promise<FunctionResponse<any[]>> {
+export async function getProductsByProject(data: unknown): Promise<FunctionResponse<Product[]>> {
   const parsed = getProductsByProjectSchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -83,7 +97,7 @@ export async function getProductsByProject(data: unknown): Promise<FunctionRespo
       id: doc.id,
     }));
 
-    return { data: products, error: null };
+    return { data: products as unknown as Product[], error: null };
   } catch (err) {
     console.error("getProductsByProject error:", err);
     return { data: null, error: "Error al obtener productos" };
@@ -93,7 +107,7 @@ export async function getProductsByProject(data: unknown): Promise<FunctionRespo
 export async function updateProduct(
   data: unknown,
   _userId: string
-): Promise<FunctionResponse<any>> {
+): Promise<FunctionResponse<Product>> {
   const parsed = updateProductSchema.safeParse(data);
   if (!parsed.success) {
     return {
@@ -114,7 +128,7 @@ export async function updateProduct(
 
     await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
-    return { data: { ...updated.data(), id: updated.id }, error: null };
+    return { data: { ...updated.data(), id: updated.id } as unknown as Product, error: null };
   } catch (err) {
     console.error("updateProduct error:", err);
     return { data: null, error: "Error al actualizar el producto" };
@@ -126,7 +140,7 @@ export async function updateProduct(
 export async function createVariable(
   data: unknown,
   _userId: string
-): Promise<FunctionResponse<any>> {
+): Promise<FunctionResponse<Variable>> {
   const parsed = createVariableSchema.safeParse(data);
   if (!parsed.success) {
     return {
@@ -144,6 +158,18 @@ export async function createVariable(
       return { data: null, error: "Producto no encontrado" };
     }
 
+    // Validate workTypeIds exist
+    if (rest.workTypeIds && rest.workTypeIds.length > 0) {
+      const wtChecks = await Promise.all(
+        rest.workTypeIds.map((id: string) => db.collection("workTypes").doc(id).get())
+      );
+      for (let i = 0; i < wtChecks.length; i++) {
+        if (!wtChecks[i]?.exists) {
+          return { data: null, error: `Tipo de trabajo "${rest.workTypeIds[i]}" no encontrado` };
+        }
+      }
+    }
+
     const docRef = variablesCollection(projectId, productId).doc();
     const variable = {
       id: docRef.id,
@@ -153,7 +179,7 @@ export async function createVariable(
 
     await docRef.set(variable);
     return {
-      data: { ...variable, createdAt: new Date() },
+      data: { ...variable, createdAt: new Date() } as unknown as Variable,
       error: null,
     };
   } catch (err) {
@@ -162,7 +188,7 @@ export async function createVariable(
   }
 }
 
-export async function getVariablesByProduct(data: unknown): Promise<FunctionResponse<any[]>> {
+export async function getVariablesByProduct(data: unknown): Promise<FunctionResponse<Variable[]>> {
   const parsed = getVariablesByProductSchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -180,7 +206,7 @@ export async function getVariablesByProduct(data: unknown): Promise<FunctionResp
       id: doc.id,
     }));
 
-    return { data: variables, error: null };
+    return { data: variables as unknown as Variable[], error: null };
   } catch (err) {
     console.error("getVariablesByProduct error:", err);
     return { data: null, error: "Error al obtener variables" };
@@ -190,7 +216,7 @@ export async function getVariablesByProduct(data: unknown): Promise<FunctionResp
 export async function updateVariable(
   data: unknown,
   _userId: string
-): Promise<FunctionResponse<any>> {
+): Promise<FunctionResponse<Variable>> {
   const parsed = updateVariableSchema.safeParse(data);
   if (!parsed.success) {
     return {
@@ -209,9 +235,21 @@ export async function updateVariable(
       return { data: null, error: "Variable no encontrada" };
     }
 
+    // Validate workTypeIds if being updated
+    if (updates.workTypeIds && updates.workTypeIds.length > 0) {
+      const wtChecks = await Promise.all(
+        updates.workTypeIds.map((id: string) => db.collection("workTypes").doc(id).get())
+      );
+      for (let i = 0; i < wtChecks.length; i++) {
+        if (!wtChecks[i]?.exists) {
+          return { data: null, error: `Tipo de trabajo "${updates.workTypeIds[i]}" no encontrado` };
+        }
+      }
+    }
+
     await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
-    return { data: { ...updated.data(), id: updated.id }, error: null };
+    return { data: { ...updated.data(), id: updated.id } as unknown as Variable, error: null };
   } catch (err) {
     console.error("updateVariable error:", err);
     return { data: null, error: "Error al actualizar la variable" };

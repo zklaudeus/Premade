@@ -1,4 +1,4 @@
-import type { FunctionResponse } from "@premade/types";
+import type { DispatchEntry, FunctionResponse } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import {
@@ -47,7 +47,7 @@ async function checkStock(
 export async function createDispatchEntry(
   data: unknown,
   userId: string
-): Promise<FunctionResponse<any>> {
+): Promise<FunctionResponse<DispatchEntry>> {
   const parsed = createDispatchEntrySchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -86,7 +86,7 @@ export async function createDispatchEntry(
       createdAt: FieldValue.serverTimestamp(),
     };
     await docRef.set(entry);
-    return { data: { ...entry, createdAt: new Date() }, error: null };
+    return { data: { ...entry, createdAt: new Date() } as unknown as DispatchEntry, error: null };
   } catch (err) {
     console.error("createDispatchEntry error:", err);
     return { data: null, error: "Error al registrar despacho" };
@@ -217,7 +217,9 @@ export async function bulkCreateDispatch(
   }
 }
 
-export async function getDispatchEntries(data: unknown): Promise<FunctionResponse<any[]>> {
+export async function getDispatchEntries(
+  data: unknown
+): Promise<FunctionResponse<DispatchEntry[]>> {
   const parsed = getDispatchEntriesSchema.safeParse(data ?? {});
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -236,14 +238,14 @@ export async function getDispatchEntries(data: unknown): Promise<FunctionRespons
 
     const snapshot = await query.get();
     const entries = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
-    return { data: entries, error: null };
+    return { data: entries as unknown as DispatchEntry[], error: null };
   } catch (err) {
     console.error("getDispatchEntries error:", err);
     return { data: null, error: "Error al obtener despachos" };
   }
 }
 
-export async function updateDispatchEntry(data: unknown): Promise<FunctionResponse<any>> {
+export async function updateDispatchEntry(data: unknown): Promise<FunctionResponse<DispatchEntry>> {
   const parsed = updateDispatchEntrySchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -269,7 +271,8 @@ export async function updateDispatchEntry(data: unknown): Promise<FunctionRespon
     }
 
     await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
-    return { data: { id: entryId, ...doc.data(), ...updates }, error: null };
+    const updated = await docRef.get();
+    return { data: { ...updated.data(), id: updated.id } as unknown as DispatchEntry, error: null };
   } catch (err) {
     console.error("updateDispatchEntry error:", err);
     return { data: null, error: "Error al actualizar despacho" };

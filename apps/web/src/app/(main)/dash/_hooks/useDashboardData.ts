@@ -8,7 +8,7 @@ import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useWorkTypeStore } from "@/stores/work-type-store";
 import type { Product, Variable } from "@premade/types";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export type VariableWithContext = Variable & { projectId: string; productId: string };
 
@@ -95,8 +95,16 @@ export function useDashboardData() {
     loadAllData();
   }, [loadAllData]);
 
+  // Debounce focus listener — avoid heavy refetches on rapid focus/blur
+  const lastFetchRef = useRef(0);
   useEffect(() => {
-    const onFocus = () => loadAllData();
+    const onFocus = () => {
+      const now = Date.now();
+      if (now - lastFetchRef.current > 10_000) {
+        lastFetchRef.current = now;
+        loadAllData();
+      }
+    };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [loadAllData]);

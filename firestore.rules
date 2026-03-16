@@ -1,11 +1,60 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Solo usuarios autenticados pueden leer
     // Escrituras SOLO a través de Cloud Functions (server-side)
-    match /{document=**} {
+    // Lecturas limitadas a usuarios autenticados por colección
+
+    // Projects and subcollections (products, variables)
+    match /projects/{projectId} {
       allow read: if request.auth != null;
       allow write: if false;
+
+      match /products/{productId} {
+        allow read: if request.auth != null;
+        allow write: if false;
+
+        match /variables/{variableId} {
+          allow read: if request.auth != null;
+          allow write: if false;
+        }
+      }
+    }
+
+    // Entry collections — authenticated users only
+    match /productionEntries/{entryId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /dispatchEntries/{entryId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /billingEntries/{entryId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // Crews — authenticated users only
+    match /crews/{crewId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // Work types — authenticated users only
+    match /workTypes/{workTypeId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // Invoices — admin only
+    match /invoices/{invoiceId} {
+      allow read: if request.auth != null && request.auth.token.role == 'admin';
+      allow write: if false;
+    }
+
+    // Deny all other collections by default
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

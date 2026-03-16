@@ -1,4 +1,4 @@
-import type { FunctionResponse } from "@premade/types";
+import type { FunctionResponse, Invoice } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import {
@@ -16,7 +16,10 @@ const VALID_STATUS_TRANSITIONS: Record<string, string[]> = {
   paid: [],
 };
 
-export async function createInvoice(data: unknown, userId: string): Promise<FunctionResponse<any>> {
+export async function createInvoice(
+  data: unknown,
+  userId: string
+): Promise<FunctionResponse<Invoice>> {
   const parsed = createInvoiceSchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -47,6 +50,23 @@ export async function createInvoice(data: unknown, userId: string): Promise<Func
       dispatchEntryIds.map((id) => db.collection("dispatchEntries").doc(id).get())
     );
 
+    // Pre-load all variables for this project (O(products × 1) instead of O(dispatches × products))
+    const productsSnap = await db.collection(`projects/${projectId}/products`).get();
+    const variableMap = new Map<string, { name: string; price: number }>();
+    const varSnapPromises = productsSnap.docs.map(async (prodDoc) => {
+      const varsSnap = await db
+        .collection(`projects/${projectId}/products/${prodDoc.id}/variables`)
+        .get();
+      for (const varDoc of varsSnap.docs) {
+        const varData = varDoc.data();
+        variableMap.set(varDoc.id, {
+          name: varData.name ?? varDoc.id,
+          price: varData.price ?? 0,
+        });
+      }
+    });
+    await Promise.all(varSnapPromises);
+
     const items: Array<{
       dispatchEntryId: string;
       variableId: string;
@@ -65,26 +85,9 @@ export async function createInvoice(data: unknown, userId: string): Promise<Func
       }
       if (entry.invoiced) return { data: null, error: `Despacho ${doc.id} ya está facturado` };
 
-      let variableName = entry.variableId;
-      let unitPrice = 0;
-
-      try {
-        const productsSnap = await db.collection(`projects/${projectId}/products`).get();
-        for (const prodDoc of productsSnap.docs) {
-          const varDoc = await db
-            .collection(`projects/${projectId}/products/${prodDoc.id}/variables`)
-            .doc(entry.variableId)
-            .get();
-          if (varDoc.exists) {
-            const varData = varDoc.data()!;
-            variableName = varData.name ?? entry.variableId;
-            unitPrice = varData.price ?? 0;
-            break;
-          }
-        }
-      } catch {
-        /* use defaults */
-      }
+      const variable = variableMap.get(entry.variableId);
+      const variableName = variable?.name ?? entry.variableId;
+      const unitPrice = variable?.price ?? 0;
 
       items.push({
         dispatchEntryId: doc.id,
@@ -131,14 +134,14 @@ export async function createInvoice(data: unknown, userId: string): Promise<Func
     }
     await batch.commit();
 
-    return { data: { ...invoice, createdAt: new Date() }, error: null };
+    return { data: { ...invoice, createdAt: new Date() } as unknown as Invoice, error: null };
   } catch (err) {
     console.error("createInvoice error:", err);
     return { data: null, error: "Error al crear factura" };
   }
 }
 
-export async function getInvoices(data: unknown): Promise<FunctionResponse<any[]>> {
+export async function getInvoices(data: unknown): Promise<FunctionResponse<Invoice[]>> {
   const parsed = getInvoicesSchema.safeParse(data ?? {});
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -150,14 +153,17 @@ export async function getInvoices(data: unknown): Promise<FunctionResponse<any[]
     query = query.orderBy("date", "desc").limit(500);
 
     const snapshot = await query.get();
-    return { data: snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })), error: null };
+    return {
+      data: snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })) as unknown as Invoice[],
+      error: null,
+    };
   } catch (err) {
     console.error("getInvoices error:", err);
     return { data: null, error: "Error al obtener facturas" };
   }
 }
 
-export async function updateInvoiceStatus(data: unknown): Promise<FunctionResponse<any>> {
+export async function updateInvoiceStatus(data: unknown): Promise<FunctionResponse<Invoice>> {
   const parsed = updateInvoiceStatusSchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -180,7 +186,8 @@ export async function updateInvoiceStatus(data: unknown): Promise<FunctionRespon
     }
 
     await docRef.update({ status, updatedAt: FieldValue.serverTimestamp() });
-    return { data: { id: invoiceId, ...current, status }, error: null };
+    const updated = await docRef.get();
+    return { data: { ...updated.data(), id: updated.id } as unknown as Invoice, error: null };
   } catch (err) {
     console.error("updateInvoiceStatus error:", err);
     return { data: null, error: "Error al actualizar estado" };

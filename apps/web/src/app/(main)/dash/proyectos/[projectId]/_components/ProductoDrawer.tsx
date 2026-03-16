@@ -1,5 +1,6 @@
 "use client";
 
+import { CLPInput } from "@/components/CLPInput";
 import { useProductStore } from "@/stores/product-store";
 import { useVariableStore } from "@/stores/variable-store";
 import { useWorkTypeStore } from "@/stores/work-type-store";
@@ -181,13 +182,11 @@ function ComponentItem({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs font-medium text-gray-600">Precio por unidad</Label>
-              <Input
-                variant="gris"
-                type="number"
-                min="0"
-                placeholder="Ej: 85000"
+              <CLPInput
                 value={row.price}
-                onChange={(e) => onChange(index, "price", e.target.value)}
+                onChange={(val) => onChange(index, "price", val)}
+                placeholder="Ej: $85.000"
+                min={0}
               />
             </div>
           </div>
@@ -316,7 +315,6 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [quantity, setQuantity] = useState("");
-  const [costPerM2, setCostPerM2] = useState("");
   const [varRows, setVarRows] = useState<VarRow[]>([]);
 
   const isEditing = product !== null;
@@ -343,13 +341,11 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
         setName(product.name);
         setCode(product.code);
         setQuantity(String(product.quantity));
-        setCostPerM2(product.costPerM2 ? String(product.costPerM2) : "");
         loadVars();
       } else {
         setName("");
         setCode("");
         setQuantity("");
-        setCostPerM2("");
         setVarRows([emptyRow()]);
       }
     }
@@ -422,7 +418,6 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
     }
 
     let productId = product?.id ?? "";
-    const costM2Val = costPerM2 ? Number.parseFloat(costPerM2) : undefined;
 
     // 1. Save tipología
     if (isEditing) {
@@ -432,7 +427,6 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
         name,
         code,
         quantity: qty,
-        costPerM2: costM2Val && !Number.isNaN(costM2Val) ? costM2Val : undefined,
       });
       if (!success) {
         setIsSubmitting(false);
@@ -444,7 +438,6 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
         name,
         code,
         quantity: qty,
-        costPerM2: costM2Val && !Number.isNaN(costM2Val) ? costM2Val : undefined,
       });
       if (!newId) {
         setIsSubmitting(false);
@@ -559,18 +552,6 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
                   required
                 />
               </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">Precio Unidad</Label>
-              <Input
-                variant="gris"
-                type="number"
-                min="0"
-                placeholder="Ej: 35000"
-                value={costPerM2}
-                onChange={(e) => setCostPerM2(e.target.value)}
-              />
             </div>
 
             <Separator className="bg-gray-200" />

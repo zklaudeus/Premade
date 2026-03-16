@@ -1,5 +1,6 @@
 "use client";
 
+import { CLPInput } from "@/components/CLPInput";
 import type { WorkType } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import {
@@ -8,7 +9,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
-import { Input } from "@premade/ui/components/input";
 import { IconDots } from "@tabler/icons-react";
 import { useState } from "react";
 
@@ -85,22 +85,20 @@ export function WorkTypesTab({
                 <div className="flex items-center gap-3">
                   {isEditing ? (
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-medium text-gray-500">$</span>
-                      <Input
-                        variant="gris"
-                        type="number"
+                      <CLPInput
+                        value={editingRateValue}
+                        onChange={setEditingRateValue}
+                        placeholder="Ej: $3.500"
                         min={1}
                         step="any"
                         className="w-24 text-sm"
-                        value={editingRateValue}
-                        onChange={(e) => setEditingRateValue(e.target.value)}
+                        disabled={savingRate}
+                        autoFocus
                         onKeyDown={(e) => {
                           if (e.key === "Enter") handleSaveRate(wt);
                           if (e.key === "Escape") setEditingRateId(null);
                         }}
-                        onBlur={() => handleSaveRate(wt)}
-                        disabled={savingRate}
-                        autoFocus
+                        onValueBlur={() => handleSaveRate(wt)}
                       />
                       <span className="text-xs font-medium text-gray-500">/m²</span>
                     </div>

@@ -1,4 +1,4 @@
-import type { FunctionResponse } from "@premade/types";
+import type { FunctionResponse, Project } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import { createProjectSchema, deleteProjectSchema, updateProjectSchema } from "./schemas.ts";
@@ -8,13 +8,25 @@ const COLLECTION = "projects";
 export async function createProject(
   data: unknown,
   _userId: string
-): Promise<FunctionResponse<any>> {
+): Promise<FunctionResponse<Project>> {
   const parsed = createProjectSchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
   try {
+    // Code uniqueness check
+    if (parsed.data.code) {
+      const existing = await db
+        .collection(COLLECTION)
+        .where("code", "==", parsed.data.code)
+        .limit(1)
+        .get();
+      if (!existing.empty) {
+        return { data: null, error: `Ya existe un proyecto con código "${parsed.data.code}"` };
+      }
+    }
+
     const docRef = db.collection(COLLECTION).doc();
     const project = {
       id: docRef.id,
@@ -25,14 +37,17 @@ export async function createProject(
     };
 
     await docRef.set(project);
-    return { data: { ...project, createdAt: new Date(), updatedAt: new Date() }, error: null };
+    return {
+      data: { ...project, createdAt: new Date(), updatedAt: new Date() } as unknown as Project,
+      error: null,
+    };
   } catch (err) {
     console.error("createProject error:", err);
     return { data: null, error: "Error al crear el proyecto" };
   }
 }
 
-export async function getProjects(): Promise<FunctionResponse<any[]>> {
+export async function getProjects(): Promise<FunctionResponse<Project[]>> {
   try {
     const snapshot = await db.collection(COLLECTION).orderBy("createdAt", "desc").get();
 
@@ -41,7 +56,7 @@ export async function getProjects(): Promise<FunctionResponse<any[]>> {
       id: doc.id,
     }));
 
-    return { data: projects, error: null };
+    return { data: projects as unknown as Project[], error: null };
   } catch (err) {
     console.error("getProjects error:", err);
     return { data: null, error: "Error al obtener proyectos" };
@@ -51,7 +66,7 @@ export async function getProjects(): Promise<FunctionResponse<any[]>> {
 export async function updateProject(
   data: unknown,
   _userId: string
-): Promise<FunctionResponse<any>> {
+): Promise<FunctionResponse<Project>> {
   const parsed = updateProjectSchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -73,7 +88,7 @@ export async function updateProject(
     });
 
     const updated = await docRef.get();
-    return { data: { ...updated.data(), id: updated.id }, error: null };
+    return { data: { ...updated.data(), id: updated.id } as unknown as Project, error: null };
   } catch (err) {
     console.error("updateProject error:", err);
     return { data: null, error: "Error al actualizar el proyecto" };

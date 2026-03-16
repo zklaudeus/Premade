@@ -1,4 +1,4 @@
-import type { FunctionResponse } from "@premade/types";
+import type { FunctionResponse, WorkType } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
 import { createWorkTypeSchema, deleteWorkTypeSchema, updateWorkTypeSchema } from "./schemas.ts";
@@ -8,7 +8,7 @@ const COLLECTION = "workTypes";
 export async function createWorkType(
   data: unknown,
   _userId: string
-): Promise<FunctionResponse<any>> {
+): Promise<FunctionResponse<WorkType>> {
   const parsed = createWorkTypeSchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -23,18 +23,18 @@ export async function createWorkType(
       createdAt: FieldValue.serverTimestamp(),
     };
     await docRef.set(workType);
-    return { data: { ...workType, createdAt: new Date() }, error: null };
+    return { data: { ...workType, createdAt: new Date() } as unknown as WorkType, error: null };
   } catch (err) {
     console.error("createWorkType error:", err);
     return { data: null, error: "Error al crear tipo de trabajo" };
   }
 }
 
-export async function getWorkTypes(): Promise<FunctionResponse<any[]>> {
+export async function getWorkTypes(): Promise<FunctionResponse<WorkType[]>> {
   try {
     const snapshot = await db.collection(COLLECTION).orderBy("createdAt", "desc").get();
     const workTypes = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
-    return { data: workTypes, error: null };
+    return { data: workTypes as unknown as WorkType[], error: null };
   } catch (err) {
     console.error("getWorkTypes error:", err);
     return { data: null, error: "Error al obtener tipos de trabajo" };
@@ -44,7 +44,7 @@ export async function getWorkTypes(): Promise<FunctionResponse<any[]>> {
 export async function updateWorkType(
   data: unknown,
   _userId: string
-): Promise<FunctionResponse<any>> {
+): Promise<FunctionResponse<WorkType>> {
   const parsed = updateWorkTypeSchema.safeParse(data);
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -59,7 +59,7 @@ export async function updateWorkType(
 
     await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
-    return { data: { ...updated.data(), id: updated.id }, error: null };
+    return { data: { ...updated.data(), id: updated.id } as unknown as WorkType, error: null };
   } catch (err) {
     console.error("updateWorkType error:", err);
     return { data: null, error: "Error al actualizar tipo de trabajo" };
