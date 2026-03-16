@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartTooltip } from "@/components/ChartTooltip";
 import { formatCLP, formatDateShort } from "@/lib/format";
 import type { ProductionEntry } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
@@ -9,7 +10,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
-import { Separator } from "@premade/ui/components/separator";
 import {
   Table,
   TableBody,
@@ -20,17 +20,7 @@ import {
 } from "@premade/ui/components/table";
 import { IconChevronDown, IconChevronRight, IconDots } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import type { VariableWithContext } from "./AnalyticsDrawer";
 
 // ─── Types ──────────────────────────────────────────────────
@@ -87,12 +77,10 @@ export function CrewAnalytics({
   const crewStats = useMemo(() => {
     const stats: CrewStat[] = [];
 
-    // Helper: calc payment for a single entry
     function entryPayment(e: ProductionEntry): number {
       const v = variableMap.get(e.variableId);
       const m2 = v?.m2 ?? 0;
       if (m2 === 0) return 0;
-      // Use entry's workTypeId first, else first from variable workTypeIds
       const wtId = e.workTypeId ?? varWorkTypeMap.get(e.variableId)?.[0];
       if (!wtId) return 0;
       const rate = workTypeRateMap.get(wtId) ?? 0;
@@ -216,10 +204,15 @@ export function CrewAnalytics({
     <div className="space-y-2">
       {crewStats.map((crew) => {
         const isExpanded = expandedCrew === crew.id;
+        const chartData = [...crew.byDate].reverse();
+        const firstDate = chartData[0]?.date || "";
+        const lastDate = chartData[chartData.length - 1]?.date || "";
+        const xTicks = firstDate === lastDate ? [firstDate] : [firstDate, lastDate];
+
         return (
           <div key={crew.id} className="rounded-xl border border-gray-200 overflow-hidden">
             {/* Summary row */}
-            <div className="flex items-center gap-3 p-3 hover:bg-gray-50 transition-colors">
+            <div className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors">
               <button
                 type="button"
                 onClick={() => setExpandedCrew(isExpanded ? null : crew.id)}
@@ -245,16 +238,10 @@ export function CrewAnalytics({
                     <span className="text-gray-500 font-medium">Prom.</span>
                     <span className="font-medium ml-1">{crew.avgDaily}/día</span>
                   </div>
-                  <div className="text-right">
-                    <span className="text-gray-500 font-medium">Días</span>
-                    <span className="font-medium ml-1">{crew.daysWorked}</span>
-                  </div>
                   {crew.totalPayment > 0 && (
                     <div className="text-right">
                       <span className="text-gray-500 font-medium">Pago</span>
-                      <span className="font-medium ml-1 text-green-700">
-                        {formatCLP(crew.totalPayment)}
-                      </span>
+                      <span className="font-medium ml-1">{formatCLP(crew.totalPayment)}</span>
                     </div>
                   )}
                 </div>
@@ -305,140 +292,119 @@ export function CrewAnalytics({
 
             {/* Expanded detail */}
             {isExpanded && (
-              <div className="border-t border-gray-200 px-4 py-3 space-y-4 bg-gray-50/50">
-                {/* Payment summary */}
-                {crew.totalPayment > 0 && (
-                  <div className="rounded-lg bg-green-50 border border-green-200 p-3 flex items-center justify-between">
-                    <div>
-                      <p className="text-xs font-medium text-green-700">Pago total estimado</p>
-                      <p className="text-xl font-medium text-green-800 mt-0.5">
-                        {formatCLP(crew.totalPayment)}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs font-medium text-green-700">Total m²</p>
-                      <p className="text-xl font-medium text-green-800 mt-0.5">
-                        {crew.totalM2.toLocaleString("es-CL")} m²
-                      </p>
-                    </div>
+              <div className="border-t border-gray-200 px-4 py-4 space-y-5">
+                {/* KPI row */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
+                  <div className="py-1">
+                    <p className="text-xs font-medium text-gray-500">Componentes</p>
+                    <p className="text-xl font-medium mt-0.5">{crew.totalProduced}</p>
                   </div>
-                )}
+                  <div className="py-1">
+                    <p className="text-xs font-medium text-gray-500">m² producidos</p>
+                    <p className="text-xl font-medium mt-0.5">
+                      {crew.totalM2.toLocaleString("es-CL")}
+                    </p>
+                  </div>
+                  <div className="py-1">
+                    <p className="text-xs font-medium text-gray-500">Promedio diario</p>
+                    <p className="text-xl font-medium mt-0.5">{crew.avgDaily}/día</p>
+                  </div>
+                  {crew.totalPayment > 0 && (
+                    <div className="py-1">
+                      <p className="text-xs font-medium text-gray-500">Pago estimado</p>
+                      <p className="text-xl font-medium mt-0.5">{formatCLP(crew.totalPayment)}</p>
+                    </div>
+                  )}
+                </div>
 
-                {/* Top components, work types, tipologías, projects */}
+                {/* Rankings */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <RankingColumn title="Componentes más producidos" items={crew.topPanels} />
+                  <RankingColumn title="Componentes" items={crew.topPanels} />
                   <WorkTypeRankingColumn title="Tipos de trabajo" items={crew.topWorkTypes} />
                   <RankingColumn title="Tipologías" items={crew.topProducts} />
                   <RankingColumn title="Proyectos" items={crew.topProjects} />
                 </div>
 
-                <Separator className="bg-gray-200" />
-
-                {/* Production over time chart */}
-                {crew.byDate.length > 1 && (
+                {/* Production chart */}
+                {chartData.length > 1 && (
                   <div>
                     <p className="text-xs font-medium text-gray-500 mb-2">Producción por fecha</p>
-                    <ResponsiveContainer width="100%" height={180}>
-                      <AreaChart data={[...crew.byDate].reverse()}>
-                        <defs>
-                          <linearGradient id={`crewGrad-${crew.id}`} x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#333" stopOpacity={0.15} />
-                            <stop offset="95%" stopColor="#333" stopOpacity={0} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-                        <XAxis
-                          dataKey="date"
-                          tick={{ fontSize: 10, fill: "#999" }}
-                          tickLine={false}
-                          axisLine={false}
-                          tickFormatter={formatDateShort}
-                        />
-                        <YAxis
-                          tick={{ fontSize: 10, fill: "#999" }}
-                          tickLine={false}
-                          axisLine={false}
-                          width={30}
-                        />
-                        <Tooltip content={<CrewTooltip />} />
-                        <Area
-                          type="monotone"
-                          dataKey="quantity"
-                          stroke="#333"
-                          strokeWidth={2}
-                          fill={`url(#crewGrad-${crew.id})`}
-                          name="Producción"
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
+                    <div className="h-[180px] w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart
+                          data={chartData}
+                          margin={{ top: 10, right: 10, left: 10, bottom: 0 }}
+                        >
+                          <defs>
+                            <linearGradient id={`crewGrad-${crew.id}`} x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#a855f7" stopOpacity={0.3} />
+                              <stop offset="95%" stopColor="#a855f7" stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                          <XAxis
+                            dataKey="date"
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fontSize: 11, fill: "#666666" }}
+                            ticks={xTicks}
+                            interval="preserveStartEnd"
+                            tickFormatter={formatDateShort}
+                          />
+                          <Tooltip content={<ChartTooltip />} />
+                          <Area
+                            type="monotone"
+                            dataKey="quantity"
+                            name="Producción"
+                            stroke="#a855f7"
+                            strokeWidth={2}
+                            fill={`url(#crewGrad-${crew.id})`}
+                            dot={false}
+                            activeDot={{ r: 4, fill: "#a855f7" }}
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
                   </div>
                 )}
 
-                {/* Work type breakdown bar chart */}
-                {crew.topWorkTypes.length > 0 && (
+                {/* Date history table */}
+                {crew.byDate.length > 0 && (
                   <div>
-                    <p className="text-xs font-medium text-gray-500 mb-2">
-                      Componentes por tipo de trabajo
-                    </p>
-                    <ResponsiveContainer width="100%" height={140}>
-                      <BarChart data={crew.topWorkTypes} layout="vertical">
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" horizontal={false} />
-                        <XAxis
-                          type="number"
-                          tick={{ fontSize: 10, fill: "#999" }}
-                          tickLine={false}
-                          axisLine={false}
-                        />
-                        <YAxis
-                          type="category"
-                          dataKey="name"
-                          tick={{ fontSize: 10, fill: "#666" }}
-                          tickLine={false}
-                          axisLine={false}
-                          width={100}
-                        />
-                        <Tooltip content={<CrewTooltip />} />
-                        <Bar dataKey="quantity" fill="#333" radius={[0, 4, 4, 0]} name="Cantidad" />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-
-                <Separator className="bg-gray-200" />
-
-                {/* Date history */}
-                <div>
-                  <p className="text-xs font-medium text-gray-500 mb-2">Historial por fecha</p>
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-gris rounded-t-2xl">
-                        <TableHead>Fecha</TableHead>
-                        <TableHead className="text-right">Cantidad</TableHead>
-                        {crew.totalPayment > 0 && (
-                          <TableHead className="text-right">Pago</TableHead>
-                        )}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {crew.byDate.slice(0, 15).map((row) => (
-                        <TableRow key={row.date} className="bg-white hover:bg-gray-100/50">
-                          <TableCell className="font-medium">{row.date}</TableCell>
-                          <TableCell className="font-medium text-right">{row.quantity}</TableCell>
+                    <p className="text-xs font-medium text-gray-500 mb-2">Historial por fecha</p>
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-gris rounded-xl">
+                          <TableHead>Fecha</TableHead>
+                          <TableHead className="text-right">Cantidad</TableHead>
                           {crew.totalPayment > 0 && (
-                            <TableCell className="font-medium text-right text-green-700">
-                              {row.payment > 0 ? formatCLP(row.payment) : "—"}
-                            </TableCell>
+                            <TableHead className="text-right">Pago</TableHead>
                           )}
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                  {crew.byDate.length > 15 && (
-                    <p className="text-xs text-gray-400 font-medium mt-1 text-center">
-                      +{crew.byDate.length - 15} más
-                    </p>
-                  )}
-                </div>
+                      </TableHeader>
+                      <TableBody>
+                        {crew.byDate.slice(0, 10).map((row) => (
+                          <TableRow key={row.date} className="bg-white hover:bg-gray-100/50">
+                            <TableCell className="font-medium">
+                              {formatDateShort(row.date)}
+                            </TableCell>
+                            <TableCell className="font-medium text-right">{row.quantity}</TableCell>
+                            {crew.totalPayment > 0 && (
+                              <TableCell className="font-medium text-right">
+                                {row.payment > 0 ? formatCLP(row.payment) : "—"}
+                              </TableCell>
+                            )}
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                    {crew.byDate.length > 10 && (
+                      <p className="text-xs text-gray-400 font-medium mt-1 text-center">
+                        +{crew.byDate.length - 10} más
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -449,30 +415,6 @@ export function CrewAnalytics({
 }
 
 // ─── Helpers ────────────────────────────────────────────────
-
-function CrewTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: Array<{ value: number; name: string; color: string }>;
-  label?: string;
-}) {
-  if (!active || !payload || payload.length === 0) return null;
-  return (
-    <div className="bg-white border border-gray-100 rounded-lg shadow-lg px-3 py-2">
-      {label && <p className="text-xs font-medium text-gray-700 mb-1">{label}</p>}
-      {payload.map((entry) => (
-        <div key={entry.name} className="flex items-center gap-2 text-xs font-medium">
-          <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: entry.color }} />
-          <span className="text-gray-500">{entry.name}</span>
-          <span className="text-gray-900 ml-auto">{entry.value}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function RankingColumn({
   title,
@@ -523,7 +465,7 @@ function WorkTypeRankingColumn({
                 <span className="font-medium text-gray-400 ml-auto shrink-0">{item.quantity}</span>
               </div>
               {item.payment > 0 && (
-                <span className="font-medium text-green-700 ml-4">{formatCLP(item.payment)}</span>
+                <span className="font-medium text-gray-500 ml-4">{formatCLP(item.payment)}</span>
               )}
             </div>
           ))}

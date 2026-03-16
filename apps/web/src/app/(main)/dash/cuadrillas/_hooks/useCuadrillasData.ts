@@ -94,13 +94,6 @@ export function useCuadrillasData() {
     () => (hasMock && mockData ? [...prodEntries, ...mockData.prodEntries] : prodEntries),
     [prodEntries, hasMock, mockData]
   );
-  const effectiveProducts = useMemo(() => {
-    if (!hasMock || !mockData) return allProducts;
-    const merged = new Map(allProducts);
-    for (const [k, v] of mockData.productsByProject)
-      merged.set(k, [...(merged.get(k) ?? []), ...v]);
-    return merged;
-  }, [allProducts, hasMock, mockData]);
   const effectiveVariables = useMemo(
     () => (hasMock && mockData ? [...allVariables, ...mockData.allVariables] : allVariables),
     [allVariables, hasMock, mockData]
@@ -118,9 +111,9 @@ export function useCuadrillasData() {
   );
   const productMap = useMemo(() => {
     const m = new Map<string, string>();
-    for (const [, products] of effectiveProducts) for (const p of products) m.set(p.id, p.name);
+    for (const [, products] of allProducts) for (const p of products) m.set(p.id, p.name);
     return m;
-  }, [effectiveProducts]);
+  }, [allProducts]);
 
   // ─── Var maps ─────────────────────────────────────────────
   const varWorkTypeMap = useMemo(
@@ -170,6 +163,30 @@ export function useCuadrillasData() {
     return map;
   }, [filteredProd, varWorkTypeMap, varM2Map]);
 
+  // ─── KPI totals ───────────────────────────────────────────
+  const totalProduced = filteredProd.reduce((s, e) => s + e.quantity, 0);
+
+  const totalM2 = useMemo(() => {
+    let total = 0;
+    for (const e of filteredProd) {
+      total += e.quantity * (varM2Map.get(e.variableId) ?? 0);
+    }
+    return Math.round(total * 10) / 10;
+  }, [filteredProd, varM2Map]);
+
+  const totalPayment = useMemo(() => {
+    let total = 0;
+    for (const e of filteredProd) {
+      const m2 = varM2Map.get(e.variableId) ?? 0;
+      if (m2 === 0) continue;
+      const wtId = e.workTypeId ?? varWorkTypeMap.get(e.variableId)?.[0];
+      if (!wtId) continue;
+      const rate = workTypeRateMap.get(wtId) ?? 0;
+      total += e.quantity * m2 * rate;
+    }
+    return Math.round(total);
+  }, [filteredProd, varM2Map, varWorkTypeMap, workTypeRateMap]);
+
   return {
     crewsLoading,
     workTypesLoading,
@@ -187,6 +204,9 @@ export function useCuadrillasData() {
     setPeriodKpi,
     prodByWorkType,
     m2ByWorkType,
+    totalProduced,
+    totalM2,
+    totalPayment,
     createCrew,
     updateWorkType,
   };

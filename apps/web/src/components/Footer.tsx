@@ -3,7 +3,6 @@
 import {
   IconBuildingFactory2,
   IconCash,
-  IconChartBar,
   IconFileInvoice,
   IconHome,
   IconLayoutDashboard,
@@ -19,7 +18,6 @@ const NAV_LINKS = [
   { href: "/dash/cuadrillas", label: "Cuadrillas", icon: IconUsers },
   { href: "/dash/pagos", label: "Pagos Cuadrillas", icon: IconCash },
   { href: "/dash/facturacion", label: "Facturación", icon: IconFileInvoice },
-  { href: "/dash/reportes", label: "Reportes", icon: IconChartBar },
   { href: "/dash/kpis", label: "KPIs", icon: IconLayoutDashboard },
 ];
 
