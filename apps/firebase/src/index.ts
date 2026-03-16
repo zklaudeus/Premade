@@ -44,6 +44,7 @@ export {
 // Billing
 export {
   generateBillingReportFn,
+  generateMonthlyBillingFn,
   getBillingEntriesFn,
   updateBillingStatusFn,
   deleteBillingEntryFn,

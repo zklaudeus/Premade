@@ -30,7 +30,7 @@ import {
 } from "@tabler/icons-react";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AnimatedDialog } from "./AnimatedDialog";
 
@@ -105,6 +105,7 @@ export function EntryWizardDialog({
   const [collapsedVars, setCollapsedVars] = useState<Set<string>>(new Set());
   const [guideNumber, setGuideNumber] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [stockMap, setStockMap] = useState<Map<string, number>>(new Map());
   const [newCrewName, setNewCrewName] = useState("");
   const [creatingCrew, setCreatingCrew] = useState(false);
@@ -297,6 +298,8 @@ export function EntryWizardDialog({
   }
 
   async function handleSubmit() {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
     let success = false;
 
@@ -318,6 +321,7 @@ export function EntryWizardDialog({
       if (items.length === 0) {
         toast.error("Ingresa al menos una cantidad");
         setIsSubmitting(false);
+        submittingRef.current = false;
         return;
       }
 
@@ -333,6 +337,7 @@ export function EntryWizardDialog({
       if (housesParsed <= 0) {
         toast.error("Ingresa la cantidad de tipologías");
         setIsSubmitting(false);
+        submittingRef.current = false;
         return;
       }
 
@@ -356,6 +361,7 @@ export function EntryWizardDialog({
       if (items.length === 0) {
         toast.error("Ingresa al menos una cantidad");
         setIsSubmitting(false);
+        submittingRef.current = false;
         return;
       }
 
@@ -370,6 +376,7 @@ export function EntryWizardDialog({
     }
 
     setIsSubmitting(false);
+    submittingRef.current = false;
     if (success) {
       onSuccess?.();
       onOpenChange(false);

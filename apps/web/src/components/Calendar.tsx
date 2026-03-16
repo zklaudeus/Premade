@@ -14,9 +14,11 @@ import {
   endOfMonth,
   endOfWeek,
   format,
+  isAfter,
   isSameDay,
   isSameMonth,
   isToday,
+  startOfDay,
   startOfMonth,
   startOfWeek,
   subMonths,
@@ -71,7 +73,10 @@ export function Calendar({
     setSelectedDate(new Date());
   }
 
+  const todayStart = startOfDay(new Date());
+
   function handleDayClick(day: Date, e: React.MouseEvent<HTMLButtonElement>) {
+    if (isAfter(startOfDay(day), todayStart)) return;
     setSelectedDate(day);
     const rect = e.currentTarget.getBoundingClientRect();
     onDayClick?.(day, rect);
@@ -139,17 +144,21 @@ export function Calendar({
             const selected = selectedDate && isSameDay(day, selectedDate);
             const dateKey = format(day, "yyyy-MM-dd");
             const dayAct = dayActivityMap?.get(dateKey);
+            const isFutureDay = isAfter(startOfDay(day), todayStart);
 
             return (
               <button
                 key={dateKey}
                 type="button"
+                disabled={isFutureDay}
                 onClick={(e) => handleDayClick(day, e)}
                 className={cn(
-                  "relative h-16 md:h-20 border-t border-r border-gray-100 p-1.5 transition-colors cursor-pointer",
-                  "hover:bg-blue-50/50",
+                  "relative h-16 md:h-20 border-t border-r border-gray-100 p-1.5 transition-colors",
+                  isFutureDay
+                    ? "cursor-not-allowed opacity-40"
+                    : "cursor-pointer hover:bg-blue-50/50",
                   !inMonth && "bg-gray-50/50",
-                  selected && "bg-blue-50 ring-1 ring-inset ring-blue-200",
+                  selected && !isFutureDay && "bg-blue-50 ring-1 ring-inset ring-blue-200",
                   "last:border-r-0 [&:nth-child(7n)]:border-r-0"
                 )}
               >

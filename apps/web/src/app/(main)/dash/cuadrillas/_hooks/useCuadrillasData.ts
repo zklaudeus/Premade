@@ -194,6 +194,7 @@ export function useCuadrillasData() {
     effectiveCrews,
     effectiveWorkTypes,
     effectiveProd,
+    filteredProd,
     effectiveVariables,
     projectMap,
     productMap,
@@ -209,5 +210,6 @@ export function useCuadrillasData() {
     totalPayment,
     createCrew,
     updateWorkType,
+    varM2Map,
   };
 }

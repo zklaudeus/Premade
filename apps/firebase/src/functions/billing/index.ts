@@ -3,6 +3,7 @@ import { getUserRole } from "../users/handlers.ts";
 import {
   deleteBillingEntry,
   generateBillingReport,
+  generateMonthlyBillingReport,
   getBillingEntries,
   updateBillingStatus,
 } from "./handlers.ts";
@@ -12,6 +13,11 @@ const callOpts = { region: "us-central1" as const, cors: true, invoker: "public"
 export const generateBillingReportFn = onCall(callOpts, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión");
   return generateBillingReport(request.data, request.auth.uid);
+});
+
+export const generateMonthlyBillingFn = onCall(callOpts, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión");
+  return generateMonthlyBillingReport(request.data, request.auth.uid);
 });
 
 export const getBillingEntriesFn = onCall(callOpts, async (request) => {

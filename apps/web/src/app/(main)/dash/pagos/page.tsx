@@ -5,10 +5,6 @@ import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import type { FilterDef } from "@/components/FilterDropdown";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { formatCLP } from "@/lib/format";
-import { useBillingStore } from "@/stores/billing-store";
-import { useCrewStore } from "@/stores/crew-store";
-import { useMockData } from "@/stores/mock-store";
-import { useProjectStore } from "@/stores/project-store";
 import type { BillingEntry } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
@@ -20,7 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@premade/ui/components/dialog";
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@premade/ui/components/drawer";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,42 +32,37 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@premade/ui/components/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@premade/ui/components/table";
-import { IconDots, IconPrinter, IconReceipt } from "@tabler/icons-react";
+import { IconDots, IconReceipt } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Loader2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-
-const STATUS_CONFIG = {
-  draft: { label: "Borrador", className: "bg-gray-100 text-gray-700 border-gray-200" },
-  approved: { label: "Aprobado", className: "bg-blue-50 text-blue-700 border-blue-200" },
-  paid: { label: "Pagado", className: "bg-green-50 text-green-700 border-green-200" },
-} as const satisfies Record<string, { label: string; className: string }>;
+import { useMemo, useState } from "react";
+import { PagoDetailDrawer } from "./_components/PagoDetailDrawer";
+import { STATUS_CONFIG, usePagosData } from "./_hooks/usePagosData";
 
 export default function PagosPage() {
-  const { entries, loading, generating, fetchEntries, generateReport, updateStatus, deleteEntry } =
-    useBillingStore();
-  const { projects, fetchProjects } = useProjectStore();
-  const { crews, fetchCrews } = useCrewStore();
-  const { hasMock, mockData } = useMockData();
+  const {
+    loading,
+    entries,
+    generating,
+    effectiveEntries,
+    effectiveCrews,
+    projectMap,
+    crewMap,
+    totalAmount,
+    crewFilter,
+    setCrewFilter,
+    statusFilter,
+    setStatusFilter,
+    generateMonthlyReport,
+    updateStatus,
+    deleteEntry,
+    refreshEntries,
+  } = usePagosData();
 
-  const [projectFilter, setProjectFilter] = useState("all");
-  const [crewFilter, setCrewFilter] = useState("all");
-
-  // Generate form
-  const [genProjectId, setGenProjectId] = useState("");
+  // ─── UI state ─────────────────────────────────────────────
   const [genCrewId, setGenCrewId] = useState("");
-  const [genStartDate, setGenStartDate] = useState("");
-  const [genEndDate, setGenEndDate] = useState("");
+  const [genMonth, setGenMonth] = useState("");
 
-  // Detail / actions
   const [selectedEntry, setSelectedEntry] = useState<BillingEntry | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
     id: string;
@@ -81,64 +71,17 @@ export default function PagosPage() {
   } | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchProjects();
-    fetchCrews();
-  }, [fetchProjects, fetchCrews]);
-
-  useEffect(() => {
-    const filters: Record<string, string> = {};
-    if (projectFilter !== "all") filters.projectId = projectFilter;
-    if (crewFilter !== "all") filters.crewId = crewFilter;
-    fetchEntries(filters);
-  }, [projectFilter, crewFilter, fetchEntries]);
-
-  // Effective data (merge mock)
-  const effectiveEntries = useMemo(
-    () => (hasMock && mockData ? [...entries, ...mockData.billingEntries] : entries),
-    [entries, hasMock, mockData]
-  );
-  const effectiveProjects = useMemo(
-    () => (hasMock && mockData ? [...projects, ...mockData.projects] : projects),
-    [projects, hasMock, mockData]
-  );
-  const effectiveCrews = useMemo(
-    () => (hasMock && mockData ? [...crews, ...mockData.crews] : crews),
-    [crews, hasMock, mockData]
-  );
-
-  const projectMap = useMemo(() => {
-    const m: Record<string, string> = {};
-    for (const p of effectiveProjects) m[p.id] = p.name;
-    return m;
-  }, [effectiveProjects]);
-  const crewMap = useMemo(() => {
-    const m: Record<string, string> = {};
-    for (const c of effectiveCrews) m[c.id] = c.name;
-    return m;
-  }, [effectiveCrews]);
-  const totalAmount = useMemo(
-    () => effectiveEntries.reduce((s, e) => s + e.totalAmount, 0),
-    [effectiveEntries]
-  );
-
+  // ─── Handlers ─────────────────────────────────────────────
   async function handleGenerate() {
-    if (!genProjectId || !genCrewId || !genStartDate || !genEndDate) return;
-    const success = await generateReport({
-      projectId: genProjectId,
+    if (!genCrewId || !genMonth) return;
+    const success = await generateMonthlyReport({
       crewId: genCrewId,
-      startDate: genStartDate,
-      endDate: genEndDate,
+      month: genMonth,
     });
     if (success) {
-      const filters: Record<string, string> = {};
-      if (projectFilter !== "all") filters.projectId = projectFilter;
-      if (crewFilter !== "all") filters.crewId = crewFilter;
-      fetchEntries(filters);
-      setGenProjectId("");
+      refreshEntries();
       setGenCrewId("");
-      setGenStartDate("");
-      setGenEndDate("");
+      setGenMonth("");
     }
   }
 
@@ -152,31 +95,27 @@ export default function PagosPage() {
     setDeleteConfirmId(null);
   }
 
+  // ─── Columns ──────────────────────────────────────────────
   const columns = useMemo<ColumnDef<BillingEntry, unknown>[]>(
     () => [
-      {
-        accessorKey: "projectId",
-        header: "Proyecto",
-        cell: ({ row }) => projectMap[row.original.projectId] ?? row.original.projectId,
-      },
       {
         accessorKey: "crewId",
         header: "Cuadrilla",
         cell: ({ row }) => (
-          <span className="text-gray-600">
-            {crewMap[row.original.crewId] ?? row.original.crewId}
-          </span>
+          <span className="font-medium">{crewMap[row.original.crewId] ?? row.original.crewId}</span>
         ),
       },
       {
         accessorKey: "period",
         header: "Período",
-        cell: ({ row }) => <span className="text-gray-600">{row.original.period}</span>,
+        cell: ({ row }) => <span className="font-medium text-gray-600">{row.original.period}</span>,
       },
       {
         accessorKey: "totalAmount",
         header: "Total",
-        cell: ({ row }) => formatCLP(row.original.totalAmount),
+        cell: ({ row }) => (
+          <span className="font-medium">{formatCLP(row.original.totalAmount)}</span>
+        ),
       },
       {
         accessorKey: "status",
@@ -278,11 +217,13 @@ export default function PagosPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, crewMap]
+    [crewMap]
   );
 
+  // ─── Loading ──────────────────────────────────────────────
   if (loading && entries.length === 0) return <PageSkeleton showTitle kpiCount={0} />;
 
+  // ─── Render ───────────────────────────────────────────────
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
@@ -292,28 +233,13 @@ export default function PagosPage() {
       {/* Generate Report Card */}
       <Card className="mb-6">
         <CardContent className="pt-4">
-          <p className="text-sm text-gray-500 font-medium mb-4">Generar informe</p>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">Proyecto</Label>
-              <Select value={genProjectId} onValueChange={setGenProjectId}>
-                <SelectTrigger variant="gris">
-                  <SelectValue placeholder="Proyecto" />
-                </SelectTrigger>
-                <SelectContent>
-                  {effectiveProjects.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          <p className="text-sm text-gray-500 font-medium mb-4">Generar informe mensual</p>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
               <Select value={genCrewId} onValueChange={setGenCrewId}>
                 <SelectTrigger variant="gris">
-                  <SelectValue placeholder="Cuadrilla" />
+                  <SelectValue placeholder="Seleccionar cuadrilla" />
                 </SelectTrigger>
                 <SelectContent>
                   {effectiveCrews.map((c) => (
@@ -325,37 +251,30 @@ export default function PagosPage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">Desde</Label>
+              <Label className="text-xs font-medium text-gray-600">Mes</Label>
               <Input
                 variant="gris"
-                type="date"
-                value={genStartDate}
-                onChange={(e) => setGenStartDate(e.target.value)}
+                type="month"
+                value={genMonth}
+                onChange={(e) => setGenMonth(e.target.value)}
               />
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">Hasta</Label>
-              <Input
-                variant="gris"
-                type="date"
-                value={genEndDate}
-                onChange={(e) => setGenEndDate(e.target.value)}
-              />
+            <div className="flex items-end">
+              <Button
+                onClick={handleGenerate}
+                disabled={generating || !genCrewId || !genMonth}
+                className="cursor-pointer w-full"
+              >
+                {generating ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" /> Generando...
+                  </>
+                ) : (
+                  "Generar informe"
+                )}
+              </Button>
             </div>
           </div>
-          <Button
-            onClick={handleGenerate}
-            disabled={generating || !genProjectId || !genCrewId || !genStartDate || !genEndDate}
-            className="mt-4 cursor-pointer"
-          >
-            {generating ? (
-              <>
-                <Loader2 className="size-4 animate-spin" /> Generando...
-              </>
-            ) : (
-              "Generar informe"
-            )}
-          </Button>
         </CardContent>
       </Card>
 
@@ -376,17 +295,9 @@ export default function PagosPage() {
         onRowClick={(entry) => setSelectedEntry(entry)}
         emptyIcon={<IconReceipt className="size-8 text-gray-400" />}
         emptyTitle="Sin informes de pago"
-        emptyDescription="Genera tu primer informe seleccionando proyecto, cuadrilla y período"
+        emptyDescription="Genera tu primer informe seleccionando cuadrilla y mes"
         filters={
           [
-            {
-              key: "project",
-              value: projectFilter,
-              onChange: setProjectFilter,
-              placeholder: "Proyecto",
-              allLabel: "Todos los proyectos",
-              options: effectiveProjects.map((p) => ({ id: p.id, label: p.name })),
-            },
             {
               key: "crew",
               value: crewFilter,
@@ -395,94 +306,28 @@ export default function PagosPage() {
               allLabel: "Todas las cuadrillas",
               options: effectiveCrews.map((c) => ({ id: c.id, label: c.name })),
             },
+            {
+              key: "status",
+              value: statusFilter,
+              onChange: setStatusFilter,
+              placeholder: "Estado",
+              allLabel: "Todos los estados",
+              options: [
+                { id: "draft", label: "Borrador" },
+                { id: "approved", label: "Aprobado" },
+                { id: "paid", label: "Pagado" },
+              ],
+            },
           ] satisfies FilterDef[]
         }
       />
 
-      {/* Detail Drawer */}
-      <Drawer
-        direction="right"
-        open={selectedEntry !== null}
-        onOpenChange={(open) => !open && setSelectedEntry(null)}
-      >
-        <DrawerContent className="h-full w-full max-w-[32rem] ml-auto">
-          <DrawerHeader className="flex items-center justify-between">
-            <DrawerTitle className="text-lg font-medium">Detalle del informe</DrawerTitle>
-            <Button
-              variant="outline"
-              size="sm"
-              className="cursor-pointer gap-1.5"
-              onClick={() => window.print()}
-            >
-              <IconPrinter className="size-4" />
-              Imprimir
-            </Button>
-          </DrawerHeader>
-          {selectedEntry && (
-            <div className="px-4 overflow-y-auto hide-scrollbar print-area">
-              <div className="grid grid-cols-2 gap-4 mb-6">
-                <div>
-                  <p className="text-xs text-gray-500 font-medium">Proyecto</p>
-                  <p className="text-sm font-medium">
-                    {projectMap[selectedEntry.projectId] ?? selectedEntry.projectId}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 font-medium">Cuadrilla</p>
-                  <p className="text-sm font-medium">
-                    {crewMap[selectedEntry.crewId] ?? selectedEntry.crewId}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 font-medium">Período</p>
-                  <p className="text-sm font-medium">{selectedEntry.period}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 font-medium">Estado</p>
-                  <Badge className={STATUS_CONFIG[selectedEntry.status]?.className ?? ""}>
-                    {STATUS_CONFIG[selectedEntry.status]?.label ?? selectedEntry.status}
-                  </Badge>
-                </div>
-              </div>
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-gris rounded-t-2xl">
-                    <TableHead>Variable</TableHead>
-                    <TableHead>Cantidad</TableHead>
-                    <TableHead>m²</TableHead>
-                    <TableHead>Tarifa/m²</TableHead>
-                    <TableHead className="text-right">Subtotal</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {selectedEntry.items.map((item) => (
-                    <TableRow
-                      key={item.variableId}
-                      className="bg-white hover:bg-gray-100/50 transition-colors"
-                    >
-                      <TableCell className="font-medium">{item.variableName}</TableCell>
-                      <TableCell className="font-medium text-gray-600">{item.quantity}</TableCell>
-                      <TableCell className="font-medium text-gray-600">{item.m2 ?? "—"}</TableCell>
-                      <TableCell className="font-medium text-gray-600">
-                        {item.ratePerM2 ? formatCLP(item.ratePerM2) : "—"}
-                      </TableCell>
-                      <TableCell className="text-right font-medium">
-                        {formatCLP(item.subtotal)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <div className="flex justify-end mt-4 pt-4 border-t border-gray-200">
-                <div className="text-right">
-                  <p className="text-sm text-gray-500 font-medium">Total</p>
-                  <p className="text-2xl font-medium">{formatCLP(selectedEntry.totalAmount)}</p>
-                </div>
-              </div>
-            </div>
-          )}
-        </DrawerContent>
-      </Drawer>
+      <PagoDetailDrawer
+        entry={selectedEntry}
+        onClose={() => setSelectedEntry(null)}
+        projectMap={projectMap}
+        crewMap={crewMap}
+      />
 
       {/* Status change confirmation */}
       <Dialog

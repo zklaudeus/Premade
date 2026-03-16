@@ -4,16 +4,22 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 
-interface GenerateReportRequest {
+export interface GenerateReportRequest {
   projectId: string;
   crewId: string;
   startDate: string;
   endDate: string;
 }
 
+export interface GenerateMonthlyReportRequest {
+  crewId: string;
+  month: string;
+}
+
 interface GetBillingFilters {
   projectId?: string;
   crewId?: string;
+  month?: string;
 }
 
 interface BillingStore {
@@ -24,6 +30,7 @@ interface BillingStore {
   _lastFilters: GetBillingFilters | undefined;
   fetchEntries: (filters?: GetBillingFilters) => Promise<void>;
   generateReport: (data: GenerateReportRequest) => Promise<boolean>;
+  generateMonthlyReport: (data: GenerateMonthlyReportRequest) => Promise<boolean>;
   updateStatus: (id: string, status: "draft" | "approved" | "paid") => Promise<boolean>;
   deleteEntry: (id: string) => Promise<boolean>;
   reset: () => void;
@@ -71,6 +78,26 @@ export const useBillingStore = create<BillingStore>()(
       } catch (err) {
         console.error("[billing-store] generateReport:", err);
         toast.error("Error al generar informe");
+        return false;
+      } finally {
+        set({ generating: false });
+      }
+    },
+
+    generateMonthlyReport: async (data) => {
+      set({ generating: true });
+      try {
+        const response = await callFunction<BillingEntry>("generateMonthlyBillingFn", data);
+        if (response.error) {
+          toast.error(response.error);
+          return false;
+        }
+        toast.success("Informe mensual generado");
+        await get().fetchEntries(get()._lastFilters);
+        return true;
+      } catch (err) {
+        console.error("[billing-store] generateMonthlyReport:", err);
+        toast.error("Error al generar informe mensual");
         return false;
       } finally {
         set({ generating: false });

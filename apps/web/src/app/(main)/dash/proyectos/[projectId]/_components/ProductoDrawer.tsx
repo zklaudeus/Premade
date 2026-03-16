@@ -21,6 +21,7 @@ import { Separator } from "@premade/ui/components/separator";
 import { IconCheck, IconChevronDown, IconPlus, IconTrash } from "@tabler/icons-react";
 import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 // ─── Local variable row (not yet saved) ───
 interface VarRow {
@@ -96,6 +97,11 @@ function ComponentItem({
     const trimmed = newWtName.trim();
     const rate = Number(newWtRate);
     if (!trimmed || !rate || rate <= 0 || creatingWt) return;
+    // Check duplicate name
+    if (allWorkTypes.some((w) => w.name.toLowerCase() === trimmed.toLowerCase())) {
+      toast.error(`Ya existe un tipo de trabajo "${trimmed}"`);
+      return;
+    }
     setCreatingWt(true);
     await onCreateWorkType(index, trimmed, rate);
     setNewWtName("");
@@ -248,7 +254,7 @@ function ComponentItem({
                       }
                     }}
                     placeholder="+ Nuevo tipo"
-                    className="bg-transparent text-sm font-medium text-gray-600 placeholder:text-gray-400 outline-none w-24 focus:w-32 transition-all"
+                    className="bg-transparent text-sm font-medium text-gray-600 placeholder:text-gray-400 outline-none min-w-[6rem] w-auto max-w-[12rem] transition-all"
                     disabled={creatingWt}
                   />
                 </div>
@@ -568,45 +574,33 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
       }
     }
 
-    // Create or update each component
+    // Create or update each component (build clean payloads — no null/undefined)
     for (const row of activeRows) {
       const reqPerUnit = Number.parseFloat(row.requiredPerUnit);
       if (!row.name || !row.code || Number.isNaN(reqPerUnit)) continue;
 
-      const m2Val = row.m2 ? Number.parseFloat(row.m2) : undefined;
-      const priceVal = row.price ? Number.parseFloat(row.price) : undefined;
-
+      const m2Val = row.m2 ? Number.parseFloat(row.m2) : 0;
+      const priceVal = row.price ? Number.parseFloat(row.price) : 0;
       const isMaterial = row.kind === "material";
 
+      // Build payload without undefined/null to avoid Firebase serialization issues
+      const base = {
+        projectId,
+        productId,
+        kind: row.kind,
+        name: row.name,
+        code: row.code,
+        requiredPerUnit: reqPerUnit,
+        unit: "mt2",
+        workTypeIds: isMaterial ? [] : row.workTypeIds,
+        ...(isMaterial ? {} : m2Val > 0 ? { m2: m2Val } : {}),
+        ...(priceVal > 0 ? { price: priceVal } : {}),
+      };
+
       if (row.id) {
-        // Update existing
-        await updateVariable({
-          projectId,
-          productId,
-          variableId: row.id,
-          kind: row.kind,
-          name: row.name,
-          code: row.code,
-          requiredPerUnit: reqPerUnit,
-          m2: isMaterial ? undefined : m2Val && !Number.isNaN(m2Val) ? m2Val : undefined,
-          price: priceVal && !Number.isNaN(priceVal) ? priceVal : undefined,
-          unit: "mt2",
-          workTypeIds: isMaterial ? [] : row.workTypeIds,
-        });
+        await updateVariable({ ...base, variableId: row.id });
       } else {
-        // Create new
-        await createVariable({
-          projectId,
-          productId,
-          kind: row.kind,
-          name: row.name,
-          code: row.code,
-          requiredPerUnit: reqPerUnit,
-          m2: isMaterial ? undefined : m2Val && !Number.isNaN(m2Val) ? m2Val : undefined,
-          price: priceVal && !Number.isNaN(priceVal) ? priceVal : undefined,
-          unit: "mt2",
-          workTypeIds: isMaterial ? [] : row.workTypeIds,
-        });
+        await createVariable(base);
       }
     }
 
@@ -619,7 +613,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
 
   return (
     <Drawer direction="right" open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="h-full w-full max-w-[30.5rem] ml-auto">
+      <DrawerContent className="h-full w-full max-w-[36rem] ml-auto">
         <DrawerHeader>
           <DrawerTitle className="text-lg font-medium">
             {isEditing ? "Editar tipología" : "Crear tipología"}

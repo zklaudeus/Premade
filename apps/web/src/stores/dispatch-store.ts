@@ -19,7 +19,12 @@ interface DispatchStore {
   loading: boolean;
   error: string | null;
   _lastFilters: GetDispatchFilters | undefined;
+  /** Dashboard-scoped entries (all, no filters) — never overwritten by page fetches */
+  dashEntries: DispatchEntry[];
+  dashLoading: boolean;
   fetchEntries: (filters?: GetDispatchFilters) => Promise<void>;
+  /** Fetch ALL entries for dashboard (no filters), writes to dashEntries */
+  fetchDashEntries: () => Promise<void>;
   createEntry: (data: CreateDispatchEntryRequest) => Promise<boolean>;
   bulkCreateEntries: (data: BulkCreateDispatchRequest) => Promise<boolean>;
   updateEntry: (
@@ -42,6 +47,8 @@ export const useDispatchStore = create<DispatchStore>()(
     loading: false,
     error: null,
     _lastFilters: undefined,
+    dashEntries: [],
+    dashLoading: false,
 
     fetchEntries: async (filters) => {
       set({ loading: true, error: null, _lastFilters: filters });
@@ -63,6 +70,22 @@ export const useDispatchStore = create<DispatchStore>()(
       }
     },
 
+    fetchDashEntries: async () => {
+      set({ dashLoading: true });
+      try {
+        const response = await callFunction<DispatchEntry[]>("getDispatchEntriesFn", {});
+        if (response.error) {
+          console.error("[dispatch-store] fetchDashEntries:", response.error);
+          return;
+        }
+        set({ dashEntries: response.data ?? [] });
+      } catch (err) {
+        console.error("[dispatch-store] fetchDashEntries:", err);
+      } finally {
+        set({ dashLoading: false });
+      }
+    },
+
     createEntry: async (data) => {
       try {
         const response = await callFunction<DispatchEntry>("createDispatchEntryFn", data);
@@ -72,6 +95,7 @@ export const useDispatchStore = create<DispatchStore>()(
         }
         toast.success("Despacho registrado");
         await get().fetchEntries(get()._lastFilters);
+        if (get().dashEntries.length > 0) get().fetchDashEntries();
         return true;
       } catch (err) {
         console.error("[dispatch-store] createEntry:", err);
@@ -89,6 +113,7 @@ export const useDispatchStore = create<DispatchStore>()(
         }
         toast.success(`${response.data?.count ?? 0} despachos registrados`);
         await get().fetchEntries(get()._lastFilters);
+        if (get().dashEntries.length > 0) get().fetchDashEntries();
         return true;
       } catch (err) {
         console.error("[dispatch-store] bulkCreateEntries:", err);
@@ -140,6 +165,14 @@ export const useDispatchStore = create<DispatchStore>()(
       }
     },
 
-    reset: () => set({ entries: [], loading: false, error: null, _lastFilters: undefined }),
+    reset: () =>
+      set({
+        entries: [],
+        loading: false,
+        error: null,
+        _lastFilters: undefined,
+        dashEntries: [],
+        dashLoading: false,
+      }),
   }))
 );

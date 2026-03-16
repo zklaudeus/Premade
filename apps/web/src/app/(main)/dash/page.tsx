@@ -6,6 +6,7 @@ import { EntryWizardDialog } from "@/components/EntryWizardDialog";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { format } from "date-fns";
 import { useState } from "react";
+import { DailyProductionSummary } from "./_components/DailyProductionSummary";
 import { KpiSection } from "./_components/KpiSection";
 import { UniversalChart } from "./_components/UniversalChart";
 import { useDashboardData } from "./_hooks/useDashboardData";
@@ -64,6 +65,16 @@ export default function DashPage() {
             setOriginRect(null);
             setWizardOpen(true);
           }}
+        />
+      </div>
+
+      {/* Daily summary */}
+      <div className="max-w-4xl">
+        <DailyProductionSummary
+          prodEntries={effectiveProd}
+          allVariables={effectiveVariables}
+          crewMap={crewMap}
+          workTypeMap={workTypeMap}
         />
       </div>
 

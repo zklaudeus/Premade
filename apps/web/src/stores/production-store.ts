@@ -20,7 +20,12 @@ interface ProductionStore {
   loading: boolean;
   error: string | null;
   _lastFilters: GetProductionFilters | undefined;
+  /** Dashboard-scoped entries (all, no filters) — never overwritten by page fetches */
+  dashEntries: ProductionEntry[];
+  dashLoading: boolean;
   fetchEntries: (filters?: GetProductionFilters) => Promise<void>;
+  /** Fetch ALL entries for dashboard (no filters), writes to dashEntries */
+  fetchDashEntries: () => Promise<void>;
   createEntry: (data: CreateProductionEntryRequest) => Promise<boolean>;
   bulkCreateEntries: (data: BulkCreateProductionEntryRequest) => Promise<boolean>;
   updateEntry: (
@@ -37,6 +42,8 @@ export const useProductionStore = create<ProductionStore>()(
     loading: false,
     error: null,
     _lastFilters: undefined,
+    dashEntries: [],
+    dashLoading: false,
 
     fetchEntries: async (filters) => {
       set({ loading: true, error: null, _lastFilters: filters });
@@ -61,6 +68,22 @@ export const useProductionStore = create<ProductionStore>()(
       }
     },
 
+    fetchDashEntries: async () => {
+      set({ dashLoading: true });
+      try {
+        const response = await callFunction<ProductionEntry[]>("getProductionEntriesFn", {});
+        if (response.error) {
+          console.error("[production-store] fetchDashEntries:", response.error);
+          return;
+        }
+        set({ dashEntries: response.data ?? [] });
+      } catch (err) {
+        console.error("[production-store] fetchDashEntries:", err);
+      } finally {
+        set({ dashLoading: false });
+      }
+    },
+
     createEntry: async (data) => {
       try {
         const response = await callFunction<ProductionEntry>("createProductionEntryFn", data);
@@ -70,6 +93,7 @@ export const useProductionStore = create<ProductionStore>()(
         }
         toast.success("Producción registrada");
         await get().fetchEntries(get()._lastFilters);
+        if (get().dashEntries.length > 0) get().fetchDashEntries();
         return true;
       } catch (err) {
         console.error("[production-store] createEntry:", err);
@@ -90,6 +114,7 @@ export const useProductionStore = create<ProductionStore>()(
         }
         toast.success(`${response.data?.count ?? 0} registros creados`);
         await get().fetchEntries(get()._lastFilters);
+        if (get().dashEntries.length > 0) get().fetchDashEntries();
         return true;
       } catch (err) {
         console.error("[production-store] bulkCreateEntries:", err);
@@ -141,6 +166,14 @@ export const useProductionStore = create<ProductionStore>()(
       }
     },
 
-    reset: () => set({ entries: [], loading: false, error: null, _lastFilters: undefined }),
+    reset: () =>
+      set({
+        entries: [],
+        loading: false,
+        error: null,
+        _lastFilters: undefined,
+        dashEntries: [],
+        dashLoading: false,
+      }),
   }))
 );

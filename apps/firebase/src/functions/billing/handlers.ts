@@ -4,6 +4,7 @@ import { db } from "../../lib/firebase.ts";
 import {
   deleteBillingSchema,
   generateBillingSchema,
+  generateMonthlyBillingSchema,
   getBillingEntriesSchema,
   updateBillingStatusSchema,
 } from "./schemas.ts";
@@ -182,19 +183,225 @@ export async function generateBillingReport(
   }
 }
 
+/**
+ * Generate a monthly billing report for a crew (cross-project).
+ * Sums all production entries for that crew in the given month,
+ * across all projects.
+ */
+export async function generateMonthlyBillingReport(
+  data: unknown,
+  userId: string
+): Promise<FunctionResponse<BillingEntry>> {
+  const parsed = generateMonthlyBillingSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const { crewId, month } = parsed.data;
+  // month = "2026-03" → startDate = "2026-03-01", endDate = "2026-03-31"
+  const [yearStr, monthStr] = month.split("-");
+  const year = Number.parseInt(yearStr!, 10);
+  const mon = Number.parseInt(monthStr!, 10);
+  const startDate = `${month}-01`;
+  const lastDay = new Date(year, mon, 0).getDate();
+  const endDate = `${month}-${String(lastDay).padStart(2, "0")}`;
+
+  // Human-readable period
+  const MONTH_NAMES = [
+    "Enero",
+    "Febrero",
+    "Marzo",
+    "Abril",
+    "Mayo",
+    "Junio",
+    "Julio",
+    "Agosto",
+    "Septiembre",
+    "Octubre",
+    "Noviembre",
+    "Diciembre",
+  ];
+  const period = `${MONTH_NAMES[mon - 1]} ${year}`;
+
+  try {
+    // Verify crew exists
+    const crewDoc = await db.collection("crews").doc(crewId).get();
+    if (!crewDoc.exists) {
+      return { data: null, error: "Cuadrilla no encontrada" };
+    }
+
+    // Check for duplicate (same crew + month)
+    const existingSnap = await db
+      .collection(COLLECTION)
+      .where("crewId", "==", crewId)
+      .where("month", "==", month)
+      .limit(1)
+      .get();
+    if (!existingSnap.empty) {
+      return { data: null, error: "Ya existe un informe para esta cuadrilla y mes" };
+    }
+
+    // Get ALL production entries for this crew in the month (cross-project)
+    const productionSnap = await db
+      .collection("productionEntries")
+      .where("crewId", "==", crewId)
+      .where("date", ">=", startDate)
+      .where("date", "<=", endDate)
+      .get();
+
+    if (productionSnap.empty) {
+      return { data: null, error: "No hay registros de producción para este período" };
+    }
+
+    // Collect all project IDs involved
+    const projectIds = new Set<string>();
+    for (const doc of productionSnap.docs) {
+      projectIds.add(doc.data().projectId);
+    }
+
+    // Load project names
+    const projectNameMap = new Map<string, string>();
+    const projectDocs = await Promise.all(
+      [...projectIds].map((pid) => db.collection("projects").doc(pid).get())
+    );
+    for (const pdoc of projectDocs) {
+      if (pdoc.exists) projectNameMap.set(pdoc.id, pdoc.data()?.name ?? pdoc.id);
+    }
+
+    // Aggregate by projectId + variableId + workTypeId
+    const aggMap = new Map<
+      string,
+      {
+        projectId: string;
+        variableId: string;
+        workTypeId?: string;
+        quantity: number;
+      }
+    >();
+    for (const doc of productionSnap.docs) {
+      const entry = doc.data();
+      const key = `${entry.projectId}__${entry.variableId}__${entry.workTypeId ?? "none"}`;
+      const existing = aggMap.get(key);
+      if (existing) {
+        existing.quantity += entry.quantity;
+      } else {
+        aggMap.set(key, {
+          projectId: entry.projectId,
+          variableId: entry.variableId,
+          workTypeId: entry.workTypeId,
+          quantity: entry.quantity,
+        });
+      }
+    }
+
+    // Load variable details for all projects
+    const variableDetails = new Map<string, { name: string; m2: number; workTypeIds: string[] }>();
+    for (const pid of projectIds) {
+      const productsSnap = await db
+        .collection("projects")
+        .doc(pid)
+        .collection("products")
+        .get();
+      const varSnapPromises = productsSnap.docs.map((pdoc) =>
+        pdoc.ref.collection("variables").get()
+      );
+      const varSnaps = await Promise.all(varSnapPromises);
+      for (const varsSnap of varSnaps) {
+        for (const varDoc of varsSnap.docs) {
+          const v = varDoc.data();
+          variableDetails.set(varDoc.id, {
+            name: v.name,
+            m2: v.m2 ?? 0,
+            workTypeIds: v.workTypeIds ?? [],
+          });
+        }
+      }
+    }
+
+    // Load work type rates
+    const workTypesSnap = await db.collection("workTypes").get();
+    const workTypeRateMap = new Map<string, number>();
+    for (const wtDoc of workTypesSnap.docs) {
+      workTypeRateMap.set(wtDoc.id, wtDoc.data().ratePerM2 ?? 0);
+    }
+
+    // Build billing items
+    const items: Array<{
+      variableId: string;
+      variableName: string;
+      projectId: string;
+      projectName: string;
+      quantity: number;
+      m2: number;
+      ratePerM2: number;
+      subtotal: number;
+    }> = [];
+
+    let totalAmount = 0;
+    for (const [_key, agg] of aggMap) {
+      const details = variableDetails.get(agg.variableId);
+      const m2 = details?.m2 ?? 0;
+
+      let ratePerM2 = 0;
+      if (agg.workTypeId && workTypeRateMap.has(agg.workTypeId)) {
+        ratePerM2 = workTypeRateMap.get(agg.workTypeId) ?? 0;
+      } else if (details?.workTypeIds?.length) {
+        const firstWt = details.workTypeIds[0];
+        if (firstWt) ratePerM2 = workTypeRateMap.get(firstWt) ?? 0;
+      }
+
+      const subtotal = agg.quantity * m2 * ratePerM2;
+      items.push({
+        variableId: agg.variableId,
+        variableName: details?.name ?? "Variable desconocida",
+        projectId: agg.projectId,
+        projectName: projectNameMap.get(agg.projectId) ?? agg.projectId,
+        quantity: agg.quantity,
+        m2,
+        ratePerM2,
+        subtotal,
+      });
+      totalAmount += subtotal;
+    }
+
+    const docRef = db.collection(COLLECTION).doc();
+    const billingEntry = {
+      id: docRef.id,
+      crewId,
+      month,
+      period,
+      items,
+      totalAmount,
+      status: "draft" as const,
+      createdBy: userId,
+      createdAt: FieldValue.serverTimestamp(),
+    };
+
+    await docRef.set(billingEntry);
+    return {
+      data: { ...billingEntry, createdAt: new Date() } as unknown as BillingEntry,
+      error: null,
+    };
+  } catch (err) {
+    console.error("generateMonthlyBillingReport error:", err);
+    return { data: null, error: "Error al generar informe mensual" };
+  }
+}
+
 export async function getBillingEntries(data: unknown): Promise<FunctionResponse<BillingEntry[]>> {
   const parsed = getBillingEntriesSchema.safeParse(data ?? {});
   if (!parsed.success) {
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
-  const { projectId, crewId } = parsed.data;
+  const { projectId, crewId, month } = parsed.data;
 
   try {
     let query: FirebaseFirestore.Query = db.collection(COLLECTION);
 
     if (projectId) query = query.where("projectId", "==", projectId);
     if (crewId) query = query.where("crewId", "==", crewId);
+    if (month) query = query.where("month", "==", month);
 
     query = query.orderBy("createdAt", "desc").limit(200);
 

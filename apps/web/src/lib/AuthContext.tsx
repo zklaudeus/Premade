@@ -42,16 +42,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      // Reset stores when user logs out
-      if (!firebaseUser && user) {
-        resetAllStores();
-      }
-      setUser(firebaseUser);
+      setUser((prev) => {
+        // Reset stores when user logs out
+        if (!firebaseUser && prev) {
+          resetAllStores();
+        }
+        return firebaseUser;
+      });
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, [user]);
+  }, []);
 
   return <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>;
 }

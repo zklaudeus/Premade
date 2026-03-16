@@ -26,10 +26,29 @@ export const createVariableSchema = z.object({
   kind: z.enum(["component", "material"]).default("component"),
   name: z.string().min(1, "El nombre es requerido").max(100),
   code: z.string().min(1, "El código es requerido").max(20),
-  requiredPerUnit: z.number().positive("Debe ser mayor a 0"),
-  unitCost: z.number().nonnegative().nullable().optional().default(0),
-  m2: z.number().nonnegative().nullable().optional(),
-  price: z.number().nonnegative().nullable().optional(),
+  requiredPerUnit: z
+    .number()
+    .positive("Debe ser mayor a 0")
+    .or(z.null())
+    .transform((v) => v ?? 1),
+  unitCost: z
+    .number()
+    .nonnegative()
+    .nullable()
+    .optional()
+    .transform((v) => v ?? 0),
+  m2: z
+    .number()
+    .nonnegative()
+    .nullable()
+    .optional()
+    .transform((v) => v ?? undefined),
+  price: z
+    .number()
+    .nonnegative()
+    .nullable()
+    .optional()
+    .transform((v) => v ?? undefined),
   unit: z.string().min(1, "La unidad es requerida").max(20),
   workTypeIds: z.array(z.string().min(1)).default([]),
 });

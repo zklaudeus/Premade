@@ -9,12 +9,13 @@ import { Button } from "@premade/ui/components/button";
 import { Separator } from "@premade/ui/components/separator";
 import { Skeleton } from "@premade/ui/components/skeleton";
 import { TooltipProvider } from "@premade/ui/components/tooltip";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CrewAnalytics } from "../_components/CrewAnalytics";
 import { DeleteWorkTypeDialog } from "../_components/DeleteWorkTypeDialog";
 import { WorkTypeDialog } from "../_components/WorkTypeDialog";
 import { WorkTypesTab } from "../_components/WorkTypesTab";
+import { CrewDetailDrawer } from "./_components/CrewDetailDrawer";
+import { CrewTable } from "./_components/CrewTable";
 import { CuadrillaDialog } from "./_components/CuadrillaDialog";
 import { DeleteCuadrillaDialog } from "./_components/DeleteCuadrillaDialog";
 import { useCuadrillasData } from "./_hooks/useCuadrillasData";
@@ -26,13 +27,12 @@ export default function CuadrillasPage() {
     dataLoading,
     effectiveCrews,
     effectiveWorkTypes,
-    effectiveProd,
+    filteredProd,
     effectiveVariables,
-    projectMap,
-    productMap,
     workTypeMap,
     workTypeRateMap,
     varWorkTypeMap,
+    varM2Map,
     periodKpi,
     setPeriodKpi,
     prodByWorkType,
@@ -55,6 +55,16 @@ export default function CuadrillasPage() {
   const [editingWorkType, setEditingWorkType] = useState<WorkType | null>(null);
   const [deleteWtDialogOpen, setDeleteWtDialogOpen] = useState(false);
   const [deletingWorkType, setDeletingWorkType] = useState<WorkType | null>(null);
+
+  // ─── Crew detail drawer ───────────────────────────────────
+  const [detailCrew, setDetailCrew] = useState<{ id: string; name: string } | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+
+  const variableDetailMap = useMemo(() => {
+    const m = new Map<string, { m2?: number; name?: string }>();
+    for (const v of effectiveVariables) m.set(v.id, { m2: v.m2, name: v.name });
+    return m;
+  }, [effectiveVariables]);
 
   if (crewsLoading && effectiveCrews.length === 0) return <PageSkeleton showTitle showAction />;
 
@@ -124,24 +134,25 @@ export default function CuadrillasPage() {
         </div>
       ) : (
         <>
-          <CrewAnalytics
+          <CrewTable
             crews={effectiveCrews}
-            prodEntries={effectiveProd}
-            allVariables={effectiveVariables}
-            projectMap={projectMap}
-            productMap={productMap}
-            workTypeMap={workTypeMap}
-            workTypeRateMap={workTypeRateMap}
+            prodEntries={filteredProd}
+            varM2Map={varM2Map}
             varWorkTypeMap={varWorkTypeMap}
-            onEditCrew={(c) => {
+            workTypeRateMap={workTypeRateMap}
+            onRowClick={(c) => {
+              setDetailCrew(c);
+              setDetailOpen(true);
+            }}
+            onEdit={(c) => {
               setEditingCrew(c as Crew);
               setCuadrillaDialogOpen(true);
             }}
-            onDeleteCrew={(c) => {
+            onDelete={(c) => {
               setDeletingCrew(c as Crew);
               setDeleteDialogOpen(true);
             }}
-            onDuplicateCrew={async (c) => {
+            onDuplicate={async (c) => {
               await createCrew({ name: `${c.name} (copia)` });
               toast.success("Cuadrilla duplicada");
             }}
@@ -219,6 +230,16 @@ export default function CuadrillasPage() {
       </div>
 
       {/* Dialogs */}
+      <CrewDetailDrawer
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        crew={detailCrew}
+        prodEntries={filteredProd}
+        variableMap={variableDetailMap}
+        workTypeMap={workTypeMap}
+        workTypeRateMap={workTypeRateMap}
+        varWorkTypeMap={varWorkTypeMap}
+      />
       <CuadrillaDialog
         open={cuadrillaDialogOpen}
         onOpenChange={setCuadrillaDialogOpen}

@@ -54,8 +54,8 @@ export function CreateProjectDialog({
     e.preventDefault();
     setIsSubmitting(true);
 
-    if (!name.trim() || !code.trim()) {
-      toast.error("Nombre y código son obligatorios");
+    if (!name.trim() || !code.trim() || !client.trim()) {
+      toast.error("Nombre, código y cliente son obligatorios");
       setIsSubmitting(false);
       return;
     }
@@ -87,7 +87,7 @@ export function CreateProjectDialog({
     const projectId = await createProject({
       name: name.trim(),
       code: code.trim(),
-      ...(client.trim() && { client: client.trim() }),
+      client: client.trim(),
       ...(houses && { totalHouses: houses }),
       ...(poQty !== undefined && { purchaseOrderQty: poQty }),
       ...(poPrice !== undefined && { purchaseOrderPrice: poPrice }),
@@ -133,14 +133,13 @@ export function CreateProjectDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">
-                Nombre cliente <span className="text-gray-400">(opcional)</span>
-              </Label>
+              <Label className="text-xs font-medium text-gray-600">Cliente</Label>
               <Input
                 variant="gris"
                 placeholder="Ej: Constructora Norte"
                 value={client}
                 onChange={(e) => setClient(e.target.value)}
+                required
               />
             </div>
             <div className="space-y-1.5">

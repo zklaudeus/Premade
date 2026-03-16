@@ -2,9 +2,13 @@ import type { FirestoreTimestamp } from "../common";
 
 export interface BillingEntry {
   id: string;
-  projectId: string;
+  /** @deprecated — old per-project model. New entries omit this. */
+  projectId?: string;
   crewId: string;
+  /** Human-readable period e.g. "2026-01-01 — 2026-01-31" (legacy) */
   period: string;
+  /** Month in "YYYY-MM" format (new model) */
+  month?: string;
   items: BillingItem[];
   totalAmount: number;
   status: "draft" | "approved" | "paid";
@@ -16,6 +20,9 @@ export interface BillingEntry {
 export interface BillingItem {
   variableId: string;
   variableName: string;
+  /** Project this item belongs to (new monthly model) */
+  projectId?: string;
+  projectName?: string;
   quantity: number;
   m2: number;
   ratePerM2: number;
@@ -27,6 +34,11 @@ export interface GenerateBillingRequest {
   crewId: string;
   startDate: string;
   endDate: string;
+}
+
+export interface GenerateMonthlyBillingRequest {
+  crewId: string;
+  month: string;
 }
 
 export interface UpdateBillingStatusRequest {

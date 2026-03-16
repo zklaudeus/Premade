@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export interface RankingItem {
   label: string;
@@ -37,7 +38,11 @@ export function RankingCard({
 }: RankingCardProps) {
   const [animate, setAnimate] = useState(false);
   const [canScroll, setCanScroll] = useState(false);
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [tooltipState, setTooltipState] = useState<{
+    text: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   // Derive a key from items to re-trigger animation when data changes
@@ -58,6 +63,14 @@ export function RankingCard({
     if (!el) return;
     setCanScroll(el.scrollHeight > el.clientHeight);
   }, [itemsKey]);
+
+  const handleMouseEnter = useCallback((e: React.MouseEvent, text: string | undefined) => {
+    if (!text) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setTooltipState({ text, x: rect.left + 10, y: rect.bottom + 4 });
+  }, []);
+
+  const handleMouseLeave = useCallback(() => setTooltipState(null), []);
 
   const maxValue = maxOverride ?? Math.max(...items.map((i) => i.value), 1);
 
@@ -100,8 +113,8 @@ export function RankingCard({
                   <div
                     key={`${item.label}-${i}`}
                     className="relative flex items-center justify-between px-2.5 py-[9px] rounded-lg"
-                    onMouseEnter={() => item.tooltip && setHoveredIdx(i)}
-                    onMouseLeave={() => setHoveredIdx(null)}
+                    onMouseEnter={(e) => handleMouseEnter(e, item.tooltip)}
+                    onMouseLeave={handleMouseLeave}
                   >
                     {/* Animated background bar */}
                     <div
@@ -117,14 +130,6 @@ export function RankingCard({
                     <span className="relative text-[13px] font-medium text-gray-900 tabular-nums whitespace-nowrap">
                       {item.displayValue}
                     </span>
-                    {/* Tooltip */}
-                    {item.tooltip && hoveredIdx === i && (
-                      <div className="pointer-events-none absolute left-2.5 -bottom-6 z-20">
-                        <div className="bg-gray-900 text-white text-[11px] font-medium px-2 py-1 rounded-md whitespace-nowrap shadow-lg">
-                          {item.tooltip}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 );
               })}
@@ -136,6 +141,18 @@ export function RankingCard({
           <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-white to-transparent rounded-b-2xl" />
         )}
       </div>
+
+      {/* Portal tooltip — rendered outside overflow container */}
+      {tooltipState &&
+        createPortal(
+          <div
+            className="fixed bg-gray-900 text-white text-[11px] font-medium px-2 py-1 rounded-md z-50 pointer-events-none whitespace-nowrap shadow-lg"
+            style={{ left: tooltipState.x, top: tooltipState.y }}
+          >
+            {tooltipState.text}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

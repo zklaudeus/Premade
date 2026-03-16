@@ -31,13 +31,21 @@ export function useDashboardData() {
     fetchWorkTypes,
     updateWorkType,
   } = useWorkTypeStore();
-  const { entries: prodEntries, fetchEntries: fetchProdEntries } = useProductionStore();
-  const { entries: dispEntries, fetchEntries: fetchDispEntries } = useDispatchStore();
+  const {
+    dashEntries: prodEntries,
+    dashLoading: prodLoading,
+    fetchDashEntries: fetchProdEntries,
+  } = useProductionStore();
+  const {
+    dashEntries: dispEntries,
+    dashLoading: dispLoading,
+    fetchDashEntries: fetchDispEntries,
+  } = useDispatchStore();
   const { useMock, mockData, hasMock, toggleMock, isDev } = useMockData();
 
   const [allProducts, setAllProducts] = useState<Map<string, Product[]>>(new Map());
   const [allVariables, setAllVariables] = useState<VariableWithContext[]>([]);
-  const [dataLoading, setDataLoading] = useState(false);
+  const [dataLoading, setDataLoading] = useState(true);
   const [periodKpi, setPeriodKpi] = useState<AnalyticsPeriod>("30d");
 
   // ─── Initial fetch ────────────────────────────────────────
@@ -50,8 +58,13 @@ export function useDashboardData() {
   }, [fetchProjects, fetchCrews, fetchWorkTypes, fetchProdEntries, fetchDispEntries]);
 
   // ─── Cross-project products & variables ───────────────────
+  const loadIdRef = useRef(0);
   const loadAllData = useCallback(async () => {
-    if (projects.length === 0) return;
+    if (projects.length === 0) {
+      setDataLoading(false);
+      return;
+    }
+    const id = ++loadIdRef.current;
     setDataLoading(true);
     try {
       const prodMap = new Map<string, Product[]>();
@@ -65,6 +78,7 @@ export function useDashboardData() {
           }))
         )
       );
+      if (id !== loadIdRef.current) return; // stale
       for (const { projectId, products } of productResults) prodMap.set(projectId, products);
 
       const varRequests: { projectId: string; productId: string }[] = [];
@@ -79,6 +93,7 @@ export function useDashboardData() {
           }))
         )
       );
+      if (id !== loadIdRef.current) return; // stale
       for (const { projectId, productId, variables } of varResults)
         for (const v of variables) vars.push({ ...v, projectId, productId });
 
@@ -87,7 +102,7 @@ export function useDashboardData() {
     } catch (err) {
       console.error("Error loading products/variables:", err);
     } finally {
-      setDataLoading(false);
+      if (id === loadIdRef.current) setDataLoading(false);
     }
   }, [projects]);
 
@@ -96,12 +111,12 @@ export function useDashboardData() {
   }, [loadAllData]);
 
   // Debounce focus listener — avoid heavy refetches on rapid focus/blur
-  const lastFetchRef = useRef(0);
+  const lastFocusFetchRef = useRef(0);
   useEffect(() => {
     const onFocus = () => {
       const now = Date.now();
-      if (now - lastFetchRef.current > 10_000) {
-        lastFetchRef.current = now;
+      if (now - lastFocusFetchRef.current > 30_000) {
+        lastFocusFetchRef.current = now;
         loadAllData();
       }
     };
@@ -358,6 +373,8 @@ export function useDashboardData() {
     crewsLoading,
     workTypesLoading,
     dataLoading,
+    prodLoading,
+    dispLoading,
     // Core data
     effectiveProjects,
     effectiveCrews,

@@ -4,23 +4,13 @@ import { DataTable } from "@/components/DataTable";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { EntryWizardDialog } from "@/components/EntryWizardDialog";
 import type { FilterDef } from "@/components/FilterDropdown";
+import { GuideDetailDrawer } from "@/components/GuideDetailDrawer";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { formatDateShort } from "@/lib/format";
-import { useProductVariableMaps } from "@/lib/hooks/useProductVariableMaps";
-import { useDispatchStore } from "@/stores/dispatch-store";
-import { useMockData } from "@/stores/mock-store";
-import { useProjectStore } from "@/stores/project-store";
 import type { DispatchEntry } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@premade/ui/components/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,160 +18,72 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
-import { Input } from "@premade/ui/components/input";
-import { Label } from "@premade/ui/components/label";
 import { TooltipProvider } from "@premade/ui/components/tooltip";
 import { IconDots, IconTruck } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { format, isAfter, parseISO, startOfWeek } from "date-fns";
-import { Loader2 } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { EditDispatchDialog } from "./_components/EditDispatchDialog";
+import { useDespachosData } from "./_hooks/useDespachosData";
 
 export default function DespachosPage() {
-  const { entries, loading, fetchEntries, updateEntry, deleteEntry } = useDispatchStore();
-  const { projects, fetchProjects } = useProjectStore();
-  const { hasMock, mockData } = useMockData();
-  const searchParams = useSearchParams();
+  const {
+    loading,
+    entries,
+    effectiveProjects,
+    clientFilteredEntries,
+    projectMap,
+    effectiveProductMap,
+    effectiveVariableMap,
+    effectiveVariablePriceMap,
+    kpis,
+    guideFilter,
+    projectFilter,
+    handleProjectFilterChange,
+    productFilter,
+    handleProductFilterChange,
+    variableFilter,
+    setVariableFilter,
+    productOptions,
+    variableOptions,
+    searchFilterFn,
+    updateEntry,
+    deleteEntry,
+    handleRefresh,
+  } = useDespachosData();
+
   const router = useRouter();
 
-  const guidesParam = searchParams.get("guides");
-  const guideFilter = useMemo(
-    () =>
-      guidesParam ? new Set(guidesParam.split(",").map((g) => decodeURIComponent(g.trim()))) : null,
-    [guidesParam]
-  );
-
+  // ─── UI state ─────────────────────────────────────────────
   const [wizardOpen, setWizardOpen] = useState(false);
-  const [projectFilter, setProjectFilter] = useState<string>("all");
-  const [productFilter, setProductFilter] = useState<string>("all");
-  const [variableFilter, setVariableFilter] = useState<string>("all");
-
   const [editEntry, setEditEntry] = useState<DispatchEntry | null>(null);
-  const [editQty, setEditQty] = useState("");
-  const [editDest, setEditDest] = useState("");
-  const [editGuide, setEditGuide] = useState("");
-  const [editSubmitting, setEditSubmitting] = useState(false);
-
   const [deleteTarget, setDeleteTarget] = useState<DispatchEntry | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const [selectedGuide, setSelectedGuide] = useState<string | null>(null);
+  const [guideDrawerOpen, setGuideDrawerOpen] = useState(false);
 
-  useEffect(() => {
-    fetchProjects();
-  }, [fetchProjects]);
-
-  useEffect(() => {
-    const filters: Record<string, string> = {};
-    if (projectFilter && projectFilter !== "all") filters.projectId = projectFilter;
-    fetchEntries(filters);
-  }, [projectFilter, fetchEntries]);
-
-  // ── Shared hook ──
-  const entryProjectIds = useMemo(() => entries.map((e) => e.projectId), [entries]);
-  const { productMap: hookProductMap, variableMap: hookVariableMap } =
-    useProductVariableMaps(entryProjectIds);
-
-  // ── Effective data ──
-  const effectiveEntries = useMemo(
-    () => (hasMock && mockData ? [...entries, ...mockData.dispEntries] : entries),
-    [entries, hasMock, mockData]
-  );
-  const effectiveProjects = useMemo(
-    () => (hasMock && mockData ? [...projects, ...mockData.projects] : projects),
-    [projects, hasMock, mockData]
-  );
-
-  const projectMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const p of effectiveProjects) map[p.id] = p.name;
-    return map;
-  }, [effectiveProjects]);
-
-  const effectiveProductMap = useMemo(() => {
-    const base = { ...hookProductMap };
-    if (hasMock && mockData) {
-      for (const [, products] of mockData.productsByProject) {
-        for (const p of products) base[p.id] = p.name;
-      }
+  // Build variable map with { name, price } for the guide drawer
+  const guideVariableMap = useMemo(() => {
+    const m: Record<string, { name: string; price: number }> = {};
+    for (const [id, name] of Object.entries(effectiveVariableMap)) {
+      m[id] = { name, price: effectiveVariablePriceMap[id] ?? 0 };
     }
-    return base;
-  }, [hookProductMap, hasMock, mockData]);
+    return m;
+  }, [effectiveVariableMap, effectiveVariablePriceMap]);
 
-  const effectiveVariableMap = useMemo(() => {
-    const base = { ...hookVariableMap };
-    if (hasMock && mockData) {
-      for (const v of mockData.allVariables) base[v.id] = v.name;
+  // ─── Handlers ─────────────────────────────────────────────
+  async function handleDeleteConfirm() {
+    if (!deleteTarget) return;
+    setDeleteSubmitting(true);
+    const success = await deleteEntry(deleteTarget.id);
+    setDeleteSubmitting(false);
+    if (success) {
+      setDeleteTarget(null);
+      handleRefresh();
     }
-    return base;
-  }, [hookVariableMap, hasMock, mockData]);
-
-  // ── Cascading filters ──
-  function handleProjectFilterChange(value: string) {
-    setProjectFilter(value);
-    setProductFilter("all");
-    setVariableFilter("all");
   }
 
-  function handleProductFilterChange(value: string) {
-    setProductFilter(value);
-    setVariableFilter("all");
-  }
-
-  const productOptions = useMemo(() => {
-    const ids = new Set<string>();
-    for (const e of effectiveEntries) {
-      if (projectFilter !== "all" && e.projectId !== projectFilter) continue;
-      ids.add(e.productId);
-    }
-    return [...ids]
-      .map((id) => ({ id, label: effectiveProductMap[id] ?? id }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [effectiveEntries, projectFilter, effectiveProductMap]);
-
-  const variableOptions = useMemo(() => {
-    const ids = new Set<string>();
-    for (const e of effectiveEntries) {
-      if (projectFilter !== "all" && e.projectId !== projectFilter) continue;
-      if (productFilter !== "all" && e.productId !== productFilter) continue;
-      ids.add(e.variableId);
-    }
-    return [...ids]
-      .map((id) => ({ id, label: effectiveVariableMap[id] ?? id }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [effectiveEntries, projectFilter, productFilter, effectiveVariableMap]);
-
-  const clientFilteredEntries = useMemo(
-    () =>
-      effectiveEntries.filter((e) => {
-        if (guideFilter && (!e.guideNumber || !guideFilter.has(e.guideNumber))) return false;
-        if (productFilter !== "all" && e.productId !== productFilter) return false;
-        if (variableFilter !== "all" && e.variableId !== variableFilter) return false;
-        return true;
-      }),
-    [effectiveEntries, productFilter, variableFilter, guideFilter]
-  );
-
-  const today = format(new Date(), "yyyy-MM-dd");
-  const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
-
-  const kpis = useMemo(() => {
-    let todayTotal = 0;
-    let weekTotal = 0;
-    let allTotal = 0;
-    for (const entry of clientFilteredEntries) {
-      allTotal += entry.quantity;
-      if (entry.date === today) todayTotal += entry.quantity;
-      try {
-        const d = parseISO(entry.date);
-        if (isAfter(d, weekStart) || entry.date === format(weekStart, "yyyy-MM-dd"))
-          weekTotal += entry.quantity;
-      } catch {
-        /* skip */
-      }
-    }
-    return { todayTotal, weekTotal, allTotal };
-  }, [clientFilteredEntries, today, weekStart]);
-
+  // ─── Columns ──────────────────────────────────────────────
   const columns = useMemo<ColumnDef<DispatchEntry, unknown>[]>(
     () => [
       {
@@ -263,9 +165,6 @@ export default function DespachosPage() {
                     onClick={(e) => {
                       e.stopPropagation();
                       setEditEntry(entry);
-                      setEditQty(String(entry.quantity));
-                      setEditDest(entry.destination ?? "");
-                      setEditGuide(entry.guideNumber ?? "");
                     }}
                   >
                     Editar
@@ -302,59 +201,10 @@ export default function DespachosPage() {
     [projectMap, effectiveProductMap, effectiveVariableMap, updateEntry]
   );
 
-  const searchFilterFn = useCallback(
-    (row: { original: DispatchEntry }, _columnId: string, filterValue: string) => {
-      const q = filterValue.toLowerCase();
-      const e = row.original;
-      return [
-        e.date,
-        projectMap[e.projectId] ?? e.projectId,
-        effectiveProductMap[e.productId] ?? e.productId,
-        effectiveVariableMap[e.variableId] ?? e.variableId,
-        String(e.quantity),
-        e.destination ?? "",
-        e.guideNumber ?? "",
-      ].some((f) => f.toLowerCase().includes(q));
-    },
-    [projectMap, effectiveProductMap, effectiveVariableMap]
-  );
-
-  async function handleEditSave() {
-    if (!editEntry) return;
-    const qty = Number.parseInt(editQty, 10);
-    if (Number.isNaN(qty) || qty <= 0) return;
-    setEditSubmitting(true);
-    const success = await updateEntry(editEntry.id, {
-      quantity: qty,
-      destination: editDest,
-      guideNumber: editGuide,
-    });
-    setEditSubmitting(false);
-    if (success) {
-      setEditEntry(null);
-      handleRefresh();
-    }
-  }
-
-  async function handleDeleteConfirm() {
-    if (!deleteTarget) return;
-    setDeleteSubmitting(true);
-    const success = await deleteEntry(deleteTarget.id);
-    setDeleteSubmitting(false);
-    if (success) {
-      setDeleteTarget(null);
-      handleRefresh();
-    }
-  }
-
-  function handleRefresh() {
-    const filters: Record<string, string> = {};
-    if (projectFilter && projectFilter !== "all") filters.projectId = projectFilter;
-    fetchEntries(filters);
-  }
-
+  // ─── Loading ──────────────────────────────────────────────
   if (loading && entries.length === 0) return <PageSkeleton showTitle showAction kpiCount={3} />;
 
+  // ─── Render ───────────────────────────────────────────────
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
@@ -401,6 +251,12 @@ export default function DespachosPage() {
         showPeriodFilter
         defaultSorting={[{ id: "date", desc: true }]}
         globalFilterFn={searchFilterFn}
+        onRowClick={(entry) => {
+          if (entry.guideNumber) {
+            setSelectedGuide(entry.guideNumber);
+            setGuideDrawerOpen(true);
+          }
+        }}
         emptyIcon={<IconTruck className="size-8 text-gray-400" />}
         emptyTitle="Sin registros de despacho"
         emptyDescription="Registra el primer despacho para comenzar"
@@ -446,60 +302,14 @@ export default function DespachosPage() {
         onSuccess={handleRefresh}
       />
 
-      <Dialog open={!!editEntry} onOpenChange={(o) => !o && setEditEntry(null)}>
-        <DialogContent className="max-w-[24rem]">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-medium">Editar despacho</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            {editEntry && (
-              <div className="bg-gris rounded-xl px-3 py-2">
-                <p className="text-xs font-medium text-gray-500">
-                  {effectiveProductMap[editEntry.productId] ?? "—"} /{" "}
-                  {effectiveVariableMap[editEntry.variableId] ?? "—"}
-                </p>
-                <p className="text-xs text-gray-400">{formatDateShort(editEntry.date)}</p>
-              </div>
-            )}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">Cantidad</Label>
-              <Input
-                variant="gris"
-                type="number"
-                min={1}
-                value={editQty}
-                onChange={(e) => setEditQty(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">Destino</Label>
-              <Input
-                variant="gris"
-                placeholder="Destino"
-                value={editDest}
-                onChange={(e) => setEditDest(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">N° Guía</Label>
-              <Input
-                variant="gris"
-                placeholder="N° Guía"
-                value={editGuide}
-                onChange={(e) => setEditGuide(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditEntry(null)} className="cursor-pointer">
-              Cancelar
-            </Button>
-            <Button onClick={handleEditSave} disabled={editSubmitting} className="cursor-pointer">
-              {editSubmitting ? <Loader2 className="size-4 animate-spin" /> : "Guardar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <EditDispatchDialog
+        entry={editEntry}
+        onClose={() => setEditEntry(null)}
+        productMap={effectiveProductMap}
+        variableMap={effectiveVariableMap}
+        onSave={updateEntry}
+        onSuccess={handleRefresh}
+      />
 
       <DeleteConfirmDialog
         open={!!deleteTarget}
@@ -507,6 +317,15 @@ export default function DespachosPage() {
         title="Eliminar despacho"
         onConfirm={handleDeleteConfirm}
         isSubmitting={deleteSubmitting}
+      />
+
+      <GuideDetailDrawer
+        open={guideDrawerOpen}
+        onOpenChange={setGuideDrawerOpen}
+        guideNumber={selectedGuide}
+        entries={clientFilteredEntries}
+        variableMap={guideVariableMap}
+        productMap={effectiveProductMap}
       />
     </div>
   );

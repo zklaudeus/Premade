@@ -2,7 +2,7 @@
 
 ## Resumen Ejecutivo
 
-Se detectaron **5 problemas críticos**, **6 problemas altos** y múltiples mejoras en cuatro áreas: estabilidad del frontend, integridad de datos, manejo de precios/tarifas, y respaldo de información. Este documento cubre cada escenario de error que puede dañar la data y su solución, más un sistema completo de respaldos semanales.
+Se detectaron **10 problemas críticos**, **17 problemas altos** y múltiples mejoras en seis áreas: estabilidad del frontend, integridad de datos, manejo de precios/tarifas, respaldo de información, **velocidad/optimizaciones**, y **bugs de funcionalidad + UX**. Checklist total: **41 items**. Este documento cubre cada escenario de error, bugs confirmados, rediseños de UI, y sus soluciones detalladas.
 
 ---
 
@@ -752,27 +752,539 @@ match /backups/{allPaths=**} {
 
 ---
 
-## 7. 🔍 Mejoras adicionales detectadas
+## 7. � Optimizaciones de Velocidad y UX
 
-### 7.1 Sin validación de datos duplicados a nivel global
+### 7.1 Creación de componentes/materiales es N+1 secuencial
+
+**Estado actual:** `ProductoDrawer` crea cada variable una por una con `await createVariable()` en un for-loop. Después, `onDrawerClose` dispara `loadVariables()` que hace OTRA ronda de N calls (una por producto).
+
+```
+Flujo al guardar tipología con 8 componentes y 3 materiales:
+  1. createProduct()                    → 1 call
+  2. createVariable() × 11 (secuencial) → 11 calls (uno por uno, ~300ms c/u)
+  3. onDrawerClose → loadVariables()    → N calls (una por producto del proyecto)
+  
+Total: 1 + 11 + N ≈ 17 calls. Tiempo: ~5-7 segundos
+```
+
+**Solución:**
+```
+1. Cloud Function bulk: `bulkCreateVariables(productId, variables[])`
+   → Una sola call que crea todas las variables en batch
+   → Retorna las variables creadas con sus IDs
+   → Ahorra 10 calls × 300ms = 3 segundos
+
+2. Optimistic update en el store
+   → Al recibir respuesta del bulk, actualizar state directo
+   → No necesitar loadVariables() adicional
+   → Ahorra N calls más
+
+3. Total nuevo: 1 (create product) + 1 (bulk variables) = 2 calls. Tiempo: ~1s
+```
+
+### 7.2 Duplicar tipología es aún peor
+
+**Estado actual:** `handleDuplicate` crea el producto, lee las variables del producto original, y crea cada una individualmente con `createVariable()`.
+
+```
+Duplicar tipología con 8 variables:
+  1. createProduct()                    → 1 call
+  2. fetchVariables (de la original)    → ya en memoria, OK
+  3. createVariable() × 8 (secuencial) → 8 calls (300ms c/u)
+  4. loadVariables()                    → N calls
+  
+Total: 1 + 8 + N ≈ 14 calls. Tiempo: ~4-5 segundos
+```
+
+**Solución:** Misma Cloud Function `bulkCreateVariables` + Cloud Function `duplicateProduct(sourceProductId)` que hace todo server-side en una transacción.
+
+### 7.3 Drawer de tipología demasiado estrecho
+
+**Estado actual:** `ProductoDrawer` tiene `max-w-[30.5rem]` (~488px). Con componentes que tienen nombre largo + código + req/unit + m²/unit + precio + work type chips, se queda apretado. Los work type chips se amontonan.
+
+**Solución:**
+```
+1. Cambiar max-w-[30.5rem] → max-w-[36rem] (576px)
+   → Más espacio para los chips de tipos de trabajo
+   → Los campos de componentes no se comprimen tanto
+   → Los inputs de materiales respiran mejor
+
+2. Reorganizar el layout de ComponentItem:
+   → Nombre y código en una fila
+   → req/unit, m², precio en segunda fila de 3 columnas
+   → Work types en su propia fila completa (más espacio para chips)
+```
+
+**UX actual vs propuesto:**
+```
+ACTUAL (30.5rem):
+┌──────────────────────────────────┐
+│ [Nombre___________] [Código____] │
+│ [Req/u___] [m²____] [Precio___] │
+│ [WT1] [WT2] [WT3] [+ Nuevo___]  │  ← chips se amontonan
+└──────────────────────────────────┘
+
+PROPUESTO (36rem):              
+┌──────────────────────────────────────────┐
+│ [Nombre________________] [Código_______] │
+│ [Req/unidad__] [m²/unidad__] [Precio__] │
+│ [WT1] [WT2] [WT3] [WT4]  [+ Nuevo tipo] │  ← más espacio
+└──────────────────────────────────────────┘
+```
+
+---
+
+## 8. 🐛 Bugs Confirmados — Funcionalidad Rota
+
+### 8.1 CRÍTICO: Creación de materiales está rota
+
+**Estado actual:** `ProductoDrawer` tiene un componente `MaterialItem` que permite agregar materiales con name, code, requiredPerUnit, price. El `kind` se guarda como `"material"`.
+
+**Bugs encontrados al analizar el código:**
+
+1. **`MaterialItem` no tiene campo `m2`** pero `createVariable` en Firebase puede requerir validación de m2. Si el schema de Firebase valida `m2` como number requerido, la creación falla silenciosamente.
+
+2. **Materiales no aparecen en producción** — esto es by-design (solo componentes se producen), pero NO hay ninguna indicación al usuario. El material desaparece de todos los registros de producción.
+
+3. **Materiales SÍ aparecen en despacho** — correcto, pero el stock de materiales siempre es 0 (producción = 0 - despacho = N → stock negativo siempre). EntryWizardDialog muestra stock negativo en rojo para materiales.
+
+4. **No hay forma de saber cuánto material se tiene** — ya que no se registra "entrada" de materiales. Solo se registra cuánto se despacha. El concepto de stock no aplica igual para materiales que para componentes.
+
+**Solución:**
+```
+1. Verificar schema de Firebase para variables → asegurar que m2, workTypeIds
+   son opcionales cuando kind === "material"
+   
+2. Opción A: Materiales tienen su propio flujo de "ingreso" (no producción)
+   → MaterialEntry con fecha, cantidad, proveedor
+   → Stock de material = ingresado - despachado
+   
+   Opción B (más simple): Materiales solo se despachan, sin stock tracking
+   → En despacho, NO mostrar stock para materiales (quitar el badge rojo)
+   → Campo "stock" aplica solo a componentes
+   
+3. En EntryWizardDialog, marcar secciones claramente:
+   "Componentes (con stock)" vs "Materiales (sin stock)"
+   
+4. Tooltips explicativos en la sección materiales del drawer:
+   "Los materiales se despachan pero no se producen.
+    No generan stock ni participan en KPIs de producción."
+```
+
+**PRIORIDAD: 🔴 VERIFICAR — la creación puede estar fallando silenciosamente.**
+
+### 8.2 CRÍTICO: Creación de tipos de trabajo inline en tipología
+
+**Estado actual:** `ComponentItem` tiene un input inline "+ Nuevo tipo" que crea un work type on-the-fly con nombre + tarifa/m².
+
+**Bugs encontrados:**
+
+1. **Race condition potencial:** Después de `createWorkType({ name, ratePerM2 })`, lee `useWorkTypeStore.getState()` y busca por nombre con `.find(w => w.name === wtName)`. Si hay dos work types con el mismo nombre (no se valida duplicados), se puede auto-seleccionar el equivocado.
+
+2. **Sin validación de nombre duplicado:** Un usuario puede crear "Montaje" dos veces. No hay check en el frontend ni en el backend.
+
+3. **Input estrecho:** El input de nombre usa `w-24` (6rem) y se expande a `w-32` (8rem) en focus. Nombres largos como "Instalación eléctrica" no caben. El input de tarifa usa CSS overrides `!rounded-full !w-32 !bg-white` con `!important`.
+
+4. **No se puede editar después:** Si el usuario crea un work type con nombre mal escrito o tarifa incorrecta, no puede editarlo desde el drawer. Tiene que ir a `/dash/cuadrillas` para editar.
+
+**Solución:**
+```
+1. Backend: validar nombre único en createWorkType
+   → if workType with same name exists, return error
+   → Frontend: toast.error("Ya existe un tipo de trabajo con ese nombre")
+
+2. Ampliar input de nombre → min-w-32, max-w-48 (expandible)
+   → O usar un Popover con un form completo en vez de inline input
+
+3. Después de crear inline, mostrar toast con opción:
+   "Tipo 'Montaje' creado → $5.000/m²"
+   
+4. Considerar usar Combobox en vez de chips:
+   → Buscar entre existentes + crear nuevo desde el mismo control
+   → Evita el pattern de "chips + input suelto" que es confuso
+```
+
+### 8.3 Filtros de /cuadrillas NO actualizan la data
+
+**Estado actual:** `useCuadrillasData` solo tiene `PeriodFilter` (7d/30d/all) que filtra los KPIs. Pero los filtros **no se pasan correctamente** — el period cambia en `page.tsx` pero el hook recalcula sobre `allProdEntries` sin filtrar por fecha.
+
+**Análisis del flujo:**
+```
+page.tsx: const [period, setPeriod] = useState<Period>("all");
+page.tsx: const data = useCuadrillasData(projectId);
+  → useCuadrillasData NO recibe period como parámetro
+  → Las métricas se calculan sobre TODAS las entries (sin filtro de fecha)
+  → PeriodFilter cambia el estado pero NADA pasa con la data
+```
+
+**Solución:**
+```
+1. Pasar `period` como parámetro a useCuadrillasData
+2. Dentro del hook, filtrar entries por rango de fecha según period
+3. KPIs y tabla se recalculan con el período correcto
+4. Ver sección 8.4 para el rediseño completo de la página
+```
+
+### 8.4 REDISEÑO: Página /cuadrillas necesita overhaul completo
+
+**Problemas actuales:**
+- Filtros no funcionan (ver 8.3)
+- Componentes expandibles (`CrewAnalytics`) son confusos y cargados
+- No hay filtro por proyecto ni por cuadrilla específica
+- No hay detalle de producción diaria por cuadrilla
+- Falta detalle de m² por día y por tipo de trabajo
+- Layout mezclado: CRUD de cuadrillas + CRUD de work types + analytics en la misma página
+
+**Rediseño propuesto:**
+```
+/dash/cuadrillas — Foco en GESTIÓN + RESUMEN
+
+┌─────────────────────────────────────────────────────────────────┐
+│ Cuadrillas                                  [+ Nueva cuadrilla] │
+│                                                                  │
+│ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐            │
+│ │Cuadrillas│ │Compon.   │ │m² total  │ │Pago est. │            │
+│ │    4     │ │   340    │ │ 1.250 m² │ │$6.250.000│            │
+│ └──────────┘ └──────────┘ └──────────┘ └──────────┘            │
+│                                                                  │
+│  Período: [7d] [30d] [Todo]   Proyecto: [Todos ▾]               │
+│                                                                  │
+│ ┌────────────────────────────────────────────────────────────┐  │
+│ │ Cuadrilla      │ Componentes │ m² totales │ Pago estimado  │  │
+│ │───────────────────────────────────────────────────────────│  │
+│ │ Equipo Norte   │     120     │    480 m²  │   $2.400.000   │  │
+│ │ Equipo Sur     │      95     │    380 m²  │   $1.900.000   │  │
+│ │ ...            │             │            │                │  │
+│ └────────────────────────────────────────────────────────────┘  │
+│                                                                  │
+│ Al hacer click en una fila → Drawer lateral con detalle:         │
+│ ┌──────────────────────────────────────────┐                     │
+│ │ Equipo Norte                    [Editar] │                     │
+│ │                                          │                     │
+│ │ Producción por día (últimos 7d)          │                     │
+│ │ ┌─────────────┬─────────────────────┐    │                     │
+│ │ │ Fecha       │ m² producidos       │    │                     │
+│ │ │ 15/03       │ 68 m²               │    │                     │
+│ │ │ 14/03       │ 45 m²               │    │                     │
+│ │ │ 13/03       │ 72 m²               │    │                     │
+│ │ └─────────────┴─────────────────────┘    │                     │
+│ │                                          │                     │
+│ │ Por tipo de trabajo                      │                     │
+│ │ ┌─────────────┬──────┬──────────────┐    │                     │
+│ │ │ Tipo        │ m²   │ Pago est.    │    │                     │
+│ │ │ Montaje     │ 280  │ $1.400.000   │    │                     │
+│ │ │ Panel SIP   │ 200  │ $1.000.000   │    │                     │
+│ │ └─────────────┴──────┴──────────────┘    │                     │
+│ │                                          │                     │
+│ │ Filtros: Proyecto [Todos ▾]              │                     │
+│ │          Componente [Todos ▾]            │                     │
+│ └──────────────────────────────────────────┘                     │
+│                                                                  │
+│ ──────────── Tipos de Trabajo ─────────────────                  │
+│ (se mantiene igual, CRUD de work types abajo)                    │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Cambios clave:**
+1. **Quitar expandables** — reemplazar por drawer de detalle al click en fila
+2. **Agregar filtro de proyecto** en la tabla principal
+3. **KPIs respetan el período** (fix 8.3)
+4. **Drawer de detalle** muestra:
+   - Producción por día (tabla simple, fecha + m²)
+   - Desglose por tipo de trabajo (tipo + m² + pago estimado)
+   - Filtros de proyecto y componente dentro del drawer
+5. **Tabla principal simple** — sin accordion, limpia, click → drawer
+6. **Tipos de trabajo sigue abajo** pero separado limpiamente con Separator
+
+---
+
+## 9. 🎨 Mejoras de UI/UX
+
+### 9.1 Cliente obligatorio al crear proyecto
+
+**Estado actual:** `CreateProjectDialog` tiene el campo `client` como `(opcional)`. Sin embargo, `Project.client` está tipado como `string` (no optional). Si no se llena, se guarda como `""`.
+
+**Problema:** La mayoría de las funcionalidades (facturación, reportes, respaldos) necesitan el nombre del cliente. Un proyecto sin cliente genera facturas incompletas.
+
+**Solución:**
+```
+1. Quitar "(opcional)" del label del campo cliente
+2. Agregar validación: if (!client.trim()) → no dejar guardar
+3. Mensaje de validación: "El nombre del cliente es obligatorio"
+4. Update CreateProjectDialog:
+   - Label: "Cliente" (sin "(opcional)")
+   - Validación en handleSubmit: name + code + client deben tener valor
+
+UX:
+┌──────────────────────────────────────┐
+│ Crear proyecto                       │
+│                                      │
+│ Nombre del proyecto                  │
+│ [________________________]           │
+│                                      │
+│ Código                               │
+│ [________________________]           │
+│                                      │
+│ Cliente                              │
+│ [________________________]           │
+│                                      │
+│           [Cancelar]  [Crear]        │
+└──────────────────────────────────────┘
+```
+
+### 9.2 Guías de despacho → Drawer con detalle de componentes
+
+**Estado actual:** Las guías de despacho (`guideNumber`) son solo un texto en una columna de la tabla de despachos. No hay vista agregada por guía. En facturación, los badges de guías enlazan a `/dash/despachos?guides=...` que filtra la tabla pero muestra cada entry individual.
+
+**Problema:** El admin quiere ver rápidamente "qué fue en esta guía" sin tener que ir a despachos y buscar. Las guías son un agrupador natural que no se explota.
+
+**Solución:**
+```
+Tanto en /dash/despachos como en /dash/facturacion:
+  Al hacer click en un número de guía → Drawer lateral con detalle
+
+┌──────────────────────────────────────────┐
+│ Guía de Despacho #127           [Cerrar] │
+│                                          │
+│ Fecha: 15 de marzo de 2026              │
+│ Destino: Obra Las Condes                │
+│                                          │
+│ Componentes despachados                  │
+│ ┌────────────────┬───────┬──────────────┐│
+│ │ Componente     │ Cant. │ Valor        ││
+│ │─────────────────────────────────────── ││
+│ │ Panel SIP 2.4m │   20  │ $1.700.000  ││
+│ │ Panel SIP 1.2m │   15  │   $975.000  ││
+│ │ Viga principal │   10  │   $850.000  ││
+│ │                │       │             ││
+│ │ Kit Materiales │       │             ││
+│ │ Tornillos 3"   │  200  │    $40.000  ││
+│ │ Adhesivo SIP   │   50  │   $125.000  ││
+│ └────────────────┴───────┴──────────────┘│
+│                                          │
+│ Total guía: $3.690.000                   │
+│ Estado: [Badge: Sin facturar]            │
+│                                          │
+│ [Facturar esta guía]                     │
+└──────────────────────────────────────────┘
+
+Estilo: Similar a RankingCard — barras proporcionales + detalle limpio
+Separar Componentes de Materiales con un divider y sub-heading
+```
+
+**Implementación:**
+```
+1. Componente: GuideDetailDrawer.tsx (compartido entre despachos y facturación)
+2. Props: guideNumber, entries[], productMap, variableMap
+3. Agrupa entries por tipología → variable, calcula totales
+4. Si está en facturación, botón "Facturar esta guía" abre el dialog de crear factura
+   con la guía pre-seleccionada
+```
+
+### 9.3 Pago de cuadrilla por mes (simplificación)
+
+**Estado actual:** `/dash/pagos` genera reportes con 4 campos: Proyecto + Cuadrilla + Fecha desde + Fecha hasta. El billing queda asociado a un proyecto específico.
+
+**Problema:** En la práctica, las cuadrillas trabajan en múltiples proyectos. El admin quiere pagar "a Equipo Norte todo el mes de marzo" sin tener que generar un reporte por cada proyecto.
+
+**Rediseño propuesto:**
+```
+/dash/pagos — Simplificación
+
+┌────────────────────────────────────────────────────────────────┐
+│ Pagos Cuadrillas                                               │
+│                                                                 │
+│ ┌──────────────────────────────────────────────────────────┐   │
+│ │ Generar reporte de pago                                   │   │
+│ │                                                           │   │
+│ │  Cuadrilla          Mes                                   │   │
+│ │  [Equipo Norte ▾]   [Marzo 2026 ▾]                       │   │
+│ │                                                           │   │
+│ │                              [Generar reporte]            │   │
+│ └──────────────────────────────────────────────────────────┘   │
+│                                                                 │
+│ ═══════════════════════════════════════════════════════════════ │
+│                                                                 │
+│  Filtros:                                                       │
+│  Fecha: [Marzo 2026 ▾]     Cuadrilla: [Todas ▾]               │
+│  Proyecto: [Todos ▾]       Estado: [Todos ▾]                   │
+│                                                                 │
+│ ┌────────────────────────────────────────────────────────────┐ │
+│ │ Cuadrilla      │ Mes           │ Total       │ Estado      │ │
+│ │─────────────────────────────────────────────────────────── │ │
+│ │ Equipo Norte   │ Marzo 2026    │ $2.400.000  │ Borrador   │ │
+│ │ Equipo Norte   │ Febrero 2026  │ $2.100.000  │ Pagado     │ │
+│ │ Equipo Sur     │ Marzo 2026    │ $1.900.000  │ Aprobado   │ │
+│ └────────────────────────────────────────────────────────────┘ │
+│                                                                 │
+│ Click en fila → Drawer con detalle del reporte:                 │
+│ ┌──────────────────────────────────────────┐                    │
+│ │ Equipo Norte — Marzo 2026       [Estado] │                    │
+│ │                                          │                    │
+│ │ Resumen por proyecto:                    │                    │
+│ │  📋 Casas Valparaíso    $1.200.000       │                    │
+│ │  📋 Torre Central       $1.200.000       │                    │
+│ │                                          │                    │
+│ │ Detalle de producción:                   │                    │
+│ │ ┌────────┬──────┬────┬────────┬────────┐ │                    │
+│ │ │Proyecto│Comp. │ m² │Tarifa  │Subtotal│ │                    │
+│ │ │Casas V │Panel │240 │$5.000  │$1.2M   │ │                    │
+│ │ │Torre C │Viga  │200 │$6.000  │$1.2M   │ │                    │
+│ │ └────────┴──────┴────┴────────┴────────┘ │                    │
+│ │                                          │                    │
+│ │ Total: $2.400.000                        │                    │
+│ │                                          │                    │
+│ │ [Aprobar]  [Marcar pagado]  [Eliminar]   │                    │
+│ └──────────────────────────────────────────┘                    │
+│                                                                 │
+└────────────────────────────────────────────────────────────────┘
+```
+
+**Cambios clave:**
+1. **Generación simplificada:** Solo 2 campos: Cuadrilla + Mes (default: mes actual)
+   → Backend suma toda la producción de esa cuadrilla en ese mes, cross-project
+2. **Tabla principal:** Muestra Cuadrilla + Mes + Total + Estado (no proyecto)
+3. **Drawer de detalle:** 
+   - Resumen por proyecto (subtotales agrupados)
+   - Detalle completo: proyecto, componente, m², tarifa, subtotal
+4. **Filtros debajo:** Fecha (mes), Cuadrilla, Proyecto, Estado
+   - Fecha y cuadrilla a la izquierda
+   - Proyecto y estado a la derecha
+5. **Backend:** Nueva Cloud Function `generateMonthlyBilling(crewId, month)` que:
+   - Busca production entries del crew en ese mes (todos los proyectos)
+   - Calcula m² × tarifa para cada entry
+   - Guarda billingEntry con `month: "2026-03"` en vez de `projectId + dateRange`
+
+### 9.4 KPIs Ranking tooltips se cortan → Hacerlos portal
+
+**Estado actual:** `RankingCard.tsx` usa tooltips con posición `absolute -bottom-6 z-20`. El contenedor padre tiene `max-h-[340px] overflow-y-auto`. Los tooltips de items cerca del borde inferior son cortados por el overflow del contenedor.
+
+**Análisis técnico:**
+```
+Container: <div className="max-h-[340px] overflow-y-auto">
+  Row: <div className="relative">
+    Tooltip: <div className="absolute -bottom-6 z-20">
+      → CORTADO por overflow del container padre
+    </div>
+  </div>
+</div>
+```
+
+**Solución:** Usar `createPortal` de React para renderizar el tooltip fuera del contenedor scrolleable. 
+
+```tsx
+// Cambio en RankingCard.tsx
+import { createPortal } from "react-dom";
+
+// En el handler de hover, guardar las coordenadas absolutas del item
+const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
+const [tooltipText, setTooltipText] = useState("");
+
+function handleMouseEnter(e: React.MouseEvent, text: string) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  setTooltipPos({ x: rect.left + 10, y: rect.bottom + 4 });
+  setTooltipText(text);
+}
+
+function handleMouseLeave() {
+  setTooltipPos(null);
+}
+
+// Render del portal tooltip (fuera del overflow container)
+{tooltipPos && createPortal(
+  <div
+    className="fixed bg-gray-900 text-white text-xs font-medium px-2 py-1 rounded-md z-50 pointer-events-none"
+    style={{ left: tooltipPos.x, top: tooltipPos.y }}
+  >
+    {tooltipText}
+  </div>,
+  document.body
+)}
+```
+
+**Beneficios:**
+- Tooltip nunca se corta por overflow de ningún padre
+- Posición fixa respecto al viewport
+- z-50 asegura que queda sobre todo
+- `pointer-events-none` evita interferencia con hover
+
+### 9.5 Producción del día en página Inicio
+
+**Estado actual:** La página Inicio (`/dash`) tiene Calendar, UniversalChart y KpiSection. No hay un resumen de "qué se produjo hoy".
+
+**Problema:** El admin entra cada día y quiere ver rápidamente: "¿cuánto se produjo hoy? ¿qué cuadrillas trabajaron? ¿en qué?"
+
+**Solución:**
+```
+Componente: DailyProductionSummary.tsx
+Ubicación: apps/web/src/app/(main)/dash/_components/DailyProductionSummary.tsx
+
+Posición en page.tsx: debajo del Calendar, arriba del KpiSection.
+Único cuando no hay producción hoy: empty state con "Sin producción registrada hoy"
+
+Diseño:
+┌─────────────────────────────────────────────────────────────────┐
+│ Producción de hoy — 15 de marzo                                 │
+│                                                                  │
+│ ┌──────────────────────────── ┬ ──────────────────────────────┐ │
+│ │ Por cuadrilla               │ Por tipo de trabajo           │ │
+│ │                             │                               │ │
+│ │ Equipo Norte    ██████ 68m²│ Montaje        ██████████ 95m² │ │
+│ │ Equipo Sur      ████── 45m²│ Panel SIP      ████──── 53m²  │ │
+│ │ Equipo Centro   ███─── 32m²│ Instalación    ██────── 32m²  │ │
+│ │                             │ Revestimiento  █─────── 15m²  │ │
+│ │ Total       145 m²         │ Total       145 m²            │ │
+│ └─────────────────────────────┴───────────────────────────────┘ │
+│                                                                  │
+│ 23 componentes registrados en 3 proyectos                        │
+└─────────────────────────────────────────────────────────────────┘
+
+Estilo:
+- Card con bg-white, rounded-xl, border border-gray-200/50
+- Barras proporcionales estilo RankingCard (ancho relativo al máximo)
+- Dos columnas en md:, stack en mobile
+- text-sm font-medium para labels, text-2xl font-medium para totales
+- Si no hay producción hoy → empty state compacto:
+  "Sin producción registrada hoy" (text-sm text-gray-400, sin ícono grande)
+```
+
+**Data source:**
+```typescript
+// En useDashboardData o hook propio
+const todayEntries = rawProdEntries.filter(e => e.date === todayStr);
+
+// Por cuadrilla
+const byCrew = groupBy(todayEntries, "crewId");
+// m² = quantity × variable.m2 (del effectiveVariables map)
+
+// Por tipo de trabajo  
+const byWorkType = groupBy(todayEntries, "workTypeId");
+// m² = quantity × variable.m2
+```
+
+---
+
+## 10. �🔍 Mejoras adicionales detectadas
+
+### 10.1 Sin validación de datos duplicados a nivel global
 
 **Problema:** Production entries tienen ID determinístico `${projectId}_${variableId}_${crewId}_${workTypeId}_${date}` que previene duplicados exactos. Pero dispatch entries usan `auto-id` — se pueden crear despachos duplicados si el usuario hace doble click.
 
 **Solución:** Debounce en el frontend + ID determinístico en dispatch: `${projectId}_${variableId}_${date}_${timestamp}` o check server-side de duplicados recientes (mismos campos, mismo minuto).
 
-### 7.2 Sin límite de registros por día
+### 10.2 Sin límite de registros por día
 
 **Problema:** Un usuario puede registrar 1.000 production entries para el mismo día (error de UI o script). No hay rate-limit.
 
 **Solución:** Cloud Function valida: máximo N entries por `(projectId, date, userId)` por hora. Ejemplo: 50 entries/hora máximo. Protege contra errores y uso malicioso.
 
-### 7.3 Fechas futuras permitidas
+### 10.3 Fechas futuras permitidas
 
 **Problema:** Se puede registrar producción para una fecha en el futuro (2027-01-01). No hay validación.
 
 **Solución:** Backend valida `entry.date <= today`. Excepción: planificación futura si se implementa.
 
-### 7.4 Sin notificaciones al admin sobre anomalías
+### 10.4 Sin notificaciones al admin sobre anomalías
 
 **Problema:** Si el stock se acerca a 0, si hay facturas vencidas, si un respaldo falla — nadie se entera.
 
@@ -782,13 +1294,13 @@ match /backups/{allPaths=**} {
 - Backup fallido → email + log en Firestore
 - Cambio de precio > 20% → confirmación extra
 
-### 7.5 Sin idempotencia en Cloud Functions
+### 10.5 Sin idempotencia en Cloud Functions
 
 **Problema:** Si una Cloud Function falla a mitad de una cascada (ej: borró 3 de 5 subcollections y la función crasheó), la data queda en estado inconsistente.
 
 **Solución:** Usar Firestore Batched Writes (ya se usa parcialmente) con rollback strategy. Para operaciones grandes, usar una "state machine" en el documento: `deletionState: "pending" | "in-progress" | "completed" | "failed"`, con un cleanup job que retoma operaciones fallidas.
 
-### 7.6 `updatedBy` ausente en todas las entidades
+### 10.6 `updatedBy` ausente en todas las entidades
 
 **Problema:** Solo se guarda `createdBy`. Si un usuario edita un registro, no queda rastro de quién lo modificó.
 
@@ -796,68 +1308,92 @@ match /backups/{allPaths=**} {
 
 ---
 
-## 8. 📋 Checklist de Mejoras — Priorizado (actualizado)
+## 11. 📋 Checklist de Mejoras — Priorizado (actualizado)
 
 ### 🔴 Crítico (hacer ya)
 
-| # | Mejora | Esfuerzo |
-|---|--------|----------|
-| 1 | Fix `AuthContext` dependency `[user]` → `[]` | 5 min |
-| 2 | Fix `loadAllData` stale closure + doble disparo | 1 hora |
-| 3 | `dataLoading` iniciar en `true` | 5 min |
-| 4 | Fix borrado de cuadrilla → archivar si tiene historial, bloquear hard-delete | 2 horas |
-| 5 | Fix cascada product/variable → bloquear si tiene facturas/billing, ofrecer archivar | 2 horas |
-| 6 | Fix borrado de proyecto → bloquear si tiene facturas unpaid, ofrecer archivar | 1 hora |
-| 7 | Fix borrado de work type → verificar variables con workTypeIds, admin-only | 1 hora |
+| # | Mejora | Sección | Esfuerzo | Estado |
+|---|--------|---------|----------|--------|
+| 1 | Fix `AuthContext` dependency `[user]` → `[]` | §1 | 5 min | ✅ Hecho |
+| 2 | Fix `loadAllData` stale closure + doble disparo | §1 | 1 hora | ✅ Hecho |
+| 3 | `dataLoading` iniciar en `true` | §1 | 5 min | ✅ Hecho |
+| 4 | Fix borrado de cuadrilla → archivar si tiene historial | §3.1 | 2 horas | 🔲 Backend |
+| 5 | Fix cascada product/variable → bloquear si tiene facturas/billing | §3.2-3.3 | 2 horas | 🔲 Backend |
+| 6 | Fix borrado de proyecto → bloquear si tiene facturas unpaid | §3.8 | 1 hora | 🔲 Backend |
+| 7 | Fix borrado de work type → verificar variables con workTypeIds | §3.9 | 1 hora | 🔲 Backend |
+| 8 | 🆕 Fix creación de materiales (schema + frontend payload) | §8.1 | 2 horas | ✅ Hecho |
+| 9 | 🆕 Fix creación inline de work types (duplicados + input ancho) | §8.2 | 1 hora | ✅ Hecho |
+| 10 | 🆕 Fix filtros de /cuadrillas que no actualizan data | §8.3 | 1 hora | ✅ Hecho |
 
 ### 🟡 Alto (próximo sprint)
 
-| # | Mejora | Esfuerzo |
-|---|--------|----------|
-| 8 | Cloud Function agregada `getDashboardData` (elimina N+1) | 4 horas |
-| 9 | Snapshot `unitPrice` + `totalValue` en DispatchEntry | 3 horas |
-| 10 | Snapshot `m2Snapshot` en ProductionEntry | 2 horas |
-| 11 | Migración backfill de snapshots en entries existentes | 2 horas |
-| 12 | Separar store slices para `/dash` vs `/dash/produccion` | 3 horas |
-| 13 | Transactions en stock operations (dispatch create/delete, prod delete) | 3 horas |
-| 14 | Sistema de respaldo semanal (Cloud Function + Storage) | 6 horas |
-| 15 | Página `/dash/respaldos` (UI + descarga ZIP) | 4 horas |
-| 16 | Soft-delete en todas las entidades principales | 8 horas |
+| # | Mejora | Sección | Esfuerzo | Estado |
+|---|--------|---------|----------|--------|
+| 11 | Cloud Function agregada `getDashboardData` (elimina N+1) | §5 | 4 horas | 🔲 Backend |
+| 12 | Snapshot `unitPrice` + `totalValue` en DispatchEntry | §3.4 | 3 horas | 🔲 Backend |
+| 13 | Snapshot `m2Snapshot` en ProductionEntry | §3.5 | 2 horas | 🔲 Backend |
+| 14 | Migración backfill de snapshots en entries existentes | §4 | 2 horas | 🔲 Backend |
+| 15 | Separar store slices para `/dash` vs `/dash/produccion` | §1 | 3 horas | ✅ Hecho |
+| 16 | Transactions en stock operations (dispatch/prod) | §3.7 | 3 horas | 🔲 Backend |
+| 17 | Sistema de respaldo semanal (Cloud Function + Storage) | §6 | 6 horas | 🔲 Backend |
+| 18 | Página `/dash/respaldos` (UI + descarga ZIP) | §6 | 4 horas | 🔲 Backend + Frontend |
+| 19 | Soft-delete en todas las entidades principales | §3 | 8 horas | 🔲 Backend |
+| 20 | 🆕 Cloud Function bulk `bulkCreateVariables` | §7.1 | 3 horas | 🔲 Backend |
+| 21 | 🆕 Drawer tipología más ancho (30.5rem → 36rem) | §7.3 | 1 hora | ✅ Hecho |
+| 22 | 🆕 Cliente obligatorio al crear proyecto | §9.1 | 30 min | ✅ Hecho |
+| 23 | 🆕 Guía de despacho → Drawer con detalle componentes | §9.2 | 4 horas | ✅ Hecho |
+| 24 | 🆕 Rediseño pago cuadrilla por mes (no por proyecto) | §9.3 | 8 horas | ✅ Hecho |
+| 25 | 🆕 KPIs Ranking tooltips → portal (fix overflow) | §9.4 | 1 hora | ✅ Hecho |
+| 26 | 🆕 Resumen producción del día en Inicio | §9.5 | 3 horas | ✅ Hecho |
+| 27 | 🆕 Rediseño completo /cuadrillas (tabla + drawer detalle) | §8.4 | 6 horas | ✅ Hecho |
 
 ### 🟢 Mejora (backlog)
 
-| # | Mejora | Esfuerzo |
-|---|--------|----------|
-| 17 | Audit log (quién borró/editó qué) | 6 horas |
-| 18 | Price history con `effectiveFrom` dates | 6 horas |
-| 19 | Paginación server-side en entries | 4 horas |
-| 20 | React Query / SWR para cache + deduplicación | 8 horas |
-| 21 | `updatedBy` + `updatedAt` en todas las entidades | 2 horas |
-| 22 | Rate-limit de entries por usuario/hora | 2 horas |
-| 23 | Validación de fechas futuras en backend | 30 min |
-| 24 | Debounce + dedup en dispatch creation | 1 hora |
-| 25 | Alertas de anomalías (stock bajo, facturas vencidas, backup fallido) | 8 horas |
-| 26 | Idempotencia en cascada de borrado (state machine) | 4 horas |
+| # | Mejora | Sección | Esfuerzo | Estado |
+|---|--------|---------|----------|--------|
+| 28 | Audit log (quién borró/editó qué) | §10 | 6 horas | 🔲 Backend |
+| 29 | Price history con `effectiveFrom` dates | §4 | 6 horas | 🔲 Backend |
+| 30 | Paginación server-side en entries | §5 | 4 horas | 🔲 Backend |
+| 31 | React Query / SWR para cache + deduplicación | §5 | 8 horas | 🔲 Pendiente |
+| 32 | `updatedBy` + `updatedAt` en todas las entidades | §10.6 | 2 horas | 🔲 Backend |
+| 33 | Rate-limit de entries por usuario/hora | §10.2 | 2 horas | 🔲 Backend |
+| 34 | Validación de fechas futuras en backend | §10.3 | 30 min | 🔲 Backend |
+| 35 | Debounce + dedup en dispatch creation | §10.1 | 1 hora | ✅ Hecho |
+| 36 | Alertas de anomalías (stock bajo, facturas vencidas, backup fallido) | §10.4 | 8 horas | 🔲 Backend |
+| 37 | Idempotencia en cascada de borrado (state machine) | §10.5 | 4 horas | 🔲 Backend |
+| 38 | 🆕 Cloud Function `duplicateProduct` server-side | §7.2 | 2 horas | 🔲 Backend |
+| 39 | 🆕 Refactor facturación: extraer hooks + components (627→280 líneas) | §9.2 | 3 horas | ✅ Hecho |
+| 40 | 🆕 Refactor pagos: extraer hooks + components (531→290 líneas) | §9.3 | 3 horas | ✅ Hecho |
+| 41 | 🆕 Refactor despachos: extraer hooks + components (514→260 líneas) | §9.2 | 3 horas | ✅ Hecho |
+| 42 | 🆕 Refactor producción: extraer hooks + components (603→250 líneas) | §9.2 | 3 horas | ✅ Hecho |
+| 43 | 🆕 Eliminar CrewAnalytics.tsx huérfano (477 líneas) | §8.4 | 5 min | ✅ Hecho |
 
 ---
 
-## 9. Resumen de riesgos actuales
+## 12. Resumen de riesgos actuales
 
 ```
-╔══════════════════════════════════════════════════════════════════════╗
-║  RIESGO                    │  PROBABILIDAD  │  IMPACTO              ║
-╠══════════════════════════════════════════════════════════════════════╣
-║  Sitio congelado           │  Alta          │  UX inutilizable      ║
-║  Stock negativo (crew del) │  Media         │  Data corrupta         ║
-║  Stock negativo (race cond)│  Baja          │  Data corrupta         ║
-║  Precio retroactivo        │  Alta          │  KPIs incorrectos      ║
-║  Borrado sin undo          │  Media         │  Pérdida irreversible  ║
-║  Facturas huérfanas        │  Media         │  Reportes rotos        ║
-║  Proyecto borrado con $$   │  Baja          │  Pérdida financiera    ║
-║  Sin auditoría             │  Constante     │  No trazabilidad       ║
-║  Sin respaldos             │  Constante     │  Riesgo catastrófico   ║
-║  N+1 queries               │  Constante     │  Lentitud escalable    ║
-║  Entries duplicados (disp) │  Baja          │  Data inflada          ║
-║  Fechas futuras            │  Baja          │  Data inconsistente    ║
-╚══════════════════════════════════════════════════════════════════════╝
+╔═══════════════════════════════════════════════════════════════════════════╗
+║  RIESGO                          │  PROBABILIDAD  │  IMPACTO            ║
+╠═══════════════════════════════════════════════════════════════════════════╣
+║  Sitio congelado                 │  ✅ Resuelto   │  (stale closure fix)║
+║  Stock negativo (crew del)       │  Media         │  Data corrupta      ║
+║  Stock negativo (race cond)      │  Baja          │  Data corrupta      ║
+║  Precio retroactivo              │  Alta          │  KPIs incorrectos   ║
+║  Borrado sin undo                │  Media         │  Pérdida irrevers.  ║
+║  Facturas huérfanas              │  Media         │  Reportes rotos     ║
+║  Proyecto borrado con $$         │  Baja          │  Pérdida financiera ║
+║  Sin auditoría                   │  Constante     │  No trazabilidad    ║
+║  Sin respaldos                   │  Constante     │  Riesgo catastrófico║
+║  N+1 queries                     │  Constante     │  Lentitud escalable ║
+║  Entries duplicados (disp)       │  Baja          │  Data inflada       ║
+║  Fechas futuras                  │  Baja          │  Data inconsistente ║
+║  🆕 Materiales no se crean       │  ✅ Resuelto   │  (schema+payload)   ║
+║  🆕 Work types duplicados        │  ✅ Resuelto   │  (frontend check)   ║
+║  🆕 Filtros cuadrillas rotos     │  ✅ Resuelto   │  (filteredProd)     ║
+║  🆕 Tooltip cortado KPIs         │  ✅ Resuelto   │  (createPortal)     ║
+║  🆕 Pagos no escalan multi-proy  │  ✅ Resuelto   │  (crew+month model) ║
+║  🆕 Sin producción diaria Inicio │  ✅ Resuelto   │  (DailyProdSummary) ║
+║  🆕 Pages >500 líneas sin split  │  ✅ Resuelto   │  (hooks+components) ║
+╚═══════════════════════════════════════════════════════════════════════════╝
 ```
