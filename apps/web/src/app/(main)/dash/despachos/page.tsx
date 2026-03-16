@@ -35,12 +35,22 @@ import { IconDots, IconTruck } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { format, isAfter, parseISO, startOfWeek } from "date-fns";
 import { Loader2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 export default function DespachosPage() {
   const { entries, loading, fetchEntries, updateEntry, deleteEntry } = useDispatchStore();
   const { projects, fetchProjects } = useProjectStore();
   const { hasMock, mockData } = useMockData();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const guidesParam = searchParams.get("guides");
+  const guideFilter = useMemo(
+    () =>
+      guidesParam ? new Set(guidesParam.split(",").map((g) => decodeURIComponent(g.trim()))) : null,
+    [guidesParam]
+  );
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [projectFilter, setProjectFilter] = useState<string>("all");
@@ -143,11 +153,12 @@ export default function DespachosPage() {
   const clientFilteredEntries = useMemo(
     () =>
       effectiveEntries.filter((e) => {
+        if (guideFilter && (!e.guideNumber || !guideFilter.has(e.guideNumber))) return false;
         if (productFilter !== "all" && e.productId !== productFilter) return false;
         if (variableFilter !== "all" && e.variableId !== variableFilter) return false;
         return true;
       }),
-    [effectiveEntries, productFilter, variableFilter]
+    [effectiveEntries, productFilter, variableFilter, guideFilter]
   );
 
   const today = format(new Date(), "yyyy-MM-dd");
@@ -240,7 +251,7 @@ export default function DespachosPage() {
                     variant="ghost"
                     size="icon"
                     aria-label="Acciones"
-                    className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="size-7 cursor-pointer transition-opacity"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <IconDots className="size-4 text-gray-400" />
@@ -353,6 +364,21 @@ export default function DespachosPage() {
         </Button>
       </div>
 
+      {guideFilter && (
+        <div className="flex items-center gap-3 mb-4 bg-gris rounded-xl px-4 py-2.5">
+          <span className="text-sm font-medium text-gray-600">
+            Filtrando por guías: {[...guideFilter].join(", ")}
+          </span>
+          <button
+            type="button"
+            onClick={() => router.replace("/dash/despachos")}
+            className="text-xs font-medium text-gray-500 hover:text-gray-900 transition-colors cursor-pointer ml-auto"
+          >
+            Limpiar filtro
+          </button>
+        </div>
+      )}
+
       <TooltipProvider delayDuration={200}>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-1 mb-6">
           <KpiCard label="Hoy" value={kpis.todayTotal} tooltip="Componentes despachados hoy" />
@@ -426,6 +452,15 @@ export default function DespachosPage() {
             <DialogTitle className="text-lg font-medium">Editar despacho</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
+            {editEntry && (
+              <div className="bg-gris rounded-xl px-3 py-2">
+                <p className="text-xs font-medium text-gray-500">
+                  {effectiveProductMap[editEntry.productId] ?? "—"} /{" "}
+                  {effectiveVariableMap[editEntry.variableId] ?? "—"}
+                </p>
+                <p className="text-xs text-gray-400">{formatDateShort(editEntry.date)}</p>
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Cantidad</Label>
               <Input

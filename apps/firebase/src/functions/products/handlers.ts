@@ -151,6 +151,11 @@ export async function createVariable(
 
   const { projectId, productId, ...rest } = parsed.data;
 
+  // Strip null values (arrive as null when undefined is JSON-serialized)
+  const cleanRest = Object.fromEntries(
+    Object.entries(rest).filter(([, v]) => v !== null && v !== undefined)
+  );
+
   try {
     // FK validation: verify product exists under project
     const productDoc = await productsCollection(projectId).doc(productId).get();
@@ -159,13 +164,13 @@ export async function createVariable(
     }
 
     // Validate workTypeIds exist
-    if (rest.workTypeIds && rest.workTypeIds.length > 0) {
+    if (cleanRest.workTypeIds && (cleanRest.workTypeIds as string[]).length > 0) {
       const wtChecks = await Promise.all(
-        rest.workTypeIds.map((id: string) => db.collection("workTypes").doc(id).get())
+        (cleanRest.workTypeIds as string[]).map((id: string) => db.collection("workTypes").doc(id).get())
       );
       for (let i = 0; i < wtChecks.length; i++) {
         if (!wtChecks[i]?.exists) {
-          return { data: null, error: `Tipo de trabajo "${rest.workTypeIds[i]}" no encontrado` };
+          return { data: null, error: `Tipo de trabajo "${(cleanRest.workTypeIds as string[])[i]}" no encontrado` };
         }
       }
     }
@@ -173,7 +178,7 @@ export async function createVariable(
     const docRef = variablesCollection(projectId, productId).doc();
     const variable = {
       id: docRef.id,
-      ...rest,
+      ...cleanRest,
       createdAt: FieldValue.serverTimestamp(),
     };
 
@@ -225,7 +230,12 @@ export async function updateVariable(
     };
   }
 
-  const { projectId, productId, variableId, ...updates } = parsed.data;
+  const { projectId, productId, variableId, ...rawUpdates } = parsed.data;
+
+  // Strip null values (arrive as null when undefined is JSON-serialized)
+  const updates = Object.fromEntries(
+    Object.entries(rawUpdates).filter(([, v]) => v !== null && v !== undefined)
+  );
 
   try {
     const docRef = variablesCollection(projectId, productId).doc(variableId);
@@ -236,13 +246,13 @@ export async function updateVariable(
     }
 
     // Validate workTypeIds if being updated
-    if (updates.workTypeIds && updates.workTypeIds.length > 0) {
+    if (updates.workTypeIds && (updates.workTypeIds as string[]).length > 0) {
       const wtChecks = await Promise.all(
-        updates.workTypeIds.map((id: string) => db.collection("workTypes").doc(id).get())
+        (updates.workTypeIds as string[]).map((id: string) => db.collection("workTypes").doc(id).get())
       );
       for (let i = 0; i < wtChecks.length; i++) {
         if (!wtChecks[i]?.exists) {
-          return { data: null, error: `Tipo de trabajo "${updates.workTypeIds[i]}" no encontrado` };
+          return { data: null, error: `Tipo de trabajo "${(updates.workTypeIds as string[])[i]}" no encontrado` };
         }
       }
     }

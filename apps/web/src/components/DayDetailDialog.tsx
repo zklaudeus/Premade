@@ -2,23 +2,29 @@
 
 import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProductionStore } from "@/stores/production-store";
+import { useWorkTypeStore } from "@/stores/work-type-store";
 import type { DispatchEntry, ProductionEntry } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import { Input } from "@premade/ui/components/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@premade/ui/components/select";
+import {
   IconBuildingFactory2,
   IconCheck,
-  IconHammer,
   IconPlus,
   IconTrash,
-  IconTruck,
   IconTruckDelivery,
   IconX,
 } from "@tabler/icons-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Loader2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatedDialog } from "./AnimatedDialog";
 
 interface DayDetailDialogProps {
@@ -31,6 +37,7 @@ interface DayDetailDialogProps {
   productMap: Map<string, string>;
   variableMap: Map<string, string>;
   crewMap: Map<string, string>;
+  workTypeMap: Map<string, string>;
   onAddEntry: () => void;
   onEntriesChanged: () => void;
   originRect?: DOMRect | null;
@@ -50,6 +57,7 @@ export function DayDetailDialog({
   productMap,
   variableMap,
   crewMap,
+  workTypeMap,
   onAddEntry,
   onEntriesChanged,
   originRect,
@@ -123,6 +131,7 @@ export function DayDetailDialog({
                   productMap={productMap}
                   variableMap={variableMap}
                   crewMap={crewMap}
+                  workTypeMap={workTypeMap}
                   onChanged={onEntriesChanged}
                 />
               ))}
@@ -142,6 +151,7 @@ function EntryRow({
   productMap,
   variableMap,
   crewMap,
+  workTypeMap,
   onChanged,
 }: {
   item: EntryItem;
@@ -149,6 +159,7 @@ function EntryRow({
   productMap: Map<string, string>;
   variableMap: Map<string, string>;
   crewMap: Map<string, string>;
+  workTypeMap: Map<string, string>;
   onChanged: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -169,9 +180,9 @@ function EntryRow({
         className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer text-left"
       >
         {isProd ? (
-          <IconHammer className="size-4 text-blue-500 shrink-0" />
+          <IconBuildingFactory2 className="size-4 text-purple-500 shrink-0" strokeWidth={1.8} />
         ) : (
-          <IconTruck className="size-4 text-amber-500 shrink-0" />
+          <IconTruckDelivery className="size-4 text-sky-500 shrink-0" strokeWidth={1.8} />
         )}
         <span className="text-sm font-medium text-gray-600 truncate flex-1">{variableName}</span>
         <span className="text-sm font-medium tabular-nums">{entry.quantity}</span>
@@ -185,6 +196,7 @@ function EntryRow({
           productName={productName}
           variableName={variableName}
           crewName={crewName}
+          workTypeMap={workTypeMap}
           onChanged={onChanged}
           onCollapse={() => setExpanded(false)}
         />
@@ -201,6 +213,7 @@ function ExpandedDetail({
   productName,
   variableName,
   crewName,
+  workTypeMap,
   onChanged,
   onCollapse,
 }: {
@@ -209,36 +222,50 @@ function ExpandedDetail({
   productName: string;
   variableName: string;
   crewName: string | null;
+  workTypeMap: Map<string, string>;
   onChanged: () => void;
   onCollapse: () => void;
 }) {
   const { updateEntry: updateProd, deleteEntry: deleteProd } = useProductionStore();
   const { updateEntry: updateDisp, deleteEntry: deleteDisp } = useDispatchStore();
+  const { workTypes, fetchWorkTypes } = useWorkTypeStore();
 
   const isProd = item.kind === "production";
   const entry = item.entry;
-
+  const prodEntry = isProd ? (entry as ProductionEntry) : null;
   const dispEntry = !isProd ? (entry as DispatchEntry) : null;
+
+  const workTypeName = prodEntry ? (workTypeMap.get(prodEntry.workTypeId) ?? "—") : null;
 
   const [editing, setEditing] = useState(false);
   const [editQty, setEditQty] = useState(String(entry.quantity));
+  const [editWorkTypeId, setEditWorkTypeId] = useState(prodEntry?.workTypeId ?? "");
   const [editGuideNumber, setEditGuideNumber] = useState(dispEntry?.guideNumber ?? "");
-  const [editInvoiced, setEditInvoiced] = useState(dispEntry?.invoiced ?? false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (editing && isProd && workTypes.length === 0) fetchWorkTypes();
+  }, [editing, isProd, workTypes.length, fetchWorkTypes]);
 
   async function handleSave() {
     const qty = Number.parseInt(editQty, 10);
     if (!qty || qty <= 0) return;
 
     setIsSubmitting(true);
-    const success = isProd
-      ? await updateProd(entry.id, { quantity: qty })
-      : await updateDisp(entry.id, {
-          quantity: qty,
-          guideNumber: editGuideNumber || undefined,
-          invoiced: editInvoiced,
-        });
+    let success: boolean;
+    if (isProd) {
+      const updates: { quantity: number; workTypeId?: string } = { quantity: qty };
+      if (editWorkTypeId && editWorkTypeId !== prodEntry?.workTypeId) {
+        updates.workTypeId = editWorkTypeId;
+      }
+      success = await updateProd(entry.id, updates);
+    } else {
+      success = await updateDisp(entry.id, {
+        quantity: qty,
+        guideNumber: editGuideNumber || undefined,
+      });
+    }
     setIsSubmitting(false);
 
     if (success) {
@@ -280,6 +307,12 @@ function ExpandedDetail({
             <p className="font-medium text-gray-900 truncate">{crewName}</p>
           </div>
         )}
+        {workTypeName && (
+          <div>
+            <span className="font-medium text-gray-500">Tipo trabajo</span>
+            <p className="font-medium text-gray-900 truncate">{workTypeName}</p>
+          </div>
+        )}
         {!isProd && (item.entry as DispatchEntry).dispatchMode && (
           <div>
             <span className="font-medium text-gray-500">Modo</span>
@@ -304,23 +337,25 @@ function ExpandedDetail({
             <p className="font-medium text-gray-900">{dispEntry.guideNumber || "—"}</p>
           </div>
         )}
-        {dispEntry && (
-          <div>
-            <span className="font-medium text-gray-500">Facturado</span>
-            <p className="font-medium text-gray-900">
-              <span
-                className={`text-xs font-medium px-2 py-0.5 rounded-full ${dispEntry.invoiced ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-500"}`}
-              >
-                {dispEntry.invoiced ? "Sí" : "No"}
-              </span>
-            </p>
-          </div>
-        )}
       </div>
 
-      {/* Quantity edit + dispatch fields */}
+      {/* Edit mode */}
       {editing ? (
         <div className="space-y-2">
+          {isProd && workTypes.length > 0 && (
+            <Select value={editWorkTypeId} onValueChange={setEditWorkTypeId}>
+              <SelectTrigger variant="gris" className="h-8 text-xs">
+                <SelectValue placeholder="Tipo de trabajo" />
+              </SelectTrigger>
+              <SelectContent>
+                {workTypes.map((wt) => (
+                  <SelectItem key={wt.id} value={wt.id}>
+                    {wt.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <div className="flex items-center gap-2">
             <Input
               variant="gris"
@@ -353,32 +388,21 @@ function ExpandedDetail({
               onClick={() => {
                 setEditing(false);
                 setEditQty(String(entry.quantity));
+                setEditWorkTypeId(prodEntry?.workTypeId ?? "");
                 setEditGuideNumber(dispEntry?.guideNumber ?? "");
-                setEditInvoiced(dispEntry?.invoiced ?? false);
               }}
             >
               <IconX className="size-3.5 text-gray-400" />
             </Button>
           </div>
           {dispEntry && (
-            <div className="flex items-center gap-3">
-              <Input
-                variant="gris"
-                placeholder="N° Guía"
-                value={editGuideNumber}
-                onChange={(e) => setEditGuideNumber(e.target.value)}
-                className="w-32 text-sm"
-              />
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={editInvoiced}
-                  onChange={(e) => setEditInvoiced(e.target.checked)}
-                  className="size-3.5 rounded border-gray-300 accent-black cursor-pointer"
-                />
-                <span className="text-xs font-medium text-gray-600">Facturado</span>
-              </label>
-            </div>
+            <Input
+              variant="gris"
+              placeholder="N° Guía"
+              value={editGuideNumber}
+              onChange={(e) => setEditGuideNumber(e.target.value)}
+              className="w-32 text-sm"
+            />
           )}
         </div>
       ) : (
@@ -389,7 +413,7 @@ function ExpandedDetail({
             className="h-7 text-xs font-medium cursor-pointer"
             onClick={() => setEditing(true)}
           >
-            Editar cantidad
+            Editar
           </Button>
           {confirmDelete ? (
             <div className="flex items-center gap-1 ml-auto">

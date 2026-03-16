@@ -11,9 +11,11 @@ import {
 const COLLECTION = "invoices";
 
 const VALID_STATUS_TRANSITIONS: Record<string, string[]> = {
-  draft: ["sent", "paid"],
-  sent: ["paid", "draft"],
-  paid: [],
+  unpaid: ["paid"],
+  paid: ["unpaid"],
+  // Legacy statuses — allow transitioning out
+  draft: ["paid", "unpaid"],
+  sent: ["paid", "unpaid"],
 };
 
 export async function createInvoice(
@@ -25,7 +27,7 @@ export async function createInvoice(
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
-  const { projectId, invoiceNumber, date, clientName, dispatchEntryIds, taxRate, notes } =
+  const { projectId, invoiceNumber, date, clientName, dispatchEntryIds, taxRate, notes, paid } =
     parsed.data;
 
   try {
@@ -117,7 +119,7 @@ export async function createInvoice(
       taxRate,
       taxAmount,
       total,
-      status: "draft",
+      status: paid ? "paid" : "unpaid",
       notes: notes ?? "",
       guideNumbers: [...guideNumbers],
       createdBy: userId,

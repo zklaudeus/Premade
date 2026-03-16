@@ -27,7 +27,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import type { PaginationState } from "@tanstack/react-table";
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 
 // ─── Pre-create row models outside component (avoid infinite re-renders) ──
 const coreRM = getCoreRowModel();
@@ -63,6 +63,8 @@ export interface DataTableProps<T> {
   filters?: FilterDef[];
   /** Custom global filter function for searching resolved values */
   globalFilterFn?: FilterFn<T>;
+  /** Render expandable content below a row */
+  renderSubRow?: (row: T) => React.ReactNode;
 }
 
 // ─── Component ──────────────────────────────────────────────
@@ -82,6 +84,7 @@ export function DataTable<T>({
   defaultSorting = [],
   filters,
   globalFilterFn,
+  renderSubRow,
 }: DataTableProps<T>) {
   const [period, setPeriod] = useState<AnalyticsPeriod>("all");
   const [globalFilter, setGlobalFilter] = useState("");
@@ -176,19 +179,30 @@ export function DataTable<T>({
               ))}
             </TableHeader>
             <TableBody>
-              {table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  className={`group bg-white hover:bg-gray-100/50 transition-colors ${onRowClick ? "cursor-pointer" : ""}`}
-                  onClick={onRowClick ? () => onRowClick(row.original) : undefined}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="py-3 font-medium">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
+              {table.getRowModel().rows.map((row) => {
+                const subRowContent = renderSubRow ? renderSubRow(row.original) : null;
+                return (
+                  <React.Fragment key={row.id}>
+                    <TableRow
+                      className={`group bg-white hover:bg-gray-100/50 transition-colors ${onRowClick ? "cursor-pointer" : ""}`}
+                      onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                    >
+                      {row.getVisibleCells().map((cell) => (
+                        <TableCell key={cell.id} className="py-3 font-medium">
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                    {subRowContent && (
+                      <TableRow className="bg-transparent hover:bg-transparent">
+                        <TableCell colSpan={row.getVisibleCells().length} className="p-0">
+                          {subRowContent}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </React.Fragment>
+                );
+              })}
             </TableBody>
           </Table>
 

@@ -246,7 +246,7 @@ export default function ProductDetailPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="size-7 cursor-pointer transition-opacity"
                           aria-label="Acciones"
                         >
                           <IconDots className="size-4 text-gray-400" />
@@ -332,7 +332,7 @@ export default function ProductDetailPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="size-7 cursor-pointer transition-opacity"
                           aria-label="Acciones"
                         >
                           <IconDots className="size-4 text-gray-400" />

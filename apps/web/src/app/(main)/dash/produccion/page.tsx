@@ -12,6 +12,7 @@ import { useCrewStore } from "@/stores/crew-store";
 import { useMockData } from "@/stores/mock-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
+import { useWorkTypeStore } from "@/stores/work-type-store";
 import type { ProductionEntry } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import {
@@ -30,6 +31,13 @@ import {
 } from "@premade/ui/components/dropdown-menu";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@premade/ui/components/select";
 import { TooltipProvider } from "@premade/ui/components/tooltip";
 import { IconDots, IconHammer } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -42,6 +50,7 @@ export default function ProduccionPage() {
   const { entries, loading, fetchEntries, updateEntry, deleteEntry } = useProductionStore();
   const { projects, fetchProjects } = useProjectStore();
   const { crews, fetchCrews } = useCrewStore();
+  const { workTypes, fetchWorkTypes } = useWorkTypeStore();
   const { hasMock, mockData } = useMockData();
   const searchParams = useSearchParams();
 
@@ -49,10 +58,13 @@ export default function ProduccionPage() {
   const [projectFilter, setProjectFilter] = useState<string>("all");
   const [productFilter, setProductFilter] = useState<string>("all");
   const [variableFilter, setVariableFilter] = useState<string>("all");
+  const [workTypeFilter, setWorkTypeFilter] = useState<string>("all");
   const [crewFilter, setCrewFilter] = useState<string>(searchParams.get("crew") ?? "all");
 
   const [editEntry, setEditEntry] = useState<ProductionEntry | null>(null);
   const [editQty, setEditQty] = useState("");
+  const [editWorkTypeId, setEditWorkTypeId] = useState("");
+  const [editCrewId, setEditCrewId] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const [editSubmitting, setEditSubmitting] = useState(false);
 
@@ -62,7 +74,14 @@ export default function ProduccionPage() {
   useEffect(() => {
     fetchProjects();
     fetchCrews();
-  }, [fetchProjects, fetchCrews]);
+    fetchWorkTypes();
+  }, [fetchProjects, fetchCrews, fetchWorkTypes]);
+
+  const workTypeMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const wt of workTypes) map[wt.id] = wt.name;
+    return map;
+  }, [workTypes]);
 
   useEffect(() => {
     const filters: Record<string, string> = {};
@@ -124,35 +143,83 @@ export default function ProduccionPage() {
     setProjectFilter(value);
     setProductFilter("all");
     setVariableFilter("all");
+    setWorkTypeFilter("all");
   }
 
   function handleProductFilterChange(value: string) {
     setProductFilter(value);
     setVariableFilter("all");
+    setWorkTypeFilter("all");
   }
 
-  const productOptions = useMemo(() => {
-    const ids = new Set<string>();
-    for (const e of effectiveEntries) {
-      if (projectFilter !== "all" && e.projectId !== projectFilter) continue;
-      ids.add(e.productId);
-    }
-    return [...ids]
-      .map((id) => ({ id, label: effectiveProductMap[id] ?? id }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [effectiveEntries, projectFilter, effectiveProductMap]);
+  function handleVariableFilterChange(value: string) {
+    setVariableFilter(value);
+    setWorkTypeFilter("all");
+  }
 
-  const variableOptions = useMemo(() => {
-    const ids = new Set<string>();
+  // ── 3-level tree: Product → Variable → WorkType ──
+  const typologyTreeOptions = useMemo(() => {
+    const prodToVars: Record<string, Set<string>> = {};
+    const pvToWt: Record<string, Set<string>> = {};
+
     for (const e of effectiveEntries) {
       if (projectFilter !== "all" && e.projectId !== projectFilter) continue;
-      if (productFilter !== "all" && e.productId !== productFilter) continue;
-      ids.add(e.variableId);
+      if (crewFilter !== "all" && e.crewId !== crewFilter) continue;
+
+      if (!prodToVars[e.productId]) prodToVars[e.productId] = new Set();
+      prodToVars[e.productId]!.add(e.variableId);
+
+      const pvKey = `${e.productId}:${e.variableId}`;
+      if (!pvToWt[pvKey]) pvToWt[pvKey] = new Set();
+      pvToWt[pvKey]!.add(e.workTypeId);
     }
+
+    return Object.entries(prodToVars)
+      .map(([prodId, varIds]) => ({
+        id: prodId,
+        label: effectiveProductMap[prodId] ?? prodId,
+        children: {
+          filterKey: "variable",
+          options: [...varIds]
+            .map((varId) => ({
+              id: varId,
+              label: effectiveVariableMap[varId] ?? varId,
+              children: {
+                filterKey: "workType",
+                options: [...(pvToWt[`${prodId}:${varId}`] ?? [])]
+                  .map((wtId) => ({ id: wtId, label: workTypeMap[wtId] ?? wtId }))
+                  .sort((a, b) => a.label.localeCompare(b.label)),
+              },
+            }))
+            .sort((a, b) => a.label.localeCompare(b.label)),
+        },
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [
+    effectiveEntries,
+    projectFilter,
+    crewFilter,
+    effectiveProductMap,
+    effectiveVariableMap,
+    workTypeMap,
+  ]);
+
+  // Options for hidden filters (used only for tag display)
+  const allVariableOptions = useMemo(() => {
+    const ids = new Set<string>();
+    for (const e of effectiveEntries) ids.add(e.variableId);
     return [...ids]
       .map((id) => ({ id, label: effectiveVariableMap[id] ?? id }))
       .sort((a, b) => a.label.localeCompare(b.label));
-  }, [effectiveEntries, projectFilter, productFilter, effectiveVariableMap]);
+  }, [effectiveEntries, effectiveVariableMap]);
+
+  const allWorkTypeOptions = useMemo(() => {
+    const ids = new Set<string>();
+    for (const e of effectiveEntries) ids.add(e.workTypeId);
+    return [...ids]
+      .map((id) => ({ id, label: workTypeMap[id] ?? id }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [effectiveEntries, workTypeMap]);
 
   const crewOptions = useMemo(
     () =>
@@ -167,10 +234,11 @@ export default function ProduccionPage() {
       effectiveEntries.filter((e) => {
         if (productFilter !== "all" && e.productId !== productFilter) return false;
         if (variableFilter !== "all" && e.variableId !== variableFilter) return false;
+        if (workTypeFilter !== "all" && e.workTypeId !== workTypeFilter) return false;
         if (crewFilter !== "all" && e.crewId !== crewFilter) return false;
         return true;
       }),
-    [effectiveEntries, productFilter, variableFilter, crewFilter]
+    [effectiveEntries, productFilter, variableFilter, workTypeFilter, crewFilter]
   );
 
   const today = format(new Date(), "yyyy-MM-dd");
@@ -229,14 +297,14 @@ export default function ProduccionPage() {
           </span>
         ),
       },
-      { accessorKey: "quantity", header: "Cantidad" },
       {
-        accessorKey: "notes",
-        header: "Notas",
+        accessorKey: "workTypeId",
+        header: "Tipo trabajo",
         cell: ({ row }) => (
-          <span className="text-gray-500 font-medium">{row.original.notes || "—"}</span>
+          <span className="text-gray-600">{workTypeMap[row.original.workTypeId] ?? "—"}</span>
         ),
       },
+      { accessorKey: "quantity", header: "Cantidad" },
       {
         id: "actions",
         header: "",
@@ -250,7 +318,7 @@ export default function ProduccionPage() {
                     variant="ghost"
                     size="icon"
                     aria-label="Acciones"
-                    className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="size-7 cursor-pointer transition-opacity"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <IconDots className="size-4 text-gray-400" />
@@ -263,6 +331,8 @@ export default function ProduccionPage() {
                       e.stopPropagation();
                       setEditEntry(entry);
                       setEditQty(String(entry.quantity));
+                      setEditWorkTypeId(entry.workTypeId ?? "");
+                      setEditCrewId(entry.crewId ?? "");
                       setEditNotes(entry.notes ?? "");
                     }}
                   >
@@ -286,7 +356,7 @@ export default function ProduccionPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap]
+    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap, workTypeMap]
   );
 
   const searchFilterFn = useCallback(
@@ -299,11 +369,11 @@ export default function ProduccionPage() {
         crewMap[e.crewId] ?? e.crewId,
         effectiveProductMap[e.productId] ?? e.productId,
         effectiveVariableMap[e.variableId] ?? e.variableId,
+        workTypeMap[e.workTypeId] ?? "",
         String(e.quantity),
-        e.notes ?? "",
       ].some((f) => f.toLowerCase().includes(q));
     },
-    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap]
+    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap, workTypeMap]
   );
 
   async function handleEditSave() {
@@ -311,7 +381,14 @@ export default function ProduccionPage() {
     const qty = Number.parseInt(editQty, 10);
     if (Number.isNaN(qty) || qty <= 0) return;
     setEditSubmitting(true);
-    const success = await updateEntry(editEntry.id, { quantity: qty, notes: editNotes });
+    const updates: { quantity: number; workTypeId?: string; crewId?: string; notes?: string } = {
+      quantity: qty,
+      notes: editNotes,
+    };
+    if (editWorkTypeId && editWorkTypeId !== editEntry.workTypeId)
+      updates.workTypeId = editWorkTypeId;
+    if (editCrewId && editCrewId !== editEntry.crewId) updates.crewId = editCrewId;
+    const success = await updateEntry(editEntry.id, updates);
     setEditSubmitting(false);
     if (success) {
       setEditEntry(null);
@@ -398,15 +475,25 @@ export default function ProduccionPage() {
               onChange: handleProductFilterChange,
               placeholder: "Tipología",
               allLabel: "Todas las tipologías",
-              options: productOptions,
+              options: typologyTreeOptions,
             },
             {
               key: "variable",
               value: variableFilter,
-              onChange: setVariableFilter,
+              onChange: handleVariableFilterChange,
               placeholder: "Componente",
               allLabel: "Todos los componentes",
-              options: variableOptions,
+              options: allVariableOptions,
+              hidden: true,
+            },
+            {
+              key: "workType",
+              value: workTypeFilter,
+              onChange: setWorkTypeFilter,
+              placeholder: "Tipo trabajo",
+              allLabel: "Todos los tipos",
+              options: allWorkTypeOptions,
+              hidden: true,
             },
             {
               key: "crew",
@@ -430,9 +517,48 @@ export default function ProduccionPage() {
       <Dialog open={!!editEntry} onOpenChange={(o) => !o && setEditEntry(null)}>
         <DialogContent className="max-w-[24rem]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-medium">Editar registro</DialogTitle>
+            <DialogTitle className="text-lg font-medium">Editar producción</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
+            {editEntry && (
+              <div className="bg-gris rounded-xl px-3 py-2">
+                <p className="text-xs font-medium text-gray-500">
+                  {effectiveProductMap[editEntry.productId] ?? "—"} /{" "}
+                  {effectiveVariableMap[editEntry.variableId] ?? "—"}
+                </p>
+                <p className="text-xs text-gray-400">{formatDateShort(editEntry.date)}</p>
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-gray-600">Tipo de trabajo</Label>
+              <Select value={editWorkTypeId} onValueChange={setEditWorkTypeId}>
+                <SelectTrigger variant="gris">
+                  <SelectValue placeholder="Tipo de trabajo" />
+                </SelectTrigger>
+                <SelectContent>
+                  {workTypes.map((wt) => (
+                    <SelectItem key={wt.id} value={wt.id}>
+                      {wt.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
+              <Select value={editCrewId} onValueChange={setEditCrewId}>
+                <SelectTrigger variant="gris">
+                  <SelectValue placeholder="Cuadrilla" />
+                </SelectTrigger>
+                <SelectContent>
+                  {crews.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Cantidad</Label>
               <Input

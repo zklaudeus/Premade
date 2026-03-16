@@ -760,6 +760,7 @@ export function EntryWizardDialog({
                                   className="w-20 text-center shrink-0"
                                 />
                               </div>
+                              
                             ))}
                           </div>
                         )}

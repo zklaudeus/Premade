@@ -131,7 +131,7 @@ export function WorkTypesTab({
                         variant="ghost"
                         size="icon"
                         aria-label="Acciones de tipo de trabajo"
-                        className="size-7 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                        className="size-7 cursor-pointer transition-opacity"
                       >
                         <IconDots className="size-4 text-gray-400" />
                       </Button>

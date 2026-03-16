@@ -15,6 +15,8 @@ import useMeasure from "react-use-measure";
 export interface FilterOption {
   id: string;
   label: string;
+  /** Nested sub-options — creates drill-down navigation */
+  children?: { filterKey: string; options: FilterOption[] };
 }
 
 export interface FilterDef {
@@ -25,6 +27,8 @@ export interface FilterDef {
   placeholder: string;
   allLabel: string;
   options: FilterOption[];
+  /** If true, this filter is hidden from root menu (still used for tags) */
+  hidden?: boolean;
 }
 
 interface MenuNode {
@@ -32,11 +36,24 @@ interface MenuNode {
   label: string;
   filterKey?: string;
   children?: MenuNode[];
+  /** If true, selecting this item ALSO navigates to children */
+  drillable?: boolean;
 }
 
 // ─── Transition ─────────────────────────────────────────────
 
 const TRANSITION = { type: "tween" as const, duration: 0.18, ease: "easeInOut" as const };
+
+function buildMenuNode(opt: FilterOption, filterKey: string): MenuNode {
+  const node: MenuNode = { id: opt.id, label: opt.label, filterKey };
+  if (opt.children && opt.children.options.length > 0) {
+    node.drillable = true;
+    node.children = opt.children.options.map((child) =>
+      buildMenuNode(child, opt.children!.filterKey)
+    );
+  }
+  return node;
+}
 
 // ─── Component ──────────────────────────────────────────────
 
@@ -48,19 +65,17 @@ export function FilterDropdown({ filters }: { filters: FilterDef[] }) {
   const [contentRef, contentBounds] = useMeasure();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Build root menu from filters
+  // Build root menu from filters (skip hidden)
   const rootMenu = useMemo<MenuNode[]>(
     () =>
-      filters.map((f) => ({
-        id: f.key,
-        label: f.placeholder,
-        filterKey: f.key,
-        children: f.options.map((opt) => ({
-          id: opt.id,
-          label: opt.label,
+      filters
+        .filter((f) => !f.hidden)
+        .map((f) => ({
+          id: f.key,
+          label: f.placeholder,
           filterKey: f.key,
+          children: f.options.map((opt) => buildMenuNode(opt, f.key)),
         })),
-      })),
     [filters]
   );
 
@@ -113,16 +128,18 @@ export function FilterDropdown({ filters }: { filters: FilterDef[] }) {
   const handleItemClick = useCallback(
     (item: MenuNode) => {
       if (item.children && item.children.length > 0) {
-        // Navigate into submenu
+        // Drillable items set their filter AND navigate deeper
+        if (item.drillable && item.filterKey) {
+          const filterDef = filters.find((f) => f.key === item.filterKey);
+          if (filterDef) filterDef.onChange(item.id);
+        }
         setDirection(1);
         setNavStack((prev) => [...prev, item.children as MenuNode[]]);
         setTitleStack((prev) => [...prev, item.label]);
       } else if (item.filterKey) {
-        // Leaf item = select filter value
+        // Leaf item = select filter value and close
         const filterDef = filters.find((f) => f.key === item.filterKey);
-        if (filterDef) {
-          filterDef.onChange(item.id);
-        }
+        if (filterDef) filterDef.onChange(item.id);
         setOpen(false);
       }
     },
@@ -205,8 +222,11 @@ export function FilterDropdown({ filters }: { filters: FilterDef[] }) {
                           const hasChildren = item.children && item.children.length > 0;
                           // Highlight if this category has an active filter
                           const isActive =
-                            depth === 1 &&
-                            filters.some((f) => f.key === item.filterKey && f.value !== "all");
+                            (depth === 1 &&
+                              filters.some((f) => f.key === item.filterKey && f.value !== "all")) ||
+                            (depth > 1 &&
+                              !!item.filterKey &&
+                              filters.some((f) => f.key === item.filterKey && f.value === item.id));
                           return (
                             <button
                               key={item.id}

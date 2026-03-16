@@ -10,6 +10,7 @@ export const createInvoiceSchema = z.object({
   dispatchEntryIds: z.array(z.string().min(1)).min(1),
   taxRate: z.number().min(0).max(100).optional().default(19),
   notes: z.string().optional(),
+  paid: z.boolean().optional().default(false),
 });
 
 export const getInvoicesSchema = z.object({
@@ -18,7 +19,7 @@ export const getInvoicesSchema = z.object({
 
 export const updateInvoiceStatusSchema = z.object({
   invoiceId: z.string().min(1),
-  status: z.enum(["draft", "sent", "paid"]),
+  status: z.enum(["paid", "unpaid"]),
 });
 
 export const deleteInvoiceSchema = z.object({

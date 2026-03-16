@@ -29,6 +29,7 @@ import {
 } from "@premade/ui/components/dropdown-menu";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
+import { Switch } from "@premade/ui/components/switch";
 import {
   Table,
   TableBody,
@@ -38,24 +39,37 @@ import {
   TableRow,
 } from "@premade/ui/components/table";
 import { TooltipProvider } from "@premade/ui/components/tooltip";
-import { IconDots, IconFileInvoice, IconPlus } from "@tabler/icons-react";
+import {
+  IconChevronDown,
+  IconChevronRight,
+  IconDots,
+  IconFileInvoice,
+  IconPlus,
+} from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 const STATUS_CONFIG: Record<InvoiceStatus, { label: string; className: string }> = {
-  draft: { label: "Borrador", className: "bg-gray-50 text-gray-700 border-gray-200" },
-  sent: { label: "Enviada", className: "bg-blue-50 text-blue-700 border-blue-200" },
   paid: { label: "Pagada", className: "bg-green-50 text-green-700 border-green-200" },
+  unpaid: { label: "Pendiente", className: "bg-gray-50 text-gray-700 border-gray-200" },
 };
+
+/** Normalize legacy statuses (draft/sent) to the new model */
+function resolveStatus(status: string): InvoiceStatus {
+  if (status === "paid") return "paid";
+  return "unpaid";
+}
 
 export default function FacturacionPage() {
   const { invoices, loading, fetchInvoices, createInvoice, updateStatus, deleteInvoice } =
     useInvoiceStore();
   const { projects, fetchProjects } = useProjectStore();
   const { entries: dispatchEntries, fetchEntries: fetchDispatch } = useDispatchStore();
+  const router = useRouter();
 
   const [projectFilter, setProjectFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -63,8 +77,10 @@ export default function FacturacionPage() {
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [formNumber, setFormNumber] = useState("");
+  const [formPaid, setFormPaid] = useState(false);
   const [selectedGuides, setSelectedGuides] = useState<Set<string>>(new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [expandedInvoiceId, setExpandedInvoiceId] = useState<string | null>(null);
   const [variableMap, setVariableMap] = useState<Record<string, { name: string; price: number }>>(
     {}
   );
@@ -178,11 +194,13 @@ export default function FacturacionPage() {
       date: format(new Date(), "yyyy-MM-dd"),
       clientName: proj?.client ?? proj?.name ?? "",
       dispatchEntryIds: entryIds,
+      paid: formPaid,
     });
     setIsSubmitting(false);
     if (success) {
       setCreateOpen(false);
       setFormNumber("");
+      setFormPaid(false);
       setSelectedGuides(new Set());
       fetchDispatch();
     }
@@ -200,7 +218,7 @@ export default function FacturacionPage() {
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
       if (projectFilter !== "all" && inv.projectId !== projectFilter) return false;
-      if (statusFilter !== "all" && inv.status !== statusFilter) return false;
+      if (statusFilter !== "all" && resolveStatus(inv.status) !== statusFilter) return false;
       return true;
     });
   }, [invoices, projectFilter, statusFilter]);
@@ -211,7 +229,7 @@ export default function FacturacionPage() {
     let pending = 0;
     for (const inv of filteredInvoices) {
       total += inv.total;
-      if (inv.status === "paid") paid += inv.total;
+      if (resolveStatus(inv.status) === "paid") paid += inv.total;
       else pending += inv.total;
     }
     return { total, paid, pending, count: filteredInvoices.length };
@@ -220,6 +238,33 @@ export default function FacturacionPage() {
   // ── Columns ──
   const columns = useMemo<ColumnDef<Invoice, unknown>[]>(
     () => [
+      {
+        id: "expand",
+        header: "",
+        cell: ({ row }) => {
+          const inv = row.original;
+          const isExpanded = expandedInvoiceId === inv.id;
+          const hasGuides = inv.guideNumbers && inv.guideNumbers.length > 0;
+          if (!hasGuides) return null;
+          return (
+            <button
+              type="button"
+              className="cursor-pointer p-0.5 rounded hover:bg-gray-100 transition-colors"
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpandedInvoiceId(isExpanded ? null : inv.id);
+              }}
+            >
+              {isExpanded ? (
+                <IconChevronDown className="size-4 text-gray-400" />
+              ) : (
+                <IconChevronRight className="size-4 text-gray-400" />
+              )}
+            </button>
+          );
+        },
+        enableSorting: false,
+      },
       {
         accessorKey: "invoiceNumber",
         header: "N° Factura",
@@ -245,7 +290,8 @@ export default function FacturacionPage() {
         accessorKey: "status",
         header: "Estado",
         cell: ({ row }) => {
-          const cfg = STATUS_CONFIG[row.original.status];
+          const st = resolveStatus(row.original.status);
+          const cfg = STATUS_CONFIG[st];
           return <Badge className={cfg.className}>{cfg.label}</Badge>;
         },
       },
@@ -254,6 +300,7 @@ export default function FacturacionPage() {
         header: "",
         cell: ({ row }) => {
           const inv = row.original;
+          const st = resolveStatus(inv.status);
           return (
             <div className="text-right">
               <DropdownMenu>
@@ -262,37 +309,29 @@ export default function FacturacionPage() {
                     variant="ghost"
                     size="icon"
                     aria-label="Acciones"
-                    className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="size-7 cursor-pointer transition-opacity"
+                    onClick={(e) => e.stopPropagation()}
                   >
                     <IconDots className="size-4 text-gray-400" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  {inv.status === "draft" && (
-                    <DropdownMenuItem
-                      className="cursor-pointer"
-                      onClick={() => updateStatus(inv.id, "sent")}
-                    >
-                      Marcar como enviada
-                    </DropdownMenuItem>
-                  )}
-                  {inv.status !== "paid" && (
+                  {st === "unpaid" ? (
                     <DropdownMenuItem
                       className="cursor-pointer"
                       onClick={() => updateStatus(inv.id, "paid")}
                     >
                       Marcar como pagada
                     </DropdownMenuItem>
-                  )}
-                  {inv.status === "sent" && (
+                  ) : (
                     <DropdownMenuItem
                       className="cursor-pointer"
-                      onClick={() => updateStatus(inv.id, "draft")}
+                      onClick={() => updateStatus(inv.id, "unpaid")}
                     >
-                      Revertir a borrador
+                      Marcar como pendiente
                     </DropdownMenuItem>
                   )}
-                  {inv.status !== "paid" && (
+                  {st === "unpaid" && (
                     <>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
@@ -311,7 +350,7 @@ export default function FacturacionPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, updateStatus]
+    [projectMap, updateStatus, expandedInvoiceId]
   );
 
   if (loading && invoices.length === 0) return <PageSkeleton showTitle showAction kpiCount={4} />;
@@ -384,6 +423,30 @@ export default function FacturacionPage() {
             },
           ] satisfies FilterDef[]
         }
+        renderSubRow={(invoice: Invoice) => {
+          if (expandedInvoiceId !== invoice.id) return null;
+          const guides = invoice.guideNumbers ?? [];
+          if (guides.length === 0) return null;
+          return (
+            <div className="px-4 py-3 bg-gray-50/80 border-t border-gray-100">
+              <p className="text-xs font-medium text-gray-500 mb-2">
+                Guías de despacho ({guides.length})
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {guides.map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => router.push(`/dash/despachos?guides=${encodeURIComponent(g)}`)}
+                    className="text-sm font-medium bg-white border border-gray-200 rounded-lg px-3 py-1.5 hover:bg-gray-100 transition-colors cursor-pointer"
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        }}
       />
 
       {/* Create Invoice Dialog */}
@@ -393,6 +456,7 @@ export default function FacturacionPage() {
           setCreateOpen(o);
           if (!o) {
             setFormNumber("");
+            setFormPaid(false);
             setSelectedGuides(new Set());
           }
         }}
@@ -402,14 +466,30 @@ export default function FacturacionPage() {
             <DialogTitle className="text-lg font-medium">Crear factura</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">N° Factura</Label>
-              <Input
-                variant="gris"
-                placeholder="Ej: F-001"
-                value={formNumber}
-                onChange={(e) => setFormNumber(e.target.value)}
-              />
+            <div className="flex items-center gap-4">
+              <div className="flex-1 space-y-1.5">
+                <Label className="text-xs font-medium text-gray-600">N° Factura</Label>
+                <Input
+                  variant="gris"
+                  placeholder="Ej: F-001"
+                  value={formNumber}
+                  onChange={(e) => setFormNumber(e.target.value)}
+                />
+              </div>
+              <div className="flex items-center gap-2 pt-5">
+                <Switch
+                  id="paid-switch"
+                  checked={formPaid}
+                  onCheckedChange={setFormPaid}
+                  className="cursor-pointer"
+                />
+                <Label
+                  htmlFor="paid-switch"
+                  className="text-sm font-medium text-gray-600 cursor-pointer"
+                >
+                  Pagada
+                </Label>
+              </div>
             </div>
 
             {groupedByGuide.size === 0 ? (
@@ -515,6 +595,7 @@ export default function FacturacionPage() {
               onClick={() => {
                 setCreateOpen(false);
                 setFormNumber("");
+                setFormPaid(false);
                 setSelectedGuides(new Set());
               }}
               className="cursor-pointer"

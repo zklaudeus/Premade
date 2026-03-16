@@ -1,6 +1,6 @@
 import type { FirestoreTimestamp } from "../common";
 
-export type InvoiceStatus = "draft" | "sent" | "paid";
+export type InvoiceStatus = "paid" | "unpaid";
 
 export interface InvoiceLineItem {
   dispatchEntryId: string;
@@ -38,6 +38,7 @@ export interface CreateInvoiceRequest {
   dispatchEntryIds: string[];
   taxRate?: number;
   notes?: string;
+  paid?: boolean;
 }
 
 export interface UpdateInvoiceStatusRequest {

@@ -25,7 +25,7 @@ interface ProductionStore {
   bulkCreateEntries: (data: BulkCreateProductionEntryRequest) => Promise<boolean>;
   updateEntry: (
     entryId: string,
-    updates: { quantity?: number; notes?: string }
+    updates: { quantity?: number; workTypeId?: string; crewId?: string; notes?: string }
   ) => Promise<boolean>;
   deleteEntry: (entryId: string) => Promise<boolean>;
   reset: () => void;

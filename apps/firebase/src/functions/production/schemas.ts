@@ -31,6 +31,8 @@ export const bulkCreateProductionEntrySchema = z.object({
 export const updateProductionEntrySchema = z.object({
   entryId: z.string().min(1),
   quantity: z.number().positive("Debe ser mayor a 0").optional(),
+  workTypeId: z.string().min(1).optional(),
+  crewId: z.string().min(1).optional(),
   notes: z.string().optional(),
 });
 

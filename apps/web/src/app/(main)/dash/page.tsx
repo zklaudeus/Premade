@@ -116,6 +116,7 @@ export default function DashPage() {
         productMap={productMap}
         variableMap={variableMap}
         crewMap={crewMap}
+        workTypeMap={workTypeMap}
         onAddEntry={() => {
           setDayDetailOpen(false);
           setWizardOpen(true);
