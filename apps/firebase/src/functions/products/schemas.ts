@@ -23,6 +23,7 @@ export const updateProductSchema = z.object({
 export const createVariableSchema = z.object({
   projectId: z.string().min(1, "El proyecto es requerido"),
   productId: z.string().min(1, "El producto es requerido"),
+  kind: z.enum(["component", "material"]).default("component"),
   name: z.string().min(1, "El nombre es requerido").max(100),
   code: z.string().min(1, "El código es requerido").max(20),
   requiredPerUnit: z.number().positive("Debe ser mayor a 0"),
@@ -37,6 +38,7 @@ export const updateVariableSchema = z.object({
   projectId: z.string().min(1),
   productId: z.string().min(1),
   variableId: z.string().min(1),
+  kind: z.enum(["component", "material"]).optional(),
   name: z.string().min(1).max(100).optional(),
   code: z.string().min(1).max(20).optional(),
   requiredPerUnit: z.number().positive().optional(),

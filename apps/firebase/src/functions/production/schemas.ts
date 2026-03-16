@@ -7,7 +7,7 @@ export const createProductionEntrySchema = z.object({
   productId: z.string().min(1),
   variableId: z.string().min(1),
   crewId: z.string().min(1),
-  workTypeId: z.string().optional().default(""),
+  workTypeId: z.string().min(1, "Tipo de trabajo requerido"),
   date: dateStr,
   quantity: z.number().positive("Debe ser mayor a 0"),
   notes: z.string().optional(),
@@ -15,6 +15,7 @@ export const createProductionEntrySchema = z.object({
 
 const bulkItem = z.object({
   variableId: z.string().min(1),
+  workTypeId: z.string().min(1),
   quantity: z.number().positive(),
 });
 
@@ -22,7 +23,6 @@ export const bulkCreateProductionEntrySchema = z.object({
   projectId: z.string().min(1),
   productId: z.string().min(1),
   crewId: z.string().min(1),
-  workTypeId: z.string().optional().default(""),
   date: dateStr,
   items: z.array(bulkItem).min(1, "Debe incluir al menos una variable"),
   notes: z.string().optional(),

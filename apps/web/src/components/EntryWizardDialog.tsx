@@ -7,6 +7,7 @@ import { useProductStore } from "@/stores/product-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
+import { useWorkTypeStore } from "@/stores/work-type-store";
 import type { DispatchEntry, ProductionEntry } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import { Input } from "@premade/ui/components/input";
@@ -22,6 +23,7 @@ import {
   IconArrowLeft,
   IconBox,
   IconBuildingFactory2,
+  IconChevronDown,
   IconHome,
   IconPlus,
   IconTruckDelivery,
@@ -45,12 +47,29 @@ interface EntryWizardDialogProps {
   originRect?: DOMRect | null;
 }
 
+/** Row for dispatch mode — flat quantity per variable */
 interface QuantityRow {
   variableId: string;
   variableName: string;
   variableCode: string;
   requiredPerUnit: number;
+  kind: "component" | "material";
   quantity: string;
+}
+
+/** Work-type row inside a production variable section */
+interface WorkTypeRow {
+  workTypeId: string;
+  workTypeName: string;
+  quantity: string;
+}
+
+/** Production mode — each variable has nested work type rows */
+interface VariableSection {
+  variableId: string;
+  variableName: string;
+  variableCode: string;
+  workTypes: WorkTypeRow[];
 }
 
 export function EntryWizardDialog({
@@ -65,6 +84,7 @@ export function EntryWizardDialog({
   const { products, fetchProducts } = useProductStore();
   const { variables, fetchVariables } = useVariableStore();
   const { crews, createCrew } = useCrewStore();
+  const { workTypes, fetchWorkTypes } = useWorkTypeStore();
   const { bulkCreateEntries: bulkCreateProduction } = useProductionStore();
   const { bulkCreateEntries: bulkCreateDispatch } = useDispatchStore();
 
@@ -81,6 +101,8 @@ export function EntryWizardDialog({
   const [crewId, setCrewId] = useState("");
   const [housesCount, setHousesCount] = useState("");
   const [rows, setRows] = useState<QuantityRow[]>([]);
+  const [sections, setSections] = useState<VariableSection[]>([]);
+  const [collapsedVars, setCollapsedVars] = useState<Set<string>>(new Set());
   const [guideNumber, setGuideNumber] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stockMap, setStockMap] = useState<Map<string, number>>(new Map());
@@ -114,10 +136,20 @@ export function EntryWizardDialog({
       setCrewId("");
       setHousesCount("");
       setRows([]);
+      setSections([]);
+      setCollapsedVars(new Set());
       setGuideNumber("");
       setStockMap(new Map());
     }
   }, [open, defaultEntryType]);
+
+  // Fetch work types when dialog opens
+  useEffect(() => {
+    if (open && workTypes.length === 0) fetchWorkTypes();
+  }, [open, workTypes.length, fetchWorkTypes]);
+
+  // Build a map: workTypeId → name
+  const workTypeMap = useMemo(() => new Map(workTypes.map((wt) => [wt.id, wt.name])), [workTypes]);
 
   // Cascade: project → products
   useEffect(() => {
@@ -151,25 +183,65 @@ export function EntryWizardDialog({
     })();
   }, [projectId, entryType]);
 
-  // Auto-populate rows when variables load
+  // Auto-populate when variables load
   useEffect(() => {
     if (variables.length > 0 && productId) {
+      // Dispatch rows — all variables (components + materials)
       setRows(
         variables.map((v) => ({
           variableId: v.id,
           variableName: v.name,
           variableCode: v.code,
           requiredPerUnit: v.requiredPerUnit,
+          kind: v.kind ?? "component",
           quantity: "",
         }))
       );
+      // Production sections — only components (materials are not produced)
+      const componentVars = variables.filter((v) => (v.kind ?? "component") === "component");
+      setSections(
+        componentVars.map((v) => ({
+          variableId: v.id,
+          variableName: v.name,
+          variableCode: v.code,
+          workTypes: (v.workTypeIds ?? []).map((wtId) => ({
+            workTypeId: wtId,
+            workTypeName: workTypeMap.get(wtId) ?? wtId,
+            quantity: "",
+          })),
+        }))
+      );
     }
-  }, [variables, productId]);
+  }, [variables, productId, workTypeMap]);
 
   function updateQuantity(variableId: string, value: string) {
     setRows((prev) =>
       prev.map((r) => (r.variableId === variableId ? { ...r, quantity: value } : r))
     );
+  }
+
+  function updateWorkTypeQuantity(variableId: string, workTypeId: string, value: string) {
+    setSections((prev) =>
+      prev.map((s) =>
+        s.variableId === variableId
+          ? {
+              ...s,
+              workTypes: s.workTypes.map((wt) =>
+                wt.workTypeId === workTypeId ? { ...wt, quantity: value } : wt
+              ),
+            }
+          : s
+      )
+    );
+  }
+
+  function toggleCollapse(variableId: string) {
+    setCollapsedVars((prev) => {
+      const next = new Set(prev);
+      if (next.has(variableId)) next.delete(variableId);
+      else next.add(variableId);
+      return next;
+    });
   }
 
   function goBack() {
@@ -229,12 +301,19 @@ export function EntryWizardDialog({
     let success = false;
 
     if (entryType === "produccion") {
-      const items = rows
-        .filter((r) => r.quantity && Number.parseInt(r.quantity, 10) > 0)
-        .map((r) => ({
-          variableId: r.variableId,
-          quantity: Number.parseInt(r.quantity, 10),
-        }));
+      const items: { variableId: string; workTypeId: string; quantity: number }[] = [];
+      for (const section of sections) {
+        for (const wt of section.workTypes) {
+          const qty = Number.parseInt(wt.quantity, 10);
+          if (qty > 0) {
+            items.push({
+              variableId: section.variableId,
+              workTypeId: wt.workTypeId,
+              quantity: qty,
+            });
+          }
+        }
+      }
 
       if (items.length === 0) {
         toast.error("Ingresa al menos una cantidad");
@@ -389,9 +468,9 @@ export function EntryWizardDialog({
                 <IconBox className="size-8 text-gray-500" />
                 <div className="text-center">
                   <span className="text-sm font-medium block">Componentes individuales</span>
-                  <span className="text-xs text-gray-400 mt-1 block">
+                  {/* <span className="text-xs text-gray-400 mt-1 block">
                     Ingresa cantidades por componente
-                  </span>
+                  </span> */}
                 </div>
               </button>
             </div>
@@ -544,85 +623,254 @@ export function EntryWizardDialog({
 
                   {housesParsed > 0 && completePreview.length > 0 && (
                     <div className="space-y-2">
-                      <p className="text-xs font-medium text-gray-500">
-                        Componentes a despachar ({housesParsed}{" "}
-                        {housesParsed === 1 ? "tipología" : "tipologías"})
-                      </p>
-                      <div className="bg-gris rounded-xl p-3 space-y-1.5">
-                        {completePreview.map((item) => {
-                          const stock = stockMap.get(item.variableId) ?? 0;
-                          const overStock = item.calculatedQty > stock;
-                          return (
-                            <div
-                              key={item.variableId}
-                              className="flex items-center justify-between"
-                            >
-                              <span className="text-sm font-medium text-gray-600">
-                                {item.variableCode} — {item.variableName}
-                              </span>
-                              <div className="flex items-center gap-2">
-                                <span
-                                  className={`text-xs font-medium ${overStock ? "text-red-500" : "text-gray-400"}`}
-                                >
-                                  Stock: {stock}
-                                </span>
-                                <span className="text-sm font-medium">{item.calculatedQty}</span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                      {completePreview.some((i) => i.kind === "component") && (
+                        <>
+                          <p className="text-xs font-medium text-gray-500">
+                            Componentes a despachar ({housesParsed}{" "}
+                            {housesParsed === 1 ? "tipología" : "tipologías"})
+                          </p>
+                          <div className="bg-gris rounded-xl p-3 space-y-1.5">
+                            {completePreview
+                              .filter((i) => i.kind === "component")
+                              .map((item) => {
+                                const stock = stockMap.get(item.variableId) ?? 0;
+                                const overStock = item.calculatedQty > stock;
+                                return (
+                                  <div
+                                    key={item.variableId}
+                                    className="flex items-center justify-between"
+                                  >
+                                    <span className="text-sm font-medium text-gray-600">
+                                      {item.variableCode} — {item.variableName}
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                      <span
+                                        className={`text-xs font-medium ${overStock ? "text-red-500" : "text-gray-400"}`}
+                                      >
+                                        Stock: {stock}
+                                      </span>
+                                      <span className="text-sm font-medium">
+                                        {item.calculatedQty}
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        </>
+                      )}
+                      {completePreview.some((i) => i.kind === "material") && (
+                        <>
+                          <p className="text-xs font-medium text-gray-500 mt-3">
+                            Materiales a despachar
+                          </p>
+                          <div className="bg-gris rounded-xl p-3 space-y-1.5">
+                            {completePreview
+                              .filter((i) => i.kind === "material")
+                              .map((item) => {
+                                const stock = stockMap.get(item.variableId) ?? 0;
+                                const overStock = item.calculatedQty > stock;
+                                return (
+                                  <div
+                                    key={item.variableId}
+                                    className="flex items-center justify-between"
+                                  >
+                                    <span className="text-sm font-medium text-gray-600">
+                                      {item.variableCode} — {item.variableName}
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                      <span
+                                        className={`text-xs font-medium ${overStock ? "text-red-500" : "text-gray-400"}`}
+                                      >
+                                        Stock: {stock}
+                                      </span>
+                                      <span className="text-sm font-medium">
+                                        {item.calculatedQty}
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        </>
+                      )}
                     </div>
                   )}
 
                   {rows.length === 0 && (
                     <p className="text-sm text-gray-400 text-center py-4">
-                      No hay componentes configurados para esta tipología
+                      No hay componentes ni materiales configurados para esta tipología
                     </p>
                   )}
                 </>
               )}
 
-              {/* Production or Componentes mode — editable rows */}
-              {(entryType === "produccion" || dispatchMode === "panels") && (
-                <div className="divide-y divide-gray-100 max-h-[20rem] overflow-y-auto hide-scrollbar px-1">
-                  {rows.map((row) => {
-                    const stock =
-                      entryType === "despacho" ? (stockMap.get(row.variableId) ?? 0) : null;
-                    const qty = Number.parseInt(row.quantity, 10) || 0;
-                    const overStock = stock !== null && qty > stock;
+              {/* Production mode — accordion sections per variable with work type rows */}
+              {entryType === "produccion" && (
+                <div className="max-h-[24rem] overflow-y-auto hide-scrollbar px-1 space-y-2">
+                  {sections.map((section) => {
+                    const isCollapsed = collapsedVars.has(section.variableId);
+                    const filledCount = section.workTypes.filter(
+                      (wt) => Number.parseInt(wt.quantity, 10) > 0
+                    ).length;
                     return (
-                      <div key={row.variableId} className="flex items-center gap-3 py-2.5">
-                        <div className="flex flex-col min-w-0 flex-1">
-                          <span className="text-sm font-medium text-gray-800 truncate">
-                            {row.variableName}
-                          </span>
-                          <span className="text-xs font-medium text-gray-400">
-                            {row.variableCode}
-                          </span>
-                        </div>
-                        {stock !== null && (
-                          <span
-                            className={`text-xs font-medium shrink-0 ${overStock ? "text-red-500" : "text-gray-400"}`}
-                          >
-                            Stock: {stock}
-                          </span>
+                      <div key={section.variableId} className="rounded-xl border border-gray-200">
+                        <button
+                          type="button"
+                          onClick={() => toggleCollapse(section.variableId)}
+                          className="flex items-center gap-2 w-full px-3 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer rounded-xl"
+                        >
+                          <IconChevronDown
+                            className={`size-4 text-gray-400 transition-transform ${isCollapsed ? "-rotate-90" : ""}`}
+                          />
+                          <div className="flex flex-col items-start min-w-0 flex-1">
+                            <span className="text-sm font-medium text-gray-800 truncate">
+                              {section.variableName}
+                            </span>
+                            <span className="text-xs font-medium text-gray-400">
+                              {section.variableCode}
+                            </span>
+                          </div>
+                          {filledCount > 0 && (
+                            <span className="text-xs font-medium text-gray-500 bg-gris rounded-full px-2 py-0.5">
+                              {filledCount}/{section.workTypes.length}
+                            </span>
+                          )}
+                        </button>
+                        {!isCollapsed && section.workTypes.length > 0 && (
+                          <div className="px-3 pb-3 space-y-1.5">
+                            {section.workTypes.map((wt) => (
+                              <div key={wt.workTypeId} className="flex items-center gap-3 pl-6">
+                                <span className="text-sm font-medium text-gray-600 flex-1 truncate">
+                                  {wt.workTypeName}
+                                </span>
+                                <Input
+                                  variant="gris"
+                                  type="number"
+                                  min={0}
+                                  placeholder="0"
+                                  value={wt.quantity}
+                                  onChange={(e) =>
+                                    updateWorkTypeQuantity(
+                                      section.variableId,
+                                      wt.workTypeId,
+                                      e.target.value
+                                    )
+                                  }
+                                  className="w-20 text-center shrink-0"
+                                />
+                              </div>
+                            ))}
+                          </div>
                         )}
-                        <Input
-                          variant="gris"
-                          type="number"
-                          min={0}
-                          placeholder="0"
-                          value={row.quantity}
-                          onChange={(e) => updateQuantity(row.variableId, e.target.value)}
-                          className="w-20 text-center shrink-0"
-                        />
+                        {!isCollapsed && section.workTypes.length === 0 && (
+                          <p className="px-3 pb-3 pl-9 text-xs text-gray-400">
+                            Sin tipos de trabajo asignados
+                          </p>
+                        )}
                       </div>
                     );
                   })}
-                  {rows.length === 0 && (
+                  {sections.length === 0 && (
                     <p className="text-sm text-gray-400 text-center py-4">
                       No hay componentes configurados para esta tipología
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Dispatch panels mode — editable rows grouped by kind */}
+              {dispatchMode === "panels" && (
+                <div className="max-h-[20rem] overflow-y-auto hide-scrollbar px-1 space-y-3">
+                  {rows.some((r) => r.kind === "component") && (
+                    <div>
+                      <p className="text-xs font-medium text-gray-500 mb-1">Componentes</p>
+                      <div className="divide-y divide-gray-100">
+                        {rows
+                          .filter((r) => r.kind === "component")
+                          .map((row) => {
+                            const stock =
+                              entryType === "despacho" ? (stockMap.get(row.variableId) ?? 0) : null;
+                            const qty = Number.parseInt(row.quantity, 10) || 0;
+                            const overStock = stock !== null && qty > stock;
+                            return (
+                              <div key={row.variableId} className="flex items-center gap-3 py-2.5">
+                                <div className="flex flex-col min-w-0 flex-1">
+                                  <span className="text-sm font-medium text-gray-800 truncate">
+                                    {row.variableName}
+                                  </span>
+                                  <span className="text-xs font-medium text-gray-400">
+                                    {row.variableCode}
+                                  </span>
+                                </div>
+                                {stock !== null && (
+                                  <span
+                                    className={`text-xs font-medium shrink-0 ${overStock ? "text-red-500" : "text-gray-400"}`}
+                                  >
+                                    Stock: {stock}
+                                  </span>
+                                )}
+                                <Input
+                                  variant="gris"
+                                  type="number"
+                                  min={0}
+                                  placeholder="0"
+                                  value={row.quantity}
+                                  onChange={(e) => updateQuantity(row.variableId, e.target.value)}
+                                  className="w-20 text-center shrink-0"
+                                />
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+                  {rows.some((r) => r.kind === "material") && (
+                    <div>
+                      <p className="text-xs font-medium text-gray-500 mb-1">Materiales</p>
+                      <div className="divide-y divide-gray-100">
+                        {rows
+                          .filter((r) => r.kind === "material")
+                          .map((row) => {
+                            const stock =
+                              entryType === "despacho" ? (stockMap.get(row.variableId) ?? 0) : null;
+                            const qty = Number.parseInt(row.quantity, 10) || 0;
+                            const overStock = stock !== null && qty > stock;
+                            return (
+                              <div key={row.variableId} className="flex items-center gap-3 py-2.5">
+                                <div className="flex flex-col min-w-0 flex-1">
+                                  <span className="text-sm font-medium text-gray-800 truncate">
+                                    {row.variableName}
+                                  </span>
+                                  <span className="text-xs font-medium text-gray-400">
+                                    {row.variableCode}
+                                  </span>
+                                </div>
+                                {stock !== null && (
+                                  <span
+                                    className={`text-xs font-medium shrink-0 ${overStock ? "text-red-500" : "text-gray-400"}`}
+                                  >
+                                    Stock: {stock}
+                                  </span>
+                                )}
+                                <Input
+                                  variant="gris"
+                                  type="number"
+                                  min={0}
+                                  placeholder="0"
+                                  value={row.quantity}
+                                  onChange={(e) => updateQuantity(row.variableId, e.target.value)}
+                                  className="w-20 text-center shrink-0"
+                                />
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+                  {rows.length === 0 && (
+                    <p className="text-sm text-gray-400 text-center py-4">
+                      No hay componentes ni materiales configurados para esta tipología
                     </p>
                   )}
                 </div>

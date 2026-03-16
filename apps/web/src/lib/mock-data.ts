@@ -152,7 +152,7 @@ export const mockProductsByProject = new Map<string, Product[]>([
   ["proj-4", makeProducts("proj-4", ["Torre A - Piso Tipo", "Torre B - Piso Tipo", "Penthouse"])],
 ]);
 
-// ─── Variables (componentes) — 10+ per product ──────────────────
+// ─── Variables (componentes + materiales) — 10+ per product ──────────────────
 
 const componentNames = [
   "Muro frontal",
@@ -169,13 +169,20 @@ const componentNames = [
   "Componente escalera",
 ];
 
+const materialNames = [
+  "Tornillos estructurales",
+  "Placas de acero",
+  "Sellante PU",
+  "Conectores metálicos",
+];
+
 function makeVariables(
   projectId: string,
   productId: string,
   productIndex: number
 ): VariableWithContext[] {
   const count = 10 + productIndex * 2; // 10, 12, 14 components
-  return componentNames.slice(0, count).map((name, i) => {
+  const components: VariableWithContext[] = componentNames.slice(0, count).map((name, i) => {
     // Assign work types in rotation
     const workTypeId = i % 3 === 0 ? "wt-fab" : i % 3 === 1 ? "wt-rev" : "wt-ais";
     const requiredPerUnit = 2 + Math.floor(rand() * 4); // 2-5 per unit
@@ -184,6 +191,7 @@ function makeVariables(
 
     return {
       id: `${productId}-var-${i + 1}`,
+      kind: "component" as const,
       name,
       code: `PNL-${(i + 1).toString().padStart(2, "0")}`,
       requiredPerUnit,
@@ -196,6 +204,28 @@ function makeVariables(
       productId,
     };
   });
+
+  // Add 2-3 materials per product
+  const matCount = 2 + (productIndex % 2);
+  const materials: VariableWithContext[] = materialNames.slice(0, matCount).map((name, i) => {
+    const requiredPerUnit = 4 + Math.floor(rand() * 8);
+    const matPrice = 800 + Math.floor(rand() * 3200);
+    return {
+      id: `${productId}-mat-${i + 1}`,
+      kind: "material" as const,
+      name,
+      code: `MAT-${(i + 1).toString().padStart(2, "0")}`,
+      requiredPerUnit,
+      price: matPrice,
+      unit: "mt²",
+      workTypeIds: [],
+      createdAt: ts,
+      projectId,
+      productId,
+    };
+  });
+
+  return [...components, ...materials];
 }
 
 export const mockAllVariables: VariableWithContext[] = [];
@@ -234,7 +264,7 @@ function generateProductionEntries(): ProductionEntry[] {
         if (rand() < 0.4) continue;
 
         const productVars = mockAllVariables.filter(
-          (v) => v.projectId === projectId && v.productId === product.id
+          (v) => v.projectId === projectId && v.productId === product.id && v.kind === "component"
         );
 
         // Produce 3-5 variables per day per product
@@ -253,7 +283,7 @@ function generateProductionEntries(): ProductionEntry[] {
             productId: product.id,
             variableId: v.id,
             crewId,
-            workTypeId: v.workTypeIds[0],
+            workTypeId: v.workTypeIds[0] ?? "wt-fab",
             date: dateStr,
             quantity,
             createdBy: "mock-user",

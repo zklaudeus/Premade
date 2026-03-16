@@ -26,6 +26,7 @@ import { useCallback, useEffect, useState } from "react";
 interface VarRow {
   /** If it has a Firebase id, it already exists */
   id?: string;
+  kind: "component" | "material";
   name: string;
   code: string;
   requiredPerUnit: string;
@@ -36,8 +37,9 @@ interface VarRow {
   deleted?: boolean;
 }
 
-function emptyRow(): VarRow {
+function emptyRow(kind: "component" | "material" = "component"): VarRow {
   return {
+    kind,
     name: "",
     code: "",
     requiredPerUnit: "",
@@ -51,6 +53,7 @@ function emptyRow(): VarRow {
 function varToRow(v: Variable): VarRow {
   return {
     id: v.id,
+    kind: v.kind ?? "component",
     name: v.name,
     code: v.code,
     requiredPerUnit: String(v.requiredPerUnit),
@@ -101,12 +104,12 @@ function ComponentItem({
   }
 
   return (
-    <div className="rounded-xl border border-gray-200 overflow-hidden">
+    <div className="rounded-xl bg-gris overflow-hidden">
       {/* Collapsed header — always visible */}
       <button
         type="button"
         onClick={() => onToggle(index)}
-        className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer"
+        className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-gray-200/60 transition-colors cursor-pointer"
       >
         <span className="text-sm font-medium text-gray-800 truncate">
           {row.name || row.code || `Componente ${index + 1}`}
@@ -129,12 +132,13 @@ function ComponentItem({
 
       {/* Expanded form */}
       {row.expanded && (
-        <div className="px-3 pb-3 space-y-3 border-t border-gray-100 pt-3">
+        <div className="px-3 pb-3 space-y-3 border-t border-gray-200/60 pt-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs font-medium text-gray-600">Nombre</Label>
               <Input
                 variant="gris"
+                className="!bg-white"
                 placeholder="Ej: Muro exterior"
                 value={row.name}
                 onChange={(e) => onChange(index, "name", e.target.value)}
@@ -145,6 +149,7 @@ function ComponentItem({
               <Label className="text-xs font-medium text-gray-600">Código</Label>
               <Input
                 variant="gris"
+                className="!bg-white"
                 placeholder="Ej: ME-01"
                 value={row.code}
                 onChange={(e) => onChange(index, "code", e.target.value)}
@@ -157,6 +162,7 @@ function ComponentItem({
               <Label className="text-xs font-medium text-gray-600">Req/unidad</Label>
               <Input
                 variant="gris"
+                className="!bg-white"
                 type="number"
                 step="0.01"
                 min="0.01"
@@ -170,6 +176,7 @@ function ComponentItem({
               <Label className="text-xs font-medium text-gray-600">m² por unidad</Label>
               <Input
                 variant="gris"
+                className="!bg-white"
                 type="number"
                 step="0.01"
                 min="0"
@@ -187,6 +194,7 @@ function ComponentItem({
                 onChange={(val) => onChange(index, "price", val)}
                 placeholder="Ej: $85.000"
                 min={0}
+                className="!bg-white"
               />
             </div>
           </div>
@@ -228,7 +236,7 @@ function ComponentItem({
               })}
               {/* Inline create — type name + rate + Enter */}
               <div className="flex items-center gap-1.5">
-                <div className="inline-flex items-center gap-1 rounded-lg bg-gris px-2.5 py-2.5">
+                <div className="inline-flex items-center gap-1 rounded-full bg-gris pl-2 pr-2.5 py-1">
                   <input
                     type="text"
                     value={newWtName}
@@ -240,29 +248,26 @@ function ComponentItem({
                       }
                     }}
                     placeholder="+ Nuevo tipo"
-                    className="bg-transparent text-sm font-medium text-gray-600 placeholder:text-gray-400 outline-none w-20 focus:w-28 transition-all"
+                    className="bg-transparent text-xs font-medium text-gray-600 placeholder:text-gray-400 outline-none w-20 focus:w-28 transition-all"
                     disabled={creatingWt}
                   />
                 </div>
                 {newWtName.trim() && (
                   <>
-                    <div className="inline-flex items-center gap-1 rounded-lg bg-gris px-2.5 py-2.5">
-                      <input
-                        type="number"
-                        value={newWtRate}
-                        onChange={(e) => setNewWtRate(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleCreateWorkType();
-                          }
-                        }}
-                        placeholder="$/m²"
-                        min={1}
-                        className="bg-transparent text-sm font-medium text-gray-600 placeholder:text-gray-400 outline-none w-14 transition-all"
-                        disabled={creatingWt}
-                      />
-                    </div>
+                    <CLPInput
+                      value={newWtRate}
+                      onChange={setNewWtRate}
+                      placeholder="$/m²"
+                      min={1}
+                      disabled={creatingWt}
+                      className="!rounded-full !w-28 !h-auto !py-1 !text-xs"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleCreateWorkType();
+                        }
+                      }}
+                    />
                     <button
                       type="button"
                       onClick={handleCreateWorkType}
@@ -284,6 +289,108 @@ function ComponentItem({
           >
             <IconTrash className="size-3.5" />
             Eliminar componente
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Inline material item (simpler: no m², no work types) ───
+function MaterialItem({
+  row,
+  index,
+  onChange,
+  onRemove,
+  onToggle,
+}: {
+  row: VarRow;
+  index: number;
+  onChange: (index: number, field: keyof VarRow, value: string) => void;
+  onRemove: (index: number) => void;
+  onToggle: (index: number) => void;
+}) {
+  return (
+    <div className="rounded-xl bg-gris overflow-hidden">
+      <button
+        type="button"
+        onClick={() => onToggle(index)}
+        className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-gray-200/60 transition-colors cursor-pointer"
+      >
+        <span className="text-sm font-medium text-gray-800 truncate">
+          {row.name || row.code || `Material ${index + 1}`}
+          {row.code && row.name ? <span className="text-gray-400 ml-2">{row.code}</span> : null}
+        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {row.requiredPerUnit && (
+            <span className="text-xs font-medium text-gray-400">×{row.requiredPerUnit}</span>
+          )}
+          <IconChevronDown
+            className={`size-4 text-gray-400 transition-transform ${row.expanded ? "rotate-180" : ""}`}
+          />
+        </div>
+      </button>
+
+      {row.expanded && (
+        <div className="px-3 pb-3 space-y-3 border-t border-gray-200/60 pt-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs font-medium text-gray-600">Nombre</Label>
+              <Input
+                variant="gris"
+                className="!bg-white"
+                placeholder="Ej: Tornillos"
+                value={row.name}
+                onChange={(e) => onChange(index, "name", e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-medium text-gray-600">Código</Label>
+              <Input
+                variant="gris"
+                className="!bg-white"
+                placeholder="Ej: TOR-01"
+                value={row.code}
+                onChange={(e) => onChange(index, "code", e.target.value)}
+                required
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs font-medium text-gray-600">Req/unidad</Label>
+              <Input
+                variant="gris"
+                className="!bg-white"
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="10"
+                value={row.requiredPerUnit}
+                onChange={(e) => onChange(index, "requiredPerUnit", e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-medium text-gray-600">Precio por unidad</Label>
+              <CLPInput
+                value={row.price}
+                onChange={(val) => onChange(index, "price", val)}
+                placeholder="Ej: $1.500"
+                min={0}
+                className="!bg-white"
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onRemove(index)}
+            className="flex items-center gap-1 text-xs font-medium text-red-500 hover:text-red-600 cursor-pointer transition-colors"
+          >
+            <IconTrash className="size-3.5" />
+            Eliminar material
           </button>
         </div>
       )}
@@ -346,7 +453,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
         setName("");
         setCode("");
         setQuantity("");
-        setVarRows([emptyRow()]);
+        setVarRows([emptyRow("component")]);
       }
     }
   }, [product, open, loadVars]);
@@ -380,7 +487,11 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
   }
 
   function addComponent() {
-    setVarRows((prev) => [...prev, emptyRow()]);
+    setVarRows((prev) => [...prev, emptyRow("component")]);
+  }
+
+  function addMaterial() {
+    setVarRows((prev) => [...prev, emptyRow("material")]);
   }
 
   function handleToggleWorkType(index: number, workTypeId: string) {
@@ -465,32 +576,36 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
       const m2Val = row.m2 ? Number.parseFloat(row.m2) : undefined;
       const priceVal = row.price ? Number.parseFloat(row.price) : undefined;
 
+      const isMaterial = row.kind === "material";
+
       if (row.id) {
         // Update existing
         await updateVariable({
           projectId,
           productId,
           variableId: row.id,
+          kind: row.kind,
           name: row.name,
           code: row.code,
           requiredPerUnit: reqPerUnit,
-          m2: m2Val && !Number.isNaN(m2Val) ? m2Val : undefined,
+          m2: isMaterial ? undefined : m2Val && !Number.isNaN(m2Val) ? m2Val : undefined,
           price: priceVal && !Number.isNaN(priceVal) ? priceVal : undefined,
           unit: "mt2",
-          workTypeIds: row.workTypeIds,
+          workTypeIds: isMaterial ? [] : row.workTypeIds,
         });
       } else {
         // Create new
         await createVariable({
           projectId,
           productId,
+          kind: row.kind,
           name: row.name,
           code: row.code,
           requiredPerUnit: reqPerUnit,
-          m2: m2Val && !Number.isNaN(m2Val) ? m2Val : undefined,
+          m2: isMaterial ? undefined : m2Val && !Number.isNaN(m2Val) ? m2Val : undefined,
           price: priceVal && !Number.isNaN(priceVal) ? priceVal : undefined,
           unit: "mt2",
-          workTypeIds: row.workTypeIds,
+          workTypeIds: isMaterial ? [] : row.workTypeIds,
         });
       }
     }
@@ -499,7 +614,8 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
     onOpenChange(false);
   }
 
-  const visibleRows = varRows.filter((r) => !r.deleted);
+  const visibleComponents = varRows.filter((r) => !r.deleted && r.kind === "component");
+  const visibleMaterials = varRows.filter((r) => !r.deleted && r.kind === "material");
 
   return (
     <Drawer direction="right" open={open} onOpenChange={onOpenChange}>
@@ -510,8 +626,8 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
           </DrawerTitle>
           <DrawerDescription className="text-sm text-gray-500">
             {isEditing
-              ? "Modifica datos de la tipología y sus componentes"
-              : "Crea una tipología de edificación y define sus componentes"}
+              ? "Modifica datos de la tipología, componentes y materiales"
+              : "Crea una tipología y define sus componentes y materiales"}
           </DrawerDescription>
         </DrawerHeader>
 
@@ -560,12 +676,12 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
             <div>
               <div className="flex items-center justify-between mb-3">
                 <Label className="text-xs font-medium text-gray-600">
-                  Componentes ({visibleRows.length})
+                  Componentes ({visibleComponents.length})
                 </Label>
               </div>
 
               <div className="space-y-2">
-                {visibleRows.length === 0 ? (
+                {visibleComponents.length === 0 ? (
                   <button
                     type="button"
                     onClick={addComponent}
@@ -577,19 +693,8 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
                     </span>
                   </button>
                 ) : (
-                  visibleRows.map((row, visualIndex) => {
-                    // Find actual index in varRows (accounting for deleted)
-                    let realIndex = -1;
-                    let count = 0;
-                    for (let i = 0; i < varRows.length; i++) {
-                      if (!varRows[i]?.deleted) {
-                        if (count === visualIndex) {
-                          realIndex = i;
-                          break;
-                        }
-                        count++;
-                      }
-                    }
+                  visibleComponents.map((row) => {
+                    const realIndex = varRows.indexOf(row);
                     return (
                       <ComponentItem
                         key={row.id ?? `new-${realIndex}`}
@@ -607,8 +712,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
                 )}
               </div>
 
-              {/* Add component button — below the last component */}
-              {visibleRows.length > 0 && (
+              {visibleComponents.length > 0 && (
                 <button
                   type="button"
                   onClick={addComponent}
@@ -616,6 +720,57 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
                 >
                   <IconPlus className="size-4 text-gray-400" />
                   <span className="text-xs font-medium text-gray-400">Agregar componente</span>
+                </button>
+              )}
+            </div>
+
+            <Separator className="bg-gray-200" />
+
+            {/* ─── Kit Materiales ─── */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <Label className="text-xs font-medium text-gray-600">
+                  Kit Materiales ({visibleMaterials.length})
+                </Label>
+              </div>
+
+              <div className="space-y-2">
+                {visibleMaterials.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={addMaterial}
+                    className="w-full py-8 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-300 transition-colors cursor-pointer flex flex-col items-center gap-2"
+                  >
+                    <IconPlus className="size-5 text-gray-400" />
+                    <span className="text-sm font-medium text-gray-400">
+                      Agregar primer material
+                    </span>
+                  </button>
+                ) : (
+                  visibleMaterials.map((row) => {
+                    const realIndex = varRows.indexOf(row);
+                    return (
+                      <MaterialItem
+                        key={row.id ?? `mat-${realIndex}`}
+                        row={row}
+                        index={realIndex}
+                        onChange={handleVarChange}
+                        onRemove={handleVarRemove}
+                        onToggle={handleVarToggle}
+                      />
+                    );
+                  })
+                )}
+              </div>
+
+              {visibleMaterials.length > 0 && (
+                <button
+                  type="button"
+                  onClick={addMaterial}
+                  className="mt-2 w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-300 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <IconPlus className="size-4 text-gray-400" />
+                  <span className="text-xs font-medium text-gray-400">Agregar material</span>
                 </button>
               )}
             </div>

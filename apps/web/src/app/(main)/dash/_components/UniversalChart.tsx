@@ -17,7 +17,6 @@ import {
   ResponsiveContainer,
   Tooltip,
   XAxis,
-  YAxis,
 } from "recharts";
 
 // ─── Types ──────────────────────────────────────────────────
@@ -276,7 +275,6 @@ export function UniversalChart({
     );
   }
 
-  const maxY = chartData.length > 0 ? Math.max(...chartData.map((d) => d.value), 1) : 1;
   const firstDate = chartData[0]?.date || "";
   const lastDate = chartData[chartData.length - 1]?.date || "";
   const xTicks = firstDate === lastDate ? [firstDate] : [firstDate, lastDate];
@@ -322,11 +320,11 @@ export function UniversalChart({
           <p className="text-gris-suave font-medium text-xs">Sin datos disponibles</p>
         </div>
       ) : (
-        <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] px-4 w-screen">
+        <div className="w-full overflow-hidden">
           <div className="h-[280px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               {chartMode === "area" ? (
-                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
                   <defs>
                     <linearGradient id="universalGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor={color} stopOpacity={0.3} />
@@ -343,15 +341,6 @@ export function UniversalChart({
                     interval="preserveStartEnd"
                     tickFormatter={formatDateShort}
                   />
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11, fill: "#666666" }}
-                    width={30}
-                    domain={[0, Math.ceil(maxY * 1.1)]}
-                    tickCount={4}
-                    tickFormatter={(v: number) => (v === 0 ? "" : String(v))}
-                  />
                   <Tooltip content={<ChartTooltip />} />
                   <Area
                     type="monotone"
@@ -365,7 +354,7 @@ export function UniversalChart({
                   />
                 </AreaChart>
               ) : (
-                <BarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <BarChart data={chartData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
                   <XAxis
                     dataKey="date"
@@ -375,15 +364,6 @@ export function UniversalChart({
                     ticks={xTicks}
                     interval="preserveStartEnd"
                     tickFormatter={formatDateShort}
-                  />
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11, fill: "#666666" }}
-                    width={30}
-                    domain={[0, Math.ceil(maxY * 1.1)]}
-                    tickCount={4}
-                    tickFormatter={(v: number) => (v === 0 ? "" : String(v))}
                   />
                   <Tooltip content={<ChartTooltip />} />
                   <Bar

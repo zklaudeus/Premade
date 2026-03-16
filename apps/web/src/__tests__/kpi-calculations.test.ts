@@ -13,6 +13,7 @@ const ts = { seconds: 0, nanoseconds: 0, toDate: () => new Date(), toMillis: () 
 
 function makeVariable(overrides: Partial<Variable> & { id: string }): Variable {
   return {
+    kind: "component",
     name: "Panel A",
     code: "PA",
     requiredPerUnit: 10,
@@ -31,6 +32,7 @@ function makeProd(
     projectId: "proj-1",
     productId: "prod-1",
     crewId: "crew-1",
+    workTypeId: "wt-1",
     date: "2026-01-15",
     notes: "",
     createdBy: "user-1",

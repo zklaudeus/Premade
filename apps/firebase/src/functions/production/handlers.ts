@@ -57,7 +57,7 @@ export async function createProductionEntry(
     if (fkErr) return { data: null, error: fkErr };
 
     // Deterministic ID prevents duplicate race conditions (atomic create)
-    const deterministicId = `${parsed.data.projectId}_${parsed.data.variableId}_${parsed.data.crewId}_${parsed.data.date}`;
+    const deterministicId = `${parsed.data.projectId}_${parsed.data.variableId}_${parsed.data.crewId}_${parsed.data.workTypeId}_${parsed.data.date}`;
     const docRef = db.collection(COLLECTION).doc(deterministicId);
     const entry = {
       id: docRef.id,
@@ -89,7 +89,7 @@ export async function bulkCreateProductionEntries(
     return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
-  const { projectId, productId, crewId, workTypeId, date, items, notes } = parsed.data;
+  const { projectId, productId, crewId, date, items, notes } = parsed.data;
 
   try {
     if (items.length > MAX_BATCH_SIZE) {
@@ -130,7 +130,7 @@ export async function bulkCreateProductionEntries(
     // Deterministic IDs prevent duplicates atomically (batch.create fails if exists)
     const batch = db.batch();
     for (const item of items) {
-      const deterministicId = `${projectId}_${item.variableId}_${crewId}_${date}`;
+      const deterministicId = `${projectId}_${item.variableId}_${crewId}_${item.workTypeId}_${date}`;
       const docRef = db.collection(COLLECTION).doc(deterministicId);
       batch.create(docRef, {
         id: docRef.id,
@@ -138,7 +138,7 @@ export async function bulkCreateProductionEntries(
         productId,
         variableId: item.variableId,
         crewId,
-        workTypeId,
+        workTypeId: item.workTypeId,
         date,
         quantity: item.quantity,
         notes: notes ?? "",

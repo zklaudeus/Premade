@@ -36,15 +36,18 @@ export interface UpdateProductRequest {
 
 export interface Variable {
   id: string;
+  /** "component" (default) or "material" — materials have no m² or workTypes */
+  kind: "component" | "material";
   name: string;
   code: string;
   requiredPerUnit: number;
   unitCost?: number;
-  /** Area in m² per panel */
+  /** Area in m² per panel (components only) */
   m2?: number;
   /** Per-variable price override (CLP) */
   price?: number;
   unit: string;
+  /** Work types required (components only) */
   workTypeIds: string[];
   createdAt: FirestoreTimestamp;
   updatedAt?: FirestoreTimestamp;
@@ -53,6 +56,7 @@ export interface Variable {
 export interface CreateVariableRequest {
   projectId: string;
   productId: string;
+  kind?: "component" | "material";
   name: string;
   code: string;
   requiredPerUnit: number;
@@ -67,6 +71,7 @@ export interface UpdateVariableRequest {
   projectId: string;
   productId: string;
   variableId: string;
+  kind?: "component" | "material";
   name?: string;
   code?: string;
   requiredPerUnit?: number;
