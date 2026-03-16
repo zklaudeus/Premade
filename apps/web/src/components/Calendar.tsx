@@ -1,7 +1,12 @@
 "use client";
 
 import { cn } from "@premade/ui/lib/utils";
-import { IconBuildingFactory2, IconChevronLeft, IconChevronRight, IconTruckDelivery } from "@tabler/icons-react";
+import {
+  IconBuildingFactory2,
+  IconChevronLeft,
+  IconChevronRight,
+  IconTruckDelivery,
+} from "@tabler/icons-react";
 import {
   addMonths,
   eachDayOfInterval,
@@ -34,7 +39,11 @@ interface CalendarProps {
   dayActivityMap?: Map<string, DayActivity>;
 }
 
-export function Calendar({ onDayClick, activityDates, dayActivityMap }: CalendarProps) {
+export function Calendar({
+  onDayClick,
+  activityDates: _activityDates,
+  dayActivityMap,
+}: CalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
 
@@ -118,7 +127,6 @@ export function Calendar({ onDayClick, activityDates, dayActivityMap }: Calendar
             const today = isToday(day);
             const selected = selectedDate && isSameDay(day, selectedDate);
             const dateKey = format(day, "yyyy-MM-dd");
-            const hasActivity = activityDates?.has(dateKey);
             const dayAct = dayActivityMap?.get(dateKey);
 
             return (

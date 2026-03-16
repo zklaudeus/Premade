@@ -17,9 +17,7 @@ export function MockToggle() {
           : "bg-gris text-gray-500 border border-gray-200"
       }`}
     >
-      <span
-        className={`size-2 rounded-full ${useMock ? "bg-violet-500" : "bg-gray-300"}`}
-      />
+      <span className={`size-2 rounded-full ${useMock ? "bg-violet-500" : "bg-gray-300"}`} />
       Mock data
     </button>
   );

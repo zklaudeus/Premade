@@ -1,19 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
 import { type AnalyticsPeriod, filterByPeriod } from "@/components/PeriodFilter";
 import { callFunction } from "@/lib/firebase/functions";
 import { useCrewStore } from "@/stores/crew-store";
+import { useMockData } from "@/stores/mock-store";
 import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useWorkTypeStore } from "@/stores/work-type-store";
-import { useMockData } from "@/stores/mock-store";
 import type { Product, Variable } from "@premade/types";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 export type VariableWithContext = Variable & { projectId: string; productId: string };
 
 export function useCuadrillasData() {
   const { projects, fetchProjects } = useProjectStore();
   const { crews, loading: crewsLoading, fetchCrews, createCrew } = useCrewStore();
-  const { workTypes, loading: workTypesLoading, fetchWorkTypes, updateWorkType } = useWorkTypeStore();
+  const {
+    workTypes,
+    loading: workTypesLoading,
+    fetchWorkTypes,
+    updateWorkType,
+  } = useWorkTypeStore();
   const { entries: prodEntries, fetchEntries: fetchProdEntries } = useProductionStore();
   const { hasMock, mockData } = useMockData();
 
@@ -43,8 +48,8 @@ export function useCuadrillasData() {
           callFunction<Product[]>("getProductsByProjectFn", { projectId: p.id }).then((r) => ({
             projectId: p.id,
             products: r.data ?? [],
-          })),
-        ),
+          }))
+        )
       );
       for (const { projectId, products } of productResults) prodMap.set(projectId, products);
 
@@ -57,8 +62,8 @@ export function useCuadrillasData() {
           callFunction<Variable[]>("getVariablesByProductFn", req).then((r) => ({
             ...req,
             variables: r.data ?? [],
-          })),
-        ),
+          }))
+        )
       );
       for (const { projectId, productId, variables } of varResults)
         for (const v of variables) vars.push({ ...v, projectId, productId });
@@ -79,31 +84,38 @@ export function useCuadrillasData() {
   // ─── Effective data (merge mock) ──────────────────────────
   const effectiveCrews = useMemo(
     () => (hasMock && mockData ? [...crews, ...mockData.crews] : crews),
-    [crews, hasMock, mockData],
+    [crews, hasMock, mockData]
   );
   const effectiveWorkTypes = useMemo(
     () => (hasMock && mockData ? [...workTypes, ...mockData.workTypes] : workTypes),
-    [workTypes, hasMock, mockData],
+    [workTypes, hasMock, mockData]
   );
   const effectiveProd = useMemo(
     () => (hasMock && mockData ? [...prodEntries, ...mockData.prodEntries] : prodEntries),
-    [prodEntries, hasMock, mockData],
+    [prodEntries, hasMock, mockData]
   );
   const effectiveProducts = useMemo(() => {
     if (!hasMock || !mockData) return allProducts;
     const merged = new Map(allProducts);
-    for (const [k, v] of mockData.productsByProject) merged.set(k, [...(merged.get(k) ?? []), ...v]);
+    for (const [k, v] of mockData.productsByProject)
+      merged.set(k, [...(merged.get(k) ?? []), ...v]);
     return merged;
   }, [allProducts, hasMock, mockData]);
   const effectiveVariables = useMemo(
     () => (hasMock && mockData ? [...allVariables, ...mockData.allVariables] : allVariables),
-    [allVariables, hasMock, mockData],
+    [allVariables, hasMock, mockData]
   );
 
   // ─── Lookup maps ──────────────────────────────────────────
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
-  const workTypeMap = useMemo(() => new Map(effectiveWorkTypes.map((w) => [w.id, w.name])), [effectiveWorkTypes]);
-  const workTypeRateMap = useMemo(() => new Map(effectiveWorkTypes.map((w) => [w.id, w.ratePerM2 ?? 0])), [effectiveWorkTypes]);
+  const workTypeMap = useMemo(
+    () => new Map(effectiveWorkTypes.map((w) => [w.id, w.name])),
+    [effectiveWorkTypes]
+  );
+  const workTypeRateMap = useMemo(
+    () => new Map(effectiveWorkTypes.map((w) => [w.id, w.ratePerM2 ?? 0])),
+    [effectiveWorkTypes]
+  );
   const productMap = useMemo(() => {
     const m = new Map<string, string>();
     for (const [, products] of effectiveProducts) for (const p of products) m.set(p.id, p.name);
@@ -113,7 +125,7 @@ export function useCuadrillasData() {
   // ─── Var maps ─────────────────────────────────────────────
   const varWorkTypeMap = useMemo(
     () => new Map(effectiveVariables.map((v) => [v.id, v.workTypeIds ?? []])),
-    [effectiveVariables],
+    [effectiveVariables]
   );
   const varM2Map = useMemo(() => {
     const m = new Map<string, number>();
@@ -122,7 +134,10 @@ export function useCuadrillasData() {
   }, [effectiveVariables]);
 
   // ─── Filtered by period ───────────────────────────────────
-  const filteredProd = useMemo(() => filterByPeriod(effectiveProd, periodKpi), [effectiveProd, periodKpi]);
+  const filteredProd = useMemo(
+    () => filterByPeriod(effectiveProd, periodKpi),
+    [effectiveProd, periodKpi]
+  );
 
   // ─── Work type stats ──────────────────────────────────────
   const prodByWorkType = useMemo(() => {
@@ -156,11 +171,23 @@ export function useCuadrillasData() {
   }, [filteredProd, varWorkTypeMap, varM2Map]);
 
   return {
-    crewsLoading, workTypesLoading, dataLoading,
-    effectiveCrews, effectiveWorkTypes, effectiveProd, effectiveVariables,
-    projectMap, productMap, workTypeMap, workTypeRateMap, varWorkTypeMap,
-    periodKpi, setPeriodKpi,
-    prodByWorkType, m2ByWorkType,
-    createCrew, updateWorkType,
+    crewsLoading,
+    workTypesLoading,
+    dataLoading,
+    effectiveCrews,
+    effectiveWorkTypes,
+    effectiveProd,
+    effectiveVariables,
+    projectMap,
+    productMap,
+    workTypeMap,
+    workTypeRateMap,
+    varWorkTypeMap,
+    periodKpi,
+    setPeriodKpi,
+    prodByWorkType,
+    m2ByWorkType,
+    createCrew,
+    updateWorkType,
   };
 }

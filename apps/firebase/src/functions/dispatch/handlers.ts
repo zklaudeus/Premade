@@ -16,7 +16,7 @@ const MAX_BATCH_SIZE = 400;
 async function checkStock(
   projectId: string,
   variableId: string,
-  additionalQty: number,
+  additionalQty: number
 ): Promise<string | null> {
   const [prodSnap, dispSnap] = await Promise.all([
     db
@@ -70,7 +70,11 @@ export async function createDispatchEntry(
     if (!variableSnap.exists) return { data: null, error: "Variable no encontrada" };
 
     // Stock validation
-    const stockErr = await checkStock(parsed.data.projectId, parsed.data.variableId, parsed.data.quantity);
+    const stockErr = await checkStock(
+      parsed.data.projectId,
+      parsed.data.variableId,
+      parsed.data.quantity
+    );
     if (stockErr) return { data: null, error: stockErr };
 
     const docRef = db.collection(COLLECTION).doc();
@@ -285,6 +289,15 @@ export async function deleteDispatchEntry(
     const doc = await docRef.get();
     if (!doc.exists) {
       return { data: null, error: "Despacho no encontrado" };
+    }
+
+    // Block deletion of invoiced dispatch entries
+    const entry = doc.data()!;
+    if (entry.invoiced) {
+      return {
+        data: null,
+        error: "No se puede eliminar un despacho facturado. Elimina la factura primero.",
+      };
     }
 
     await docRef.delete();

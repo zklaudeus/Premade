@@ -83,7 +83,7 @@ export function getDateRange(period: AnalyticsPeriod): DateRange {
 
 export function filterByPeriod<T extends { date: string }>(
   entries: T[],
-  period: AnalyticsPeriod,
+  period: AnalyticsPeriod
 ): T[] {
   if (period === "all") return entries;
   const { start, end } = getDateRange(period);
@@ -108,7 +108,9 @@ export function PeriodFilter({ period, onPeriodChange }: PeriodFilterProps) {
       </SelectTrigger>
       <SelectContent className="min-w-[12rem]">
         <SelectGroup>
-          <SelectLabel className="text-xs font-medium text-gray-400 px-3 py-1.5">Período</SelectLabel>
+          <SelectLabel className="text-xs font-medium text-gray-400 px-3 py-1.5">
+            Período
+          </SelectLabel>
           <SelectItem value="today">Hoy</SelectItem>
           <SelectItem value="yesterday">Ayer</SelectItem>
           <SelectItem value="this-week">Esta semana</SelectItem>

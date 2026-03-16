@@ -18,6 +18,7 @@ interface DispatchStore {
   entries: DispatchEntry[];
   loading: boolean;
   error: string | null;
+  _lastFilters: GetDispatchFilters | undefined;
   fetchEntries: (filters?: GetDispatchFilters) => Promise<void>;
   createEntry: (data: CreateDispatchEntryRequest) => Promise<boolean>;
   bulkCreateEntries: (data: BulkCreateDispatchRequest) => Promise<boolean>;
@@ -32,6 +33,7 @@ interface DispatchStore {
     }
   ) => Promise<boolean>;
   deleteEntry: (entryId: string) => Promise<boolean>;
+  reset: () => void;
 }
 
 export const useDispatchStore = create<DispatchStore>()(
@@ -39,9 +41,10 @@ export const useDispatchStore = create<DispatchStore>()(
     entries: [],
     loading: false,
     error: null,
+    _lastFilters: undefined,
 
     fetchEntries: async (filters) => {
-      set({ loading: true, error: null });
+      set({ loading: true, error: null, _lastFilters: filters });
       try {
         const response = await callFunction<DispatchEntry[]>("getDispatchEntriesFn", filters ?? {});
         if (response.error) {
@@ -68,7 +71,7 @@ export const useDispatchStore = create<DispatchStore>()(
           return false;
         }
         toast.success("Despacho registrado");
-        await get().fetchEntries();
+        await get().fetchEntries(get()._lastFilters);
         return true;
       } catch (err) {
         console.error("[dispatch-store] createEntry:", err);
@@ -85,7 +88,7 @@ export const useDispatchStore = create<DispatchStore>()(
           return false;
         }
         toast.success(`${response.data?.count ?? 0} despachos registrados`);
-        await get().fetchEntries();
+        await get().fetchEntries(get()._lastFilters);
         return true;
       } catch (err) {
         console.error("[dispatch-store] bulkCreateEntries:", err);
@@ -105,7 +108,9 @@ export const useDispatchStore = create<DispatchStore>()(
           return false;
         }
         set((state) => ({
-          entries: state.entries.map((e) => (e.id === entryId ? { ...e, ...updates } : e)),
+          entries: state.entries.map((e) =>
+            e.id === entryId ? { ...e, ...(response.data ?? updates) } : e
+          ),
         }));
         toast.success("Despacho actualizado");
         return true;
@@ -134,5 +139,7 @@ export const useDispatchStore = create<DispatchStore>()(
         return false;
       }
     },
+
+    reset: () => set({ entries: [], loading: false, error: null, _lastFilters: undefined }),
   }))
 );

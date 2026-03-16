@@ -2,9 +2,9 @@
 
 import { DataTable } from "@/components/DataTable";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
+import type { FilterDef } from "@/components/FilterDropdown";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import type { FilterDef } from "@/components/FilterDropdown";
 import { callFunction } from "@/lib/firebase/functions";
 import { formatCLP, formatDateShort } from "@/lib/format";
 import { useDispatchStore } from "@/stores/dispatch-store";
@@ -29,7 +29,6 @@ import {
 } from "@premade/ui/components/dropdown-menu";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
-import { TooltipProvider } from "@premade/ui/components/tooltip";
 import {
   Table,
   TableBody,
@@ -38,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
+import { TooltipProvider } from "@premade/ui/components/tooltip";
 import { IconDots, IconFileInvoice, IconPlus } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
@@ -66,7 +66,7 @@ export default function FacturacionPage() {
   const [selectedGuides, setSelectedGuides] = useState<Set<string>>(new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [variableMap, setVariableMap] = useState<Record<string, { name: string; price: number }>>(
-    {},
+    {}
   );
 
   useEffect(() => {
@@ -90,8 +90,8 @@ export default function FacturacionPage() {
           callFunction<Product[]>("getProductsByProjectFn", { projectId: pid }).then((r) => ({
             projectId: pid,
             products: r.data ?? [],
-          })),
-        ),
+          }))
+        )
       );
       const varRequests: Array<{ projectId: string; productId: string }> = [];
       for (const { projectId, products } of productResults) {
@@ -99,14 +99,15 @@ export default function FacturacionPage() {
       }
       const varResults = await Promise.all(
         varRequests.map((req) =>
-          callFunction<Variable[]>("getVariablesByProductFn", req).then((r) => r.data ?? []),
-        ),
+          callFunction<Variable[]>("getVariablesByProductFn", req).then((r) => r.data ?? [])
+        )
       );
       for (const vars of varResults) {
         for (const v of vars) vMap[v.id] = { name: v.name, price: v.price ?? 0 };
       }
-    } catch {
-      /* silent */
+    } catch (err) {
+      console.error("[facturacion] loadVariableData:", err);
+      toast.error("Error al cargar datos de variables");
     }
     setVariableMap(vMap);
   }, [dispatchEntries]);
@@ -118,7 +119,7 @@ export default function FacturacionPage() {
   // ── Uninvoiced guides ──
   const uninvoicedEntries = useMemo(
     () => dispatchEntries.filter((e) => !e.invoiced && e.guideNumber),
-    [dispatchEntries],
+    [dispatchEntries]
   );
 
   const groupedByGuide = useMemo(() => {
@@ -229,7 +230,11 @@ export default function FacturacionPage() {
         header: "Fecha",
         cell: ({ row }) => formatDateShort(row.original.date),
       },
-      { accessorKey: "projectId", header: "Proyecto", cell: ({ row }) => projectMap[row.original.projectId] ?? row.original.projectId },
+      {
+        accessorKey: "projectId",
+        header: "Proyecto",
+        cell: ({ row }) => projectMap[row.original.projectId] ?? row.original.projectId,
+      },
       { accessorKey: "clientName", header: "Cliente" },
       {
         accessorKey: "total",
@@ -253,24 +258,49 @@ export default function FacturacionPage() {
             <div className="text-right">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label="Acciones" className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Acciones"
+                    className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
                     <IconDots className="size-4 text-gray-400" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {inv.status === "draft" && (
-                    <DropdownMenuItem className="cursor-pointer" onClick={() => updateStatus(inv.id, "sent")}>Marcar como enviada</DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="cursor-pointer"
+                      onClick={() => updateStatus(inv.id, "sent")}
+                    >
+                      Marcar como enviada
+                    </DropdownMenuItem>
                   )}
                   {inv.status !== "paid" && (
-                    <DropdownMenuItem className="cursor-pointer" onClick={() => updateStatus(inv.id, "paid")}>Marcar como pagada</DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="cursor-pointer"
+                      onClick={() => updateStatus(inv.id, "paid")}
+                    >
+                      Marcar como pagada
+                    </DropdownMenuItem>
                   )}
                   {inv.status === "sent" && (
-                    <DropdownMenuItem className="cursor-pointer" onClick={() => updateStatus(inv.id, "draft")}>Revertir a borrador</DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="cursor-pointer"
+                      onClick={() => updateStatus(inv.id, "draft")}
+                    >
+                      Revertir a borrador
+                    </DropdownMenuItem>
                   )}
                   {inv.status !== "paid" && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem className="cursor-pointer text-red-600 focus:text-red-600" onClick={() => setDeleteTarget(inv)}>Eliminar</DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="cursor-pointer text-red-600 focus:text-red-600"
+                        onClick={() => setDeleteTarget(inv)}
+                      >
+                        Eliminar
+                      </DropdownMenuItem>
                     </>
                   )}
                 </DropdownMenuContent>
@@ -281,7 +311,7 @@ export default function FacturacionPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, updateStatus],
+    [projectMap, updateStatus]
   );
 
   if (loading && invoices.length === 0) return <PageSkeleton showTitle showAction kpiCount={4} />;
@@ -299,9 +329,21 @@ export default function FacturacionPage() {
       <TooltipProvider delayDuration={200}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 mb-6">
           <KpiCard label="Facturas" value={kpis.count} tooltip="Total de facturas emitidas" />
-          <KpiCard label="Total facturado" value={formatCLP(kpis.total)} tooltip="Suma de todas las facturas" />
-          <KpiCard label="Pagado" value={formatCLP(kpis.paid)} tooltip="Total de facturas pagadas" />
-          <KpiCard label="Pendiente" value={formatCLP(kpis.pending)} tooltip="Total de facturas pendientes de pago" />
+          <KpiCard
+            label="Total facturado"
+            value={formatCLP(kpis.total)}
+            tooltip="Suma de todas las facturas"
+          />
+          <KpiCard
+            label="Pagado"
+            value={formatCLP(kpis.paid)}
+            tooltip="Total de facturas pagadas"
+          />
+          <KpiCard
+            label="Pendiente"
+            value={formatCLP(kpis.pending)}
+            tooltip="Total de facturas pendientes de pago"
+          />
         </div>
       </TooltipProvider>
 
@@ -313,15 +355,48 @@ export default function FacturacionPage() {
         emptyIcon={<IconFileInvoice className="size-8 text-gray-400" />}
         emptyTitle="Sin facturas"
         emptyDescription="Crea tu primera factura seleccionando guías de despacho"
-        emptyAction={<Button onClick={() => setCreateOpen(true)} className="cursor-pointer">Crear factura</Button>}
-        filters={[
-          { key: "project", value: projectFilter, onChange: setProjectFilter, placeholder: "Proyecto", allLabel: "Todos los proyectos", options: projects.map((p) => ({ id: p.id, label: p.name })) },
-          { key: "status", value: statusFilter, onChange: setStatusFilter, placeholder: "Estado", allLabel: "Todos los estados", options: [{ id: "draft", label: "Borrador" }, { id: "sent", label: "Enviada" }, { id: "paid", label: "Pagada" }] },
-        ] satisfies FilterDef[]}
+        emptyAction={
+          <Button onClick={() => setCreateOpen(true)} className="cursor-pointer">
+            Crear factura
+          </Button>
+        }
+        filters={
+          [
+            {
+              key: "project",
+              value: projectFilter,
+              onChange: setProjectFilter,
+              placeholder: "Proyecto",
+              allLabel: "Todos los proyectos",
+              options: projects.map((p) => ({ id: p.id, label: p.name })),
+            },
+            {
+              key: "status",
+              value: statusFilter,
+              onChange: setStatusFilter,
+              placeholder: "Estado",
+              allLabel: "Todos los estados",
+              options: [
+                { id: "draft", label: "Borrador" },
+                { id: "sent", label: "Enviada" },
+                { id: "paid", label: "Pagada" },
+              ],
+            },
+          ] satisfies FilterDef[]
+        }
       />
 
       {/* Create Invoice Dialog */}
-      <Dialog open={createOpen} onOpenChange={(o) => { setCreateOpen(o); if (!o) { setFormNumber(""); setSelectedGuides(new Set()); } }}>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(o) => {
+          setCreateOpen(o);
+          if (!o) {
+            setFormNumber("");
+            setSelectedGuides(new Set());
+          }
+        }}
+      >
         <DialogContent className="max-w-[36rem] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-lg font-medium">Crear factura</DialogTitle>
@@ -329,17 +404,32 @@ export default function FacturacionPage() {
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">N° Factura</Label>
-              <Input variant="gris" placeholder="Ej: F-001" value={formNumber} onChange={(e) => setFormNumber(e.target.value)} />
+              <Input
+                variant="gris"
+                placeholder="Ej: F-001"
+                value={formNumber}
+                onChange={(e) => setFormNumber(e.target.value)}
+              />
             </div>
 
             {groupedByGuide.size === 0 ? (
-              <p className="text-sm text-gray-400 py-6 text-center">No hay guías pendientes de facturar</p>
+              <p className="text-sm text-gray-400 py-6 text-center">
+                No hay guías pendientes de facturar
+              </p>
             ) : (
               <>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-gray-600">{groupedByGuide.size} guías sin facturar</span>
-                  <button type="button" onClick={toggleAll} className="text-xs font-medium text-gray-500 hover:text-gray-900 transition-colors cursor-pointer">
-                    {selectedGuides.size === groupedByGuide.size ? "Deseleccionar todo" : "Seleccionar todo"}
+                  <span className="text-xs font-medium text-gray-600">
+                    {groupedByGuide.size} guías sin facturar
+                  </span>
+                  <button
+                    type="button"
+                    onClick={toggleAll}
+                    className="text-xs font-medium text-gray-500 hover:text-gray-900 transition-colors cursor-pointer"
+                  >
+                    {selectedGuides.size === groupedByGuide.size
+                      ? "Deseleccionar todo"
+                      : "Seleccionar todo"}
                   </button>
                 </div>
                 <Table>
@@ -356,25 +446,52 @@ export default function FacturacionPage() {
                   <TableBody>
                     {[...groupedByGuide.entries()].map(([guide, entries]) => {
                       const isSelected = selectedGuides.has(guide);
-                      const total = entries.reduce((s, e) => s + e.quantity * (variableMap[e.variableId]?.price ?? 0), 0);
+                      const total = entries.reduce(
+                        (s, e) => s + e.quantity * (variableMap[e.variableId]?.price ?? 0),
+                        0
+                      );
                       const qty = entries.reduce((s, e) => s + e.quantity, 0);
-                      const projName = entries[0]?.projectId ? (projectMap[entries[0].projectId] ?? "") : "";
+                      const projName = entries[0]?.projectId
+                        ? (projectMap[entries[0].projectId] ?? "")
+                        : "";
                       return (
-                        <TableRow key={guide} className={`cursor-pointer transition-colors ${isSelected ? "bg-gray-50" : "bg-white hover:bg-gray-100/50"}`} onClick={() => toggleGuide(guide)}>
+                        <TableRow
+                          key={guide}
+                          className={`cursor-pointer transition-colors ${isSelected ? "bg-gray-50" : "bg-white hover:bg-gray-100/50"}`}
+                          onClick={() => toggleGuide(guide)}
+                        >
                           <TableCell className="w-10">
-                            <div className={`size-4 rounded border-2 transition-colors flex items-center justify-center ${isSelected ? "bg-gray-900 border-gray-900" : "border-gray-300"}`}>
+                            <div
+                              className={`size-4 rounded border-2 transition-colors flex items-center justify-center ${isSelected ? "bg-gray-900 border-gray-900" : "border-gray-300"}`}
+                            >
                               {isSelected && (
-                                <svg className="size-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} role="img" aria-label="Seleccionado">
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                <svg
+                                  className="size-3 text-white"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                  strokeWidth={3}
+                                  role="img"
+                                  aria-label="Seleccionado"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M5 13l4 4L19 7"
+                                  />
                                 </svg>
                               )}
                             </div>
                           </TableCell>
                           <TableCell className="font-medium">{guide}</TableCell>
                           <TableCell className="font-medium text-gray-600">{projName}</TableCell>
-                          <TableCell className="font-medium text-gray-600">{entries[0]?.date ?? ""}</TableCell>
+                          <TableCell className="font-medium text-gray-600">
+                            {entries[0]?.date ?? ""}
+                          </TableCell>
                           <TableCell className="font-medium text-right">{qty}</TableCell>
-                          <TableCell className="font-medium text-right">{formatCLP(total)}</TableCell>
+                          <TableCell className="font-medium text-right">
+                            {formatCLP(total)}
+                          </TableCell>
                         </TableRow>
                       );
                     })}
@@ -385,14 +502,30 @@ export default function FacturacionPage() {
 
             {selectedGuides.size > 0 && (
               <div className="bg-gris rounded-xl p-3 flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-600">{selectedGuides.size} guías seleccionadas</span>
+                <span className="text-sm font-medium text-gray-600">
+                  {selectedGuides.size} guías seleccionadas
+                </span>
                 <span className="text-lg font-medium">{formatCLP(selectedTotal)}</span>
               </div>
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setCreateOpen(false); setFormNumber(""); setSelectedGuides(new Set()); }} className="cursor-pointer">Cancelar</Button>
-            <Button onClick={handleCreate} disabled={isSubmitting || selectedGuides.size === 0 || !formNumber.trim()} className="cursor-pointer">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setCreateOpen(false);
+                setFormNumber("");
+                setSelectedGuides(new Set());
+              }}
+              className="cursor-pointer"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleCreate}
+              disabled={isSubmitting || selectedGuides.size === 0 || !formNumber.trim()}
+              className="cursor-pointer"
+            >
               {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : "Crear factura"}
             </Button>
           </DialogFooter>

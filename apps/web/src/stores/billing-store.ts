@@ -21,10 +21,12 @@ interface BillingStore {
   loading: boolean;
   error: string | null;
   generating: boolean;
+  _lastFilters: GetBillingFilters | undefined;
   fetchEntries: (filters?: GetBillingFilters) => Promise<void>;
   generateReport: (data: GenerateReportRequest) => Promise<boolean>;
   updateStatus: (id: string, status: "draft" | "approved" | "paid") => Promise<boolean>;
   deleteEntry: (id: string) => Promise<boolean>;
+  reset: () => void;
 }
 
 export const useBillingStore = create<BillingStore>()(
@@ -33,9 +35,10 @@ export const useBillingStore = create<BillingStore>()(
     loading: false,
     error: null,
     generating: false,
+    _lastFilters: undefined,
 
     fetchEntries: async (filters) => {
-      set({ loading: true, error: null });
+      set({ loading: true, error: null, _lastFilters: filters });
       try {
         const response = await callFunction<BillingEntry[]>("getBillingEntriesFn", filters ?? {});
         if (response.error) {
@@ -63,7 +66,7 @@ export const useBillingStore = create<BillingStore>()(
           return false;
         }
         toast.success("Informe generado");
-        await get().fetchEntries();
+        await get().fetchEntries(get()._lastFilters);
         return true;
       } catch (err) {
         console.error("[billing-store] generateReport:", err);
@@ -112,5 +115,8 @@ export const useBillingStore = create<BillingStore>()(
         return false;
       }
     },
+
+    reset: () =>
+      set({ entries: [], loading: false, error: null, generating: false, _lastFilters: undefined }),
   }))
 );

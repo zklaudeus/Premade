@@ -12,6 +12,7 @@ interface InvoiceStore {
   createInvoice: (data: CreateInvoiceRequest) => Promise<boolean>;
   updateStatus: (invoiceId: string, status: InvoiceStatus) => Promise<boolean>;
   deleteInvoice: (invoiceId: string) => Promise<boolean>;
+  reset: () => void;
 }
 
 export const useInvoiceStore = create<InvoiceStore>()(
@@ -97,5 +98,7 @@ export const useInvoiceStore = create<InvoiceStore>()(
         return false;
       }
     },
+
+    reset: () => set({ invoices: [], loading: false, error: null }),
   }))
 );

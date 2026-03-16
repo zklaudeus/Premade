@@ -96,7 +96,7 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
       return;
     }
 
-    let success: boolean = false;
+    let success = false;
 
     if (isEditing) {
       success = await updateProject({

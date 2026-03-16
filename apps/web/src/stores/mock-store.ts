@@ -30,7 +30,7 @@ export const useMockStore = create<MockStore>()(
         import("@/lib/mock-data").then((m) => set({ mockData: m.MOCK_DATA }));
       }
     },
-  })),
+  }))
 );
 
 /**

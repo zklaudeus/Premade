@@ -12,6 +12,7 @@ interface ProductStore {
   createProduct: (data: CreateProductRequest) => Promise<string | null>;
   updateProduct: (data: UpdateProductRequest) => Promise<boolean>;
   deleteProduct: (projectId: string, productId: string) => Promise<boolean>;
+  reset: () => void;
 }
 
 export const useProductStore = create<ProductStore>()(
@@ -93,5 +94,7 @@ export const useProductStore = create<ProductStore>()(
         return false;
       }
     },
+
+    reset: () => set({ products: [], loading: false, error: null }),
   }))
 );

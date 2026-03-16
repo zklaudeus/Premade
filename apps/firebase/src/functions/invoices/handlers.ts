@@ -29,6 +29,20 @@ export async function createInvoice(data: unknown, userId: string): Promise<Func
     const projectDoc = await db.collection("projects").doc(projectId).get();
     if (!projectDoc.exists) return { data: null, error: "Proyecto no encontrado" };
 
+    // Check invoice number uniqueness within project
+    const existingInvoice = await db
+      .collection(COLLECTION)
+      .where("projectId", "==", projectId)
+      .where("invoiceNumber", "==", invoiceNumber)
+      .limit(1)
+      .get();
+    if (!existingInvoice.empty) {
+      return {
+        data: null,
+        error: `Ya existe una factura con número "${invoiceNumber}" en este proyecto`,
+      };
+    }
+
     const dispatchDocs = await Promise.all(
       dispatchEntryIds.map((id) => db.collection("dispatchEntries").doc(id).get())
     );
@@ -46,6 +60,9 @@ export async function createInvoice(data: unknown, userId: string): Promise<Func
     for (const doc of dispatchDocs) {
       if (!doc.exists) return { data: null, error: `Despacho ${doc.id} no encontrado` };
       const entry = doc.data()!;
+      if (entry.projectId !== projectId) {
+        return { data: null, error: `Despacho ${doc.id} no pertenece a este proyecto` };
+      }
       if (entry.invoiced) return { data: null, error: `Despacho ${doc.id} ya está facturado` };
 
       let variableName = entry.variableId;
@@ -190,10 +207,13 @@ export async function deleteInvoice(data: unknown): Promise<FunctionResponse<{ i
     batch.delete(docRef);
     for (const item of invoice.items ?? []) {
       if (item.dispatchEntryId) {
-        batch.update(db.collection("dispatchEntries").doc(item.dispatchEntryId), {
-          invoiced: false,
-          updatedAt: FieldValue.serverTimestamp(),
-        });
+        const dispDoc = await db.collection("dispatchEntries").doc(item.dispatchEntryId).get();
+        if (dispDoc.exists) {
+          batch.update(dispDoc.ref, {
+            invoiced: false,
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+        }
       }
     }
     await batch.commit();

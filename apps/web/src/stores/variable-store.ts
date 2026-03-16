@@ -19,6 +19,7 @@ interface VariableStore {
   createVariable: (data: CreateVariableRequest) => Promise<boolean>;
   updateVariable: (data: UpdateVariableRequest) => Promise<boolean>;
   deleteVariable: (data: DeleteVariableRequest) => Promise<boolean>;
+  reset: () => void;
 }
 
 export const useVariableStore = create<VariableStore>()(
@@ -57,8 +58,8 @@ export const useVariableStore = create<VariableStore>()(
             callFunction<Variable[]>("getVariablesByProductFn", {
               projectId,
               productId,
-            }),
-          ),
+            })
+          )
         );
         const allVars: Variable[] = [];
         for (const response of results) {
@@ -124,5 +125,7 @@ export const useVariableStore = create<VariableStore>()(
         return false;
       }
     },
+
+    reset: () => set({ variables: [], loading: false, error: null }),
   }))
 );

@@ -36,7 +36,15 @@ interface VarRow {
 }
 
 function emptyRow(): VarRow {
-  return { name: "", code: "", requiredPerUnit: "", m2: "", price: "", workTypeIds: [], expanded: true };
+  return {
+    name: "",
+    code: "",
+    requiredPerUnit: "",
+    m2: "",
+    price: "",
+    workTypeIds: [],
+    expanded: true,
+  };
 }
 
 function varToRow(v: Variable): VarRow {
@@ -203,9 +211,7 @@ function ComponentItem({
                   >
                     <span
                       className={`inline-flex items-center justify-center rounded-full transition-all duration-200 ${
-                        isSelected
-                          ? "size-3.5 bg-white/20"
-                          : "size-3.5 bg-gray-300/50"
+                        isSelected ? "size-3.5 bg-white/20" : "size-3.5 bg-gray-300/50"
                       }`}
                     >
                       <IconCheck
@@ -331,7 +337,6 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
     }
   }, [product, projectId, fetchVariables]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: open triggers form reset
   useEffect(() => {
     if (open) {
       if (product) {

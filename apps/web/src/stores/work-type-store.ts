@@ -12,6 +12,7 @@ interface WorkTypeStore {
   createWorkType: (data: CreateWorkTypeRequest) => Promise<boolean>;
   updateWorkType: (data: UpdateWorkTypeRequest) => Promise<boolean>;
   deleteWorkType: (id: string) => Promise<boolean>;
+  reset: () => void;
 }
 
 export const useWorkTypeStore = create<WorkTypeStore>()(
@@ -90,5 +91,7 @@ export const useWorkTypeStore = create<WorkTypeStore>()(
         return false;
       }
     },
+
+    reset: () => set({ workTypes: [], loading: false, error: null }),
   }))
 );

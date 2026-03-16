@@ -8,7 +8,7 @@ export const createWorkTypeSchema = z.object({
 export const updateWorkTypeSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(100).optional(),
-  ratePerM2: z.number().nonnegative().optional(),
+  ratePerM2: z.number().positive("La tarifa debe ser mayor a 0").optional(),
   status: z.enum(["active", "inactive"]).optional(),
 });
 

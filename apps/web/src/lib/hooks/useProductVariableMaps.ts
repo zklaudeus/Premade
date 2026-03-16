@@ -2,7 +2,8 @@
 
 import { callFunction } from "@/lib/firebase/functions";
 import type { Product, Variable } from "@premade/types";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 interface ProductVariableMaps {
   productMap: Record<string, string>;
@@ -17,17 +18,20 @@ interface ProductVariableMaps {
  * from an array of entry projectIds. Used by produccion, despachos,
  * facturacion, reportes pages.
  */
-export function useProductVariableMaps(
-  entryProjectIds: string[],
-): ProductVariableMaps {
+export function useProductVariableMaps(entryProjectIds: string[]): ProductVariableMaps {
   const [productMap, setProductMap] = useState<Record<string, string>>({});
   const [variableMap, setVariableMap] = useState<Record<string, string>>({});
   const [variablePriceMap, setVariablePriceMap] = useState<Record<string, number>>({});
   const [variableM2Map, setVariableM2Map] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
 
+  // Stabilize the dependency — only re-run when the set of project IDs actually changes
+  const stableKey = useMemo(() => {
+    return [...new Set(entryProjectIds)].sort().join(",");
+  }, [entryProjectIds]);
+
   const loadMaps = useCallback(async () => {
-    const projectIds = [...new Set(entryProjectIds)];
+    const projectIds = stableKey.split(",").filter(Boolean);
     if (projectIds.length === 0) return;
 
     setLoading(true);
@@ -42,8 +46,8 @@ export function useProductVariableMaps(
           callFunction<Product[]>("getProductsByProjectFn", { projectId: pid }).then((r) => ({
             projectId: pid,
             products: r.data ?? [],
-          })),
-        ),
+          }))
+        )
       );
 
       const varRequests: Array<{ projectId: string; productId: string }> = [];
@@ -56,8 +60,8 @@ export function useProductVariableMaps(
 
       const varResults = await Promise.all(
         varRequests.map((req) =>
-          callFunction<Variable[]>("getVariablesByProductFn", req).then((r) => r.data ?? []),
-        ),
+          callFunction<Variable[]>("getVariablesByProductFn", req).then((r) => r.data ?? [])
+        )
       );
 
       for (const vars of varResults) {
@@ -67,8 +71,9 @@ export function useProductVariableMaps(
           if (v.m2) vM2Map[v.id] = v.m2;
         }
       }
-    } catch {
-      /* silent */
+    } catch (err) {
+      console.error("[useProductVariableMaps] error:", err);
+      toast.error("Error al cargar productos y variables");
     }
 
     setProductMap(pMap);
@@ -76,11 +81,11 @@ export function useProductVariableMaps(
     setVariablePriceMap(vPriceMap);
     setVariableM2Map(vM2Map);
     setLoading(false);
-  }, [entryProjectIds]);
+  }, [stableKey]);
 
   useEffect(() => {
-    if (entryProjectIds.length > 0) loadMaps();
-  }, [entryProjectIds.length, loadMaps]);
+    if (stableKey) loadMaps();
+  }, [stableKey, loadMaps]);
 
   return { productMap, variableMap, variablePriceMap, variableM2Map, loading };
 }

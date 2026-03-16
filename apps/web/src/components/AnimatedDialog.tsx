@@ -52,7 +52,7 @@ export function AnimatedDialog({
     (e: React.MouseEvent) => {
       if (e.target === e.currentTarget) onOpenChange(false);
     },
-    [onOpenChange],
+    [onOpenChange]
   );
 
   const origin = originRef.current ?? { x: 0, y: 0 };
@@ -63,6 +63,7 @@ export function AnimatedDialog({
   return createPortal(
     <AnimatePresence>
       {open && (
+        // biome-ignore lint/a11y/useKeyWithClickEvents: overlay uses Escape key via onOpenChange
         <div className="fixed inset-0 z-50" onClick={handleOverlayClick}>
           {/* Backdrop */}
           <motion.div
@@ -105,7 +106,7 @@ export function AnimatedDialog({
               }}
               className={cn(
                 "pointer-events-auto relative w-full max-w-[28rem] bg-white shadow-xl rounded-2xl border border-gray-200",
-                className,
+                className
               )}
             >
               {/* Close button */}
@@ -123,6 +124,6 @@ export function AnimatedDialog({
         </div>
       )}
     </AnimatePresence>,
-    document.body,
+    document.body
   );
 }

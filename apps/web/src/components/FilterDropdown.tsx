@@ -1,6 +1,11 @@
 "use client";
 
-import { IconAdjustmentsHorizontal, IconArrowLeft, IconChevronRight, IconX } from "@tabler/icons-react";
+import {
+  IconAdjustmentsHorizontal,
+  IconArrowLeft,
+  IconChevronRight,
+  IconX,
+} from "@tabler/icons-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useMeasure from "react-use-measure";
@@ -56,14 +61,11 @@ export function FilterDropdown({ filters }: { filters: FilterDef[] }) {
           filterKey: f.key,
         })),
       })),
-    [filters],
+    [filters]
   );
 
   // Derive active filters for tags
-  const activeFilters = useMemo(
-    () => filters.filter((f) => f.value !== "all"),
-    [filters],
-  );
+  const activeFilters = useMemo(() => filters.filter((f) => f.value !== "all"), [filters]);
 
   // Reset nav when opening
   const handleOpen = useCallback(() => {
@@ -124,7 +126,7 @@ export function FilterDropdown({ filters }: { filters: FilterDef[] }) {
         setOpen(false);
       }
     },
-    [filters],
+    [filters]
   );
 
   const handleBack = useCallback(() => {
@@ -134,16 +136,6 @@ export function FilterDropdown({ filters }: { filters: FilterDef[] }) {
       setTitleStack((prev) => prev.slice(0, -1));
     }
   }, [navStack.length]);
-
-  const handleRemoveFilter = useCallback(
-    (filterKey: string) => {
-      const filterDef = filters.find((f) => f.key === filterKey);
-      if (filterDef) {
-        filterDef.onChange("all");
-      }
-    },
-    [filters],
-  );
 
   const tagCount = activeFilters.length;
 
@@ -221,9 +213,7 @@ export function FilterDropdown({ filters }: { filters: FilterDef[] }) {
                               type="button"
                               onClick={() => handleItemClick(item)}
                               className={`flex items-center justify-between w-full px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
-                                isActive
-                                  ? "text-gray-900 bg-gris"
-                                  : "text-gray-700 hover:bg-gris"
+                                isActive ? "text-gray-900 bg-gris" : "text-gray-700 hover:bg-gris"
                               }`}
                             >
                               <span>{item.label}</span>

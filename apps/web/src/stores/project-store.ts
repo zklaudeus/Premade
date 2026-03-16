@@ -12,6 +12,7 @@ interface ProjectStore {
   createProject: (data: CreateProjectRequest) => Promise<string | null>;
   updateProject: (data: UpdateProjectRequest) => Promise<boolean>;
   deleteProject: (id: string) => Promise<boolean>;
+  reset: () => void;
 }
 
 export const useProjectStore = create<ProjectStore>()(
@@ -90,5 +91,7 @@ export const useProjectStore = create<ProjectStore>()(
         return false;
       }
     },
+
+    reset: () => set({ projects: [], loading: false, error: null }),
   }))
 );

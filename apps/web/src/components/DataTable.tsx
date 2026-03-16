@@ -4,6 +4,7 @@ import type { FilterDef } from "@/components/FilterDropdown";
 import { FilterDropdown, FilterTags } from "@/components/FilterDropdown";
 import type { AnalyticsPeriod } from "@/components/PeriodFilter";
 import { PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
+import { Button } from "@premade/ui/components/button";
 import { Input } from "@premade/ui/components/input";
 import {
   Table,
@@ -13,7 +14,6 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
-import { Button } from "@premade/ui/components/button";
 import { IconChevronLeft, IconChevronRight, IconSearch } from "@tabler/icons-react";
 import {
   type ColumnDef,

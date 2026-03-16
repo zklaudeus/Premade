@@ -24,7 +24,10 @@ export const updateBillingStatusFn = onCall(callOpts, async (request) => {
   // Only admins can approve/pay billing
   const role = getUserRole(request.auth.token);
   if (role !== "admin") {
-    throw new HttpsError("permission-denied", "Solo administradores pueden cambiar estado de facturación");
+    throw new HttpsError(
+      "permission-denied",
+      "Solo administradores pueden cambiar estado de facturación"
+    );
   }
   return updateBillingStatus(request.data, request.auth.uid);
 });

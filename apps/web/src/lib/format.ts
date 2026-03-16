@@ -10,7 +10,20 @@ export function formatDateCL(iso: string): string {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
-const SHORT_MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const SHORT_MONTHS = [
+  "Ene",
+  "Feb",
+  "Mar",
+  "Abr",
+  "May",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dic",
+];
 
 /** Convert "YYYY-MM-DD" → "Feb 19" (short month + day) */
 export function formatDateShort(iso: string): string {

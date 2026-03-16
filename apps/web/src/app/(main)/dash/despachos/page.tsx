@@ -3,13 +3,13 @@
 import { DataTable } from "@/components/DataTable";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { EntryWizardDialog } from "@/components/EntryWizardDialog";
+import type { FilterDef } from "@/components/FilterDropdown";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import type { FilterDef } from "@/components/FilterDropdown";
 import { formatDateShort } from "@/lib/format";
 import { useProductVariableMaps } from "@/lib/hooks/useProductVariableMaps";
-import { useMockData } from "@/stores/mock-store";
 import { useDispatchStore } from "@/stores/dispatch-store";
+import { useMockData } from "@/stores/mock-store";
 import { useProjectStore } from "@/stores/project-store";
 import type { DispatchEntry } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
@@ -38,8 +38,7 @@ import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 export default function DespachosPage() {
-  const { entries, loading, fetchEntries, updateEntry, deleteEntry } =
-    useDispatchStore();
+  const { entries, loading, fetchEntries, updateEntry, deleteEntry } = useDispatchStore();
   const { projects, fetchProjects } = useProjectStore();
   const { hasMock, mockData } = useMockData();
 
@@ -69,20 +68,17 @@ export default function DespachosPage() {
 
   // ── Shared hook ──
   const entryProjectIds = useMemo(() => entries.map((e) => e.projectId), [entries]);
-  const {
-    productMap: hookProductMap,
-    variableMap: hookVariableMap,
-    variablePriceMap: hookPriceMap,
-  } = useProductVariableMaps(entryProjectIds);
+  const { productMap: hookProductMap, variableMap: hookVariableMap } =
+    useProductVariableMaps(entryProjectIds);
 
   // ── Effective data ──
   const effectiveEntries = useMemo(
     () => (hasMock && mockData ? [...entries, ...mockData.dispEntries] : entries),
-    [entries, hasMock, mockData],
+    [entries, hasMock, mockData]
   );
   const effectiveProjects = useMemo(
     () => (hasMock && mockData ? [...projects, ...mockData.projects] : projects),
-    [projects, hasMock, mockData],
+    [projects, hasMock, mockData]
   );
 
   const projectMap = useMemo(() => {
@@ -108,16 +104,6 @@ export default function DespachosPage() {
     }
     return base;
   }, [hookVariableMap, hasMock, mockData]);
-
-  const effectivePriceMap = useMemo(() => {
-    const base = { ...hookPriceMap };
-    if (hasMock && mockData) {
-      for (const v of mockData.allVariables) {
-        if (v.price) base[v.id] = v.price;
-      }
-    }
-    return base;
-  }, [hookPriceMap, hasMock, mockData]);
 
   // ── Cascading filters ──
   function handleProjectFilterChange(value: string) {
@@ -161,7 +147,7 @@ export default function DespachosPage() {
         if (variableFilter !== "all" && e.variableId !== variableFilter) return false;
         return true;
       }),
-    [effectiveEntries, productFilter, variableFilter],
+    [effectiveEntries, productFilter, variableFilter]
   );
 
   const today = format(new Date(), "yyyy-MM-dd");
@@ -219,16 +205,12 @@ export default function DespachosPage() {
       {
         accessorKey: "destination",
         header: "Destino",
-        cell: ({ row }) => (
-          <span className="text-gray-600">{row.original.destination || "—"}</span>
-        ),
+        cell: ({ row }) => <span className="text-gray-600">{row.original.destination || "—"}</span>,
       },
       {
         accessorKey: "guideNumber",
         header: "N° Guía",
-        cell: ({ row }) => (
-          <span className="text-gray-600">{row.original.guideNumber || "—"}</span>
-        ),
+        cell: ({ row }) => <span className="text-gray-600">{row.original.guideNumber || "—"}</span>,
       },
       {
         accessorKey: "invoiced",
@@ -306,7 +288,7 @@ export default function DespachosPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, effectiveProductMap, effectiveVariableMap, updateEntry],
+    [projectMap, effectiveProductMap, effectiveVariableMap, updateEntry]
   );
 
   const searchFilterFn = useCallback(
@@ -323,7 +305,7 @@ export default function DespachosPage() {
         e.guideNumber ?? "",
       ].some((f) => f.toLowerCase().includes(q));
     },
-    [projectMap, effectiveProductMap, effectiveVariableMap],
+    [projectMap, effectiveProductMap, effectiveVariableMap]
   );
 
   async function handleEditSave() {
@@ -374,8 +356,16 @@ export default function DespachosPage() {
       <TooltipProvider delayDuration={200}>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-1 mb-6">
           <KpiCard label="Hoy" value={kpis.todayTotal} tooltip="Componentes despachados hoy" />
-          <KpiCard label="Esta semana" value={kpis.weekTotal} tooltip="Componentes despachados esta semana" />
-          <KpiCard label="Total acumulado" value={kpis.allTotal} tooltip="Despachos totales acumulados" />
+          <KpiCard
+            label="Esta semana"
+            value={kpis.weekTotal}
+            tooltip="Componentes despachados esta semana"
+          />
+          <KpiCard
+            label="Total acumulado"
+            value={kpis.allTotal}
+            tooltip="Despachos totales acumulados"
+          />
         </div>
       </TooltipProvider>
 
@@ -438,19 +428,37 @@ export default function DespachosPage() {
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Cantidad</Label>
-              <Input variant="gris" type="number" min={1} value={editQty} onChange={(e) => setEditQty(e.target.value)} />
+              <Input
+                variant="gris"
+                type="number"
+                min={1}
+                value={editQty}
+                onChange={(e) => setEditQty(e.target.value)}
+              />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Destino</Label>
-              <Input variant="gris" placeholder="Destino" value={editDest} onChange={(e) => setEditDest(e.target.value)} />
+              <Input
+                variant="gris"
+                placeholder="Destino"
+                value={editDest}
+                onChange={(e) => setEditDest(e.target.value)}
+              />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">N° Guía</Label>
-              <Input variant="gris" placeholder="N° Guía" value={editGuide} onChange={(e) => setEditGuide(e.target.value)} />
+              <Input
+                variant="gris"
+                placeholder="N° Guía"
+                value={editGuide}
+                onChange={(e) => setEditGuide(e.target.value)}
+              />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditEntry(null)} className="cursor-pointer">Cancelar</Button>
+            <Button variant="outline" onClick={() => setEditEntry(null)} className="cursor-pointer">
+              Cancelar
+            </Button>
             <Button onClick={handleEditSave} disabled={editSubmitting} className="cursor-pointer">
               {editSubmitting ? <Loader2 className="size-4 animate-spin" /> : "Guardar"}
             </Button>

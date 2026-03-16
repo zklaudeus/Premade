@@ -1,7 +1,8 @@
 "use client";
 
-import { useProjectStore } from "@/stores/project-store";
 import { useMockData } from "@/stores/mock-store";
+import { useProjectStore } from "@/stores/project-store";
+import type { Project } from "@premade/types";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +12,6 @@ import {
 } from "@premade/ui/components/dropdown-menu";
 import { Skeleton } from "@premade/ui/components/skeleton";
 import { IconCheck, IconChevronDown, IconPlus } from "@tabler/icons-react";
-import type { Project } from "@premade/types";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -32,7 +32,7 @@ export function ProjectSwitcher({ onCreateProject }: ProjectSwitcherProps) {
 
   const effectiveProjects: Project[] = useMemo(
     () => (useMock && hasMock ? [...projects, ...(mockData?.projects ?? [])] : projects),
-    [projects, useMock, hasMock, mockData],
+    [projects, useMock, hasMock, mockData]
   );
 
   // Detect current project from URL
@@ -81,9 +81,7 @@ export function ProjectSwitcher({ onCreateProject }: ProjectSwitcherProps) {
             onSelect={() => router.push(`/dash/proyectos/${project.id}`)}
           >
             <div className="size-4 flex items-center justify-center shrink-0">
-              {currentProjectId === project.id && (
-                <IconCheck className="size-4 text-gray-900" />
-              )}
+              {currentProjectId === project.id && <IconCheck className="size-4 text-gray-900" />}
             </div>
             <span className="font-medium truncate">{project.name}</span>
           </DropdownMenuItem>

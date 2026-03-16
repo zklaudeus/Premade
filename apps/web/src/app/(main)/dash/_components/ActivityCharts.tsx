@@ -104,57 +104,57 @@ export function ProductionDispatchChart({
   return (
     <div>
       <div className="h-[280px] w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-          <defs>
-            <linearGradient id="prodGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#a855f7" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="#a855f7" stopOpacity={0} />
-            </linearGradient>
-            <linearGradient id="dispGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-          <XAxis
-            dataKey="date"
-            axisLine={false}
-            tickLine={false}
-            tick={{ fontSize: 11, fill: "#666666" }}
-            ticks={xTicks}
-            interval="preserveStartEnd"
-            tickFormatter={formatDateShort}
-          />
-          <YAxis
-            axisLine={false}
-            tickLine={false}
-            tick={{ fontSize: 11, fill: "#666666" }}
-            width={30}
-            domain={[0, Math.ceil(maxY * 1.1)]}
-            tickCount={2}
-          />
-          <Tooltip content={<CustomTooltip />} />
-          <Area
-            type="monotone"
-            dataKey="despacho"
-            stroke="#38bdf8"
-            strokeWidth={2}
-            fill="url(#dispGradient)"
-            dot={false}
-            activeDot={{ r: 4, fill: "#38bdf8" }}
-          />
-          <Area
-            type="monotone"
-            dataKey="produccion"
-            stroke="#a855f7"
-            strokeWidth={2}
-            fill="url(#prodGradient)"
-            dot={false}
-            activeDot={{ r: 4, fill: "#a855f7" }}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+            <defs>
+              <linearGradient id="prodGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#a855f7" stopOpacity={0.3} />
+                <stop offset="95%" stopColor="#a855f7" stopOpacity={0} />
+              </linearGradient>
+              <linearGradient id="dispGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.3} />
+                <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+            <XAxis
+              dataKey="date"
+              axisLine={false}
+              tickLine={false}
+              tick={{ fontSize: 11, fill: "#666666" }}
+              ticks={xTicks}
+              interval="preserveStartEnd"
+              tickFormatter={formatDateShort}
+            />
+            <YAxis
+              axisLine={false}
+              tickLine={false}
+              tick={{ fontSize: 11, fill: "#666666" }}
+              width={30}
+              domain={[0, Math.ceil(maxY * 1.1)]}
+              tickCount={2}
+            />
+            <Tooltip content={<CustomTooltip />} />
+            <Area
+              type="monotone"
+              dataKey="despacho"
+              stroke="#38bdf8"
+              strokeWidth={2}
+              fill="url(#dispGradient)"
+              dot={false}
+              activeDot={{ r: 4, fill: "#38bdf8" }}
+            />
+            <Area
+              type="monotone"
+              dataKey="produccion"
+              stroke="#a855f7"
+              strokeWidth={2}
+              fill="url(#prodGradient)"
+              dot={false}
+              activeDot={{ r: 4, fill: "#a855f7" }}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
       </div>
       {/* Legend */}
       <div className="flex flex-wrap gap-3 px-1 mt-2">
@@ -309,7 +309,7 @@ function CrewTooltip({
   active,
   payload,
   label,
-  crewNames,
+  crewNames: _crewNames,
 }: {
   active?: boolean;
   payload?: Array<{ value: number; dataKey: string; color: string }>;
@@ -465,7 +465,7 @@ function ProjectTooltip({
   active,
   payload,
   label,
-  projectNames,
+  projectNames: _projectNames,
 }: {
   active?: boolean;
   payload?: Array<{ value: number; dataKey: string; color: string }>;

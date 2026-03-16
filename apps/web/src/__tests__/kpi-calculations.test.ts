@@ -189,10 +189,7 @@ describe("calculateProductionValue", () => {
   });
 
   it("calculates total value correctly", () => {
-    const vars = [
-      makeVariable({ id: "v1", price: 5000 }),
-      makeVariable({ id: "v2", price: 3000 }),
-    ];
+    const vars = [makeVariable({ id: "v1", price: 5000 }), makeVariable({ id: "v2", price: 3000 })];
     const entries = [
       makeProd({ variableId: "v1", quantity: 10 }), // 10 * 5000 = 50000
       makeProd({ variableId: "v2", quantity: 20 }), // 20 * 3000 = 60000

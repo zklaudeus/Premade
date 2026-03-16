@@ -9,7 +9,6 @@ import { useProjectStore } from "@/stores/project-store";
 import { useVariableStore } from "@/stores/variable-store";
 import type { Variable } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
-import { TooltipProvider } from "@premade/ui/components/tooltip";
 import { Button } from "@premade/ui/components/button";
 import {
   DropdownMenu,
@@ -25,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
+import { TooltipProvider } from "@premade/ui/components/tooltip";
 import { IconArrowLeft, IconDots, IconVariable } from "@tabler/icons-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -40,7 +40,13 @@ export default function ProductDetailPage() {
 
   const { projects, fetchProjects } = useProjectStore();
   const { products, loading: productLoading, fetchProducts } = useProductStore();
-  const { variables, loading: variablesLoading, fetchVariables, deleteVariable, createVariable } = useVariableStore();
+  const {
+    variables,
+    loading: variablesLoading,
+    fetchVariables,
+    deleteVariable,
+    createVariable,
+  } = useVariableStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingVariable, setEditingVariable] = useState<Variable | null>(null);
@@ -50,21 +56,41 @@ export default function ProductDetailPage() {
   const project = projects.find((p) => p.id === projectId);
   const product = products.find((p) => p.id === productId);
 
-  useEffect(() => { if (projects.length === 0) fetchProjects(); }, [projects.length, fetchProjects]);
-  useEffect(() => { if (projectId && products.length === 0) fetchProducts(projectId); }, [projectId, products.length, fetchProducts]);
-  useEffect(() => { if (projectId && productId) fetchVariables(projectId, productId); }, [projectId, productId, fetchVariables]);
+  useEffect(() => {
+    if (projects.length === 0) fetchProjects();
+  }, [projects.length, fetchProjects]);
+  useEffect(() => {
+    if (projectId && products.length === 0) fetchProducts(projectId);
+  }, [projectId, products.length, fetchProducts]);
+  useEffect(() => {
+    if (projectId && productId) fetchVariables(projectId, productId);
+  }, [projectId, productId, fetchVariables]);
 
-  function handleCreate() { setEditingVariable(null); setDrawerOpen(true); }
-  function handleEdit(variable: Variable) { setEditingVariable(variable); setDrawerOpen(true); }
+  function handleCreate() {
+    setEditingVariable(null);
+    setDrawerOpen(true);
+  }
+  function handleEdit(variable: Variable) {
+    setEditingVariable(variable);
+    setDrawerOpen(true);
+  }
 
   async function handleDuplicateVariable(variable: Variable) {
     const success = await createVariable({
-      projectId, productId,
-      name: `${variable.name} (copia)`, code: `${variable.code}-copia`,
-      requiredPerUnit: variable.requiredPerUnit, m2: variable.m2 ?? 0,
-      price: variable.price ?? 0, unit: variable.unit, workTypeIds: variable.workTypeIds ?? [],
+      projectId,
+      productId,
+      name: `${variable.name} (copia)`,
+      code: `${variable.code}-copia`,
+      requiredPerUnit: variable.requiredPerUnit,
+      m2: variable.m2 ?? 0,
+      price: variable.price ?? 0,
+      unit: variable.unit,
+      workTypeIds: variable.workTypeIds ?? [],
     });
-    if (success) { toast.success("Componente duplicado"); fetchVariables(projectId, productId); }
+    if (success) {
+      toast.success("Componente duplicado");
+      fetchVariables(projectId, productId);
+    }
   }
 
   async function handleConfirmDelete() {
@@ -75,47 +101,88 @@ export default function ProductDetailPage() {
     setDeletingVariable(null);
   }
 
-  if ((productLoading && !product) || (!project && projects.length === 0)) return <PageSkeleton kpiCount={4} />;
+  if ((productLoading && !product) || (!project && projects.length === 0))
+    return <PageSkeleton kpiCount={4} />;
 
   if (!product) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
         <h3 className="text-lg font-medium mb-1">Tipología no encontrada</h3>
-        <p className="text-sm text-gray-500 mb-6">La tipología que buscas no existe o fue eliminada</p>
-        <Button onClick={() => router.push(`/dash/proyectos/${projectId}`)} className="cursor-pointer">Volver al proyecto</Button>
+        <p className="text-sm text-gray-500 mb-6">
+          La tipología que buscas no existe o fue eliminada
+        </p>
+        <Button
+          onClick={() => router.push(`/dash/proyectos/${projectId}`)}
+          className="cursor-pointer"
+        >
+          Volver al proyecto
+        </Button>
       </div>
     );
   }
 
   const totalVariables = variables.length;
-  const valorTotal = variables.reduce((acc, v) => acc + (v.m2 ?? 0) * v.requiredPerUnit * product.quantity * (product.costPerM2 ?? 0), 0);
+  const valorTotal = variables.reduce(
+    (acc, v) => acc + (v.m2 ?? 0) * v.requiredPerUnit * product.quantity * (product.costPerM2 ?? 0),
+    0
+  );
 
   return (
     <div className="space-y-6">
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-gray-500">
-        <Link href="/dash" className="font-medium hover:text-gray-900 transition-colors cursor-pointer">Inicio</Link>
+        <Link
+          href="/dash"
+          className="font-medium hover:text-gray-900 transition-colors cursor-pointer"
+        >
+          Inicio
+        </Link>
         <span>/</span>
-        <Link href={`/dash/proyectos/${projectId}`} className="font-medium hover:text-gray-900 transition-colors cursor-pointer">{project?.name ?? "..."}</Link>
+        <Link
+          href={`/dash/proyectos/${projectId}`}
+          className="font-medium hover:text-gray-900 transition-colors cursor-pointer"
+        >
+          {project?.name ?? "..."}
+        </Link>
         <span>/</span>
         <span className="font-medium text-gray-900">{product.name}</span>
       </div>
 
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" className="size-8 cursor-pointer" onClick={() => router.push(`/dash/proyectos/${projectId}`)} title="Volver al proyecto">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 cursor-pointer"
+          onClick={() => router.push(`/dash/proyectos/${projectId}`)}
+          title="Volver al proyecto"
+        >
           <IconArrowLeft className="size-4" />
         </Button>
         <h1 className="text-3xl font-bold tracking-tight">{product.name}</h1>
-        <Badge variant={product.status === "active" ? "default" : "secondary"}>{product.status === "active" ? "Activo" : "Completado"}</Badge>
+        <Badge variant={product.status === "active" ? "default" : "secondary"}>
+          {product.status === "active" ? "Activo" : "Completado"}
+        </Badge>
       </div>
 
       <TooltipProvider delayDuration={200}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
           <KpiCard label="Código" value={product.code} tooltip="Código de la tipología" />
-          <KpiCard label="Cantidad" value={product.quantity} tooltip="Cantidad objetivo de unidades" />
-          <KpiCard label="Componentes" value={totalVariables} tooltip="Número de componentes definidos" />
-          <KpiCard label="Valor total" value={formatCLP(valorTotal)} tooltip="Valor estimado total (precio × cantidad)" />
+          <KpiCard
+            label="Cantidad"
+            value={product.quantity}
+            tooltip="Cantidad objetivo de unidades"
+          />
+          <KpiCard
+            label="Componentes"
+            value={totalVariables}
+            tooltip="Número de componentes definidos"
+          />
+          <KpiCard
+            label="Valor total"
+            value={formatCLP(valorTotal)}
+            tooltip="Valor estimado total (precio × cantidad)"
+          />
         </div>
       </TooltipProvider>
 
@@ -123,17 +190,25 @@ export default function ProductDetailPage() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-medium">Componentes</h2>
-          <Button onClick={handleCreate} className="cursor-pointer">+ Crear componente</Button>
+          <Button onClick={handleCreate} className="cursor-pointer">
+            + Crear componente
+          </Button>
         </div>
 
         {variablesLoading ? (
           <PageSkeleton showTitle={false} kpiCount={0} tableRows={3} />
         ) : variables.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="rounded-full bg-gris p-4 mb-4"><IconVariable className="size-8 text-gray-400" /></div>
+            <div className="rounded-full bg-gris p-4 mb-4">
+              <IconVariable className="size-8 text-gray-400" />
+            </div>
             <h3 className="text-lg font-medium mb-1">Sin componentes</h3>
-            <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">Agrega los componentes que requiere esta tipología</p>
-            <Button onClick={handleCreate} className="cursor-pointer">Crear componente</Button>
+            <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">
+              Agrega los componentes que requiere esta tipología
+            </p>
+            <Button onClick={handleCreate} className="cursor-pointer">
+              Crear componente
+            </Button>
           </div>
         ) : (
           <Table>
@@ -149,23 +224,48 @@ export default function ProductDetailPage() {
             </TableHeader>
             <TableBody>
               {variables.map((variable) => (
-                <TableRow key={variable.id} className="bg-white hover:bg-gray-100/50 transition-colors group">
+                <TableRow
+                  key={variable.id}
+                  className="bg-white hover:bg-gray-100/50 transition-colors group"
+                >
                   <TableCell className="font-medium">{variable.name}</TableCell>
                   <TableCell className="font-medium text-gray-600">{variable.code}</TableCell>
                   <TableCell className="font-medium">{variable.requiredPerUnit}</TableCell>
                   <TableCell className="font-medium text-gray-600">{variable.unit}</TableCell>
-                  <TableCell className="font-medium">{(variable.requiredPerUnit * product.quantity).toLocaleString("es-CL")}</TableCell>
+                  <TableCell className="font-medium">
+                    {(variable.requiredPerUnit * product.quantity).toLocaleString("es-CL")}
+                  </TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity" aria-label="Acciones">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                          aria-label="Acciones"
+                        >
                           <IconDots className="size-4 text-gray-400" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem className="cursor-pointer" onClick={() => handleEdit(variable)}>Editar</DropdownMenuItem>
-                        <DropdownMenuItem className="cursor-pointer" onClick={() => handleDuplicateVariable(variable)}>Duplicar</DropdownMenuItem>
-                        <DropdownMenuItem className="cursor-pointer text-red-600" onClick={() => setDeletingVariable(variable)}>Eliminar</DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          onClick={() => handleEdit(variable)}
+                        >
+                          Editar
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          onClick={() => handleDuplicateVariable(variable)}
+                        >
+                          Duplicar
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="cursor-pointer text-red-600"
+                          onClick={() => setDeletingVariable(variable)}
+                        >
+                          Eliminar
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -176,7 +276,13 @@ export default function ProductDetailPage() {
         )}
       </div>
 
-      <VariableDrawer open={drawerOpen} onOpenChange={setDrawerOpen} variable={editingVariable} projectId={projectId} productId={productId} />
+      <VariableDrawer
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        variable={editingVariable}
+        projectId={projectId}
+        productId={productId}
+      />
 
       <DeleteConfirmDialog
         open={deletingVariable !== null}

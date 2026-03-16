@@ -6,7 +6,7 @@ export const createProjectSchema = z.object({
   name: z.string().min(1, "El nombre es requerido").max(100),
   code: z.string().min(1, "El código es requerido").max(20),
   client: z.string().max(100).optional().default(""),
-  totalHouses: z.number().int().positive("Debe ser mayor a 0").optional().default(0),
+  totalHouses: z.number().int().nonnegative().optional().default(1),
   purchaseOrderQty: z.number().int().nonnegative().optional().default(0),
   purchaseOrderPrice: z.number().nonnegative().optional().default(0),
   startDate: dateStr.optional().default("2026-01-01"),

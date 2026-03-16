@@ -19,7 +19,7 @@ const VALID_TRANSITIONS: Record<string, string[]> = {
 
 export async function generateBillingReport(
   data: unknown,
-  userId: string,
+  userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = generateBillingSchema.safeParse(data);
   if (!parsed.success) {
@@ -95,12 +95,9 @@ export async function generateBillingReport(
       .get();
 
     // Collect variable details (name, m2, workTypeIds)
-    const variableDetails = new Map<
-      string,
-      { name: string; m2: number; workTypeIds: string[] }
-    >();
+    const variableDetails = new Map<string, { name: string; m2: number; workTypeIds: string[] }>();
     const varSnapPromises = productsSnap.docs.map((productDoc) =>
-      productDoc.ref.collection("variables").get(),
+      productDoc.ref.collection("variables").get()
     );
     const varSnaps = await Promise.all(varSnapPromises);
     for (const varsSnap of varSnaps) {
@@ -209,7 +206,7 @@ export async function getBillingEntries(data: unknown): Promise<FunctionResponse
 
 export async function updateBillingStatus(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<any>> {
   const parsed = updateBillingStatusSchema.safeParse(data);
   if (!parsed.success) {
@@ -243,7 +240,7 @@ export async function updateBillingStatus(
 
 export async function deleteBillingEntry(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<{ success: boolean }>> {
   const parsed = deleteBillingSchema.safeParse(data);
   if (!parsed.success) {

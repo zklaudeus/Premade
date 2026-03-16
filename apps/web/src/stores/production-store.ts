@@ -19,6 +19,7 @@ interface ProductionStore {
   entries: ProductionEntry[];
   loading: boolean;
   error: string | null;
+  _lastFilters: GetProductionFilters | undefined;
   fetchEntries: (filters?: GetProductionFilters) => Promise<void>;
   createEntry: (data: CreateProductionEntryRequest) => Promise<boolean>;
   bulkCreateEntries: (data: BulkCreateProductionEntryRequest) => Promise<boolean>;
@@ -27,6 +28,7 @@ interface ProductionStore {
     updates: { quantity?: number; notes?: string }
   ) => Promise<boolean>;
   deleteEntry: (entryId: string) => Promise<boolean>;
+  reset: () => void;
 }
 
 export const useProductionStore = create<ProductionStore>()(
@@ -34,9 +36,10 @@ export const useProductionStore = create<ProductionStore>()(
     entries: [],
     loading: false,
     error: null,
+    _lastFilters: undefined,
 
     fetchEntries: async (filters) => {
-      set({ loading: true, error: null });
+      set({ loading: true, error: null, _lastFilters: filters });
       try {
         const response = await callFunction<ProductionEntry[]>(
           "getProductionEntriesFn",
@@ -66,7 +69,7 @@ export const useProductionStore = create<ProductionStore>()(
           return false;
         }
         toast.success("Producción registrada");
-        await get().fetchEntries();
+        await get().fetchEntries(get()._lastFilters);
         return true;
       } catch (err) {
         console.error("[production-store] createEntry:", err);
@@ -86,7 +89,7 @@ export const useProductionStore = create<ProductionStore>()(
           return false;
         }
         toast.success(`${response.data?.count ?? 0} registros creados`);
-        await get().fetchEntries();
+        await get().fetchEntries(get()._lastFilters);
         return true;
       } catch (err) {
         console.error("[production-store] bulkCreateEntries:", err);
@@ -106,7 +109,9 @@ export const useProductionStore = create<ProductionStore>()(
           return false;
         }
         set((state) => ({
-          entries: state.entries.map((e) => (e.id === entryId ? { ...e, ...updates } : e)),
+          entries: state.entries.map((e) =>
+            e.id === entryId ? { ...e, ...(response.data ?? updates) } : e
+          ),
         }));
         toast.success("Registro actualizado");
         return true;
@@ -135,5 +140,7 @@ export const useProductionStore = create<ProductionStore>()(
         return false;
       }
     },
+
+    reset: () => set({ entries: [], loading: false, error: null, _lastFilters: undefined }),
   }))
 );

@@ -17,7 +17,7 @@ async function validateFKs(
   projectId: string,
   productId: string,
   variableId: string,
-  crewId: string,
+  crewId: string
 ): Promise<string | null> {
   const [projectDoc, varDoc, crewDoc] = await Promise.all([
     db.collection("projects").doc(projectId).get(),
@@ -52,7 +52,7 @@ export async function createProductionEntry(
       parsed.data.projectId,
       parsed.data.productId,
       parsed.data.variableId,
-      parsed.data.crewId,
+      parsed.data.crewId
     );
     if (fkErr) return { data: null, error: fkErr };
 
@@ -120,8 +120,8 @@ export async function bulkCreateProductionEntries(
           .doc(productId)
           .collection("variables")
           .doc(item.variableId)
-          .get(),
-      ),
+          .get()
+      )
     );
     for (let i = 0; i < varChecks.length; i++) {
       const check = varChecks[i];
@@ -141,8 +141,8 @@ export async function bulkCreateProductionEntries(
           .where("crewId", "==", crewId)
           .where("date", "==", date)
           .limit(1)
-          .get(),
-      ),
+          .get()
+      )
     );
     for (let i = 0; i < dupChecks.length; i++) {
       const check = dupChecks[i];
@@ -229,11 +229,13 @@ export async function updateProductionEntry(data: unknown): Promise<FunctionResp
       if (reduction > 0) {
         // Check if reducing production by this amount would make stock negative
         const [prodSnap, dispSnap] = await Promise.all([
-          db.collection(COLLECTION)
+          db
+            .collection(COLLECTION)
             .where("projectId", "==", current?.projectId)
             .where("variableId", "==", current?.variableId)
             .get(),
-          db.collection("dispatchEntries")
+          db
+            .collection("dispatchEntries")
             .where("projectId", "==", current?.projectId)
             .where("variableId", "==", current?.variableId)
             .get(),
@@ -273,6 +275,32 @@ export async function deleteProductionEntry(
     const doc = await docRef.get();
     if (!doc.exists) {
       return { data: null, error: "Registro de producción no encontrado" };
+    }
+
+    // Stock validation: deleting production must not cause negative stock
+    const current = doc.data()!;
+    const [prodSnap, dispSnap] = await Promise.all([
+      db
+        .collection(COLLECTION)
+        .where("projectId", "==", current.projectId)
+        .where("variableId", "==", current.variableId)
+        .get(),
+      db
+        .collection("dispatchEntries")
+        .where("projectId", "==", current.projectId)
+        .where("variableId", "==", current.variableId)
+        .get(),
+    ]);
+    let totalProduced = 0;
+    for (const d of prodSnap.docs) totalProduced += d.data().quantity ?? 0;
+    let totalDispatched = 0;
+    for (const d of dispSnap.docs) totalDispatched += d.data().quantity ?? 0;
+    const newProduced = totalProduced - (current.quantity ?? 0);
+    if (newProduced < totalDispatched) {
+      return {
+        data: null,
+        error: `No se puede eliminar: stock quedaría en ${newProduced - totalDispatched} (despachado: ${totalDispatched})`,
+      };
     }
 
     await docRef.delete();

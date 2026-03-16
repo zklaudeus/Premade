@@ -86,23 +86,23 @@ export function UniversalChart({
   // ─── Filter options (from maps) ─────────────────────────
   const projectOptions = useMemo<FilterOption[]>(
     () => Array.from(projectMap.entries()).map(([id, label]) => ({ id, label })),
-    [projectMap],
+    [projectMap]
   );
   const productOptions = useMemo<FilterOption[]>(
     () => Array.from(productMap.entries()).map(([id, label]) => ({ id, label })),
-    [productMap],
+    [productMap]
   );
   const variableOptions = useMemo<FilterOption[]>(
     () => Array.from(variableMap.entries()).map(([id, label]) => ({ id, label })),
-    [variableMap],
+    [variableMap]
   );
   const crewOptions = useMemo<FilterOption[]>(
     () => Array.from(crewMap.entries()).map(([id, label]) => ({ id, label })),
-    [crewMap],
+    [crewMap]
   );
   const workTypeOptions = useMemo<FilterOption[]>(
     () => Array.from(workTypeMap.entries()).map(([id, label]) => ({ id, label })),
-    [workTypeMap],
+    [workTypeMap]
   );
 
   // ─── Apply filters to entries ───────────────────────────
@@ -114,7 +114,15 @@ export function UniversalChart({
     if (crewFilter !== "all") entries = entries.filter((e) => e.crewId === crewFilter);
     if (workTypeFilter !== "all") entries = entries.filter((e) => e.workTypeId === workTypeFilter);
     return entries;
-  }, [prodEntries, period, projectFilter, productFilter, variableFilter, crewFilter, workTypeFilter]);
+  }, [
+    prodEntries,
+    period,
+    projectFilter,
+    productFilter,
+    variableFilter,
+    crewFilter,
+    workTypeFilter,
+  ]);
 
   const filteredDisp = useMemo(() => {
     let entries = filterByPeriod(dispEntries, period);
@@ -148,8 +156,10 @@ export function UniversalChart({
       for (const e of filteredDisp) allDates.add(e.date);
       const prodByDate = new Map<string, number>();
       const dispByDate = new Map<string, number>();
-      for (const e of filteredProd) prodByDate.set(e.date, (prodByDate.get(e.date) ?? 0) + e.quantity);
-      for (const e of filteredDisp) dispByDate.set(e.date, (dispByDate.get(e.date) ?? 0) + e.quantity);
+      for (const e of filteredProd)
+        prodByDate.set(e.date, (prodByDate.get(e.date) ?? 0) + e.quantity);
+      for (const e of filteredDisp)
+        dispByDate.set(e.date, (dispByDate.get(e.date) ?? 0) + e.quantity);
 
       const sortedDates = Array.from(allDates).sort();
       let cumulProd = 0;
@@ -167,24 +177,88 @@ export function UniversalChart({
   // ─── Filter definitions ─────────────────────────────────
   const filters: FilterDef[] = useMemo(
     () => [
-      { key: "metric", value: metric, onChange: setMetric, placeholder: "Métrica", allLabel: "Producción", options: METRIC_OPTIONS },
+      {
+        key: "metric",
+        value: metric,
+        onChange: setMetric,
+        placeholder: "Métrica",
+        allLabel: "Producción",
+        options: METRIC_OPTIONS,
+      },
       ...(projectOptions.length > 0
-        ? [{ key: "project", value: projectFilter, onChange: setProjectFilter, placeholder: "Proyecto", allLabel: "Todos los proyectos", options: projectOptions }]
+        ? [
+            {
+              key: "project",
+              value: projectFilter,
+              onChange: setProjectFilter,
+              placeholder: "Proyecto",
+              allLabel: "Todos los proyectos",
+              options: projectOptions,
+            },
+          ]
         : []),
       ...(productOptions.length > 0
-        ? [{ key: "product", value: productFilter, onChange: setProductFilter, placeholder: "Tipología", allLabel: "Todas las tipologías", options: productOptions }]
+        ? [
+            {
+              key: "product",
+              value: productFilter,
+              onChange: setProductFilter,
+              placeholder: "Tipología",
+              allLabel: "Todas las tipologías",
+              options: productOptions,
+            },
+          ]
         : []),
       ...(variableOptions.length > 0
-        ? [{ key: "variable", value: variableFilter, onChange: setVariableFilter, placeholder: "Componente", allLabel: "Todos los componentes", options: variableOptions }]
+        ? [
+            {
+              key: "variable",
+              value: variableFilter,
+              onChange: setVariableFilter,
+              placeholder: "Componente",
+              allLabel: "Todos los componentes",
+              options: variableOptions,
+            },
+          ]
         : []),
       ...(crewOptions.length > 0 && metric !== "despachos"
-        ? [{ key: "crew", value: crewFilter, onChange: setCrewFilter, placeholder: "Cuadrilla", allLabel: "Todas las cuadrillas", options: crewOptions }]
+        ? [
+            {
+              key: "crew",
+              value: crewFilter,
+              onChange: setCrewFilter,
+              placeholder: "Cuadrilla",
+              allLabel: "Todas las cuadrillas",
+              options: crewOptions,
+            },
+          ]
         : []),
       ...(workTypeOptions.length > 0 && metric !== "despachos"
-        ? [{ key: "workType", value: workTypeFilter, onChange: setWorkTypeFilter, placeholder: "Tipo de trabajo", allLabel: "Todos los tipos", options: workTypeOptions }]
+        ? [
+            {
+              key: "workType",
+              value: workTypeFilter,
+              onChange: setWorkTypeFilter,
+              placeholder: "Tipo de trabajo",
+              allLabel: "Todos los tipos",
+              options: workTypeOptions,
+            },
+          ]
         : []),
     ],
-    [metric, projectFilter, productFilter, variableFilter, crewFilter, workTypeFilter, projectOptions, productOptions, variableOptions, crewOptions, workTypeOptions],
+    [
+      metric,
+      projectFilter,
+      productFilter,
+      variableFilter,
+      crewFilter,
+      workTypeFilter,
+      projectOptions,
+      productOptions,
+      variableOptions,
+      crewOptions,
+      workTypeOptions,
+    ]
   );
 
   // Exclude metric from tags display
@@ -251,77 +325,77 @@ export function UniversalChart({
         <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] px-4 w-screen">
           <div className="h-[280px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-            {chartMode === "area" ? (
-              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="universalGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={color} stopOpacity={0.3} />
-                    <stop offset="95%" stopColor={color} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                <XAxis
-                  dataKey="date"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 11, fill: "#666666" }}
-                  ticks={xTicks}
-                  interval="preserveStartEnd"
-                  tickFormatter={formatDateShort}
-                />
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 11, fill: "#666666" }}
-                  width={30}
-                  domain={[0, Math.ceil(maxY * 1.1)]}
-                  tickCount={4}
-                  tickFormatter={(v: number) => (v === 0 ? "" : String(v))}
-                />
-                <Tooltip content={<ChartTooltip />} />
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  name={metricLabel}
-                  stroke={color}
-                  strokeWidth={2}
-                  fill="url(#universalGrad)"
-                  dot={false}
-                  activeDot={{ r: 4, fill: color }}
-                />
-              </AreaChart>
-            ) : (
-              <BarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                <XAxis
-                  dataKey="date"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 11, fill: "#666666" }}
-                  ticks={xTicks}
-                  interval="preserveStartEnd"
-                  tickFormatter={formatDateShort}
-                />
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 11, fill: "#666666" }}
-                  width={30}
-                  domain={[0, Math.ceil(maxY * 1.1)]}
-                  tickCount={4}
-                  tickFormatter={(v: number) => (v === 0 ? "" : String(v))}
-                />
-                <Tooltip content={<ChartTooltip />} />
-                <Bar
-                  dataKey="value"
-                  name={metricLabel}
-                  fill={color}
-                  radius={[4, 4, 0, 0]}
-                  maxBarSize={32}
-                />
-              </BarChart>
-            )}
-          </ResponsiveContainer>
+              {chartMode === "area" ? (
+                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="universalGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={color} stopOpacity={0.3} />
+                      <stop offset="95%" stopColor={color} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                  <XAxis
+                    dataKey="date"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: "#666666" }}
+                    ticks={xTicks}
+                    interval="preserveStartEnd"
+                    tickFormatter={formatDateShort}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: "#666666" }}
+                    width={30}
+                    domain={[0, Math.ceil(maxY * 1.1)]}
+                    tickCount={4}
+                    tickFormatter={(v: number) => (v === 0 ? "" : String(v))}
+                  />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Area
+                    type="monotone"
+                    dataKey="value"
+                    name={metricLabel}
+                    stroke={color}
+                    strokeWidth={2}
+                    fill="url(#universalGrad)"
+                    dot={false}
+                    activeDot={{ r: 4, fill: color }}
+                  />
+                </AreaChart>
+              ) : (
+                <BarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                  <XAxis
+                    dataKey="date"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: "#666666" }}
+                    ticks={xTicks}
+                    interval="preserveStartEnd"
+                    tickFormatter={formatDateShort}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: "#666666" }}
+                    width={30}
+                    domain={[0, Math.ceil(maxY * 1.1)]}
+                    tickCount={4}
+                    tickFormatter={(v: number) => (v === 0 ? "" : String(v))}
+                  />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Bar
+                    dataKey="value"
+                    name={metricLabel}
+                    fill={color}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={32}
+                  />
+                </BarChart>
+              )}
+            </ResponsiveContainer>
           </div>
         </div>
       )}

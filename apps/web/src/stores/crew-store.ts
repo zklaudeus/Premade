@@ -12,6 +12,7 @@ interface CrewStore {
   createCrew: (data: CreateCrewRequest) => Promise<boolean>;
   updateCrew: (data: UpdateCrewRequest) => Promise<boolean>;
   deleteCrew: (id: string) => Promise<boolean>;
+  reset: () => void;
 }
 
 export const useCrewStore = create<CrewStore>()(
@@ -90,5 +91,7 @@ export const useCrewStore = create<CrewStore>()(
         return false;
       }
     },
+
+    reset: () => set({ crews: [], loading: false, error: null }),
   }))
 );

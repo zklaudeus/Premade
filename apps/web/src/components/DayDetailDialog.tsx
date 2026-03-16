@@ -5,7 +5,16 @@ import { useProductionStore } from "@/stores/production-store";
 import type { DispatchEntry, ProductionEntry } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import { Input } from "@premade/ui/components/input";
-import { IconBuildingFactory2, IconCheck, IconHammer, IconPlus, IconTrash, IconTruck, IconTruckDelivery, IconX } from "@tabler/icons-react";
+import {
+  IconBuildingFactory2,
+  IconCheck,
+  IconHammer,
+  IconPlus,
+  IconTrash,
+  IconTruck,
+  IconTruckDelivery,
+  IconX,
+} from "@tabler/icons-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Loader2 } from "lucide-react";
@@ -78,14 +87,14 @@ export function DayDetailDialog({
           <p className="text-sm text-gray-500 font-medium mt-1.5">
             {totalProd > 0 && (
               <span className="inline-flex items-center gap-1 mr-3">
-                <IconBuildingFactory2 className="size-3.5 text-purple-500" strokeWidth={1.8} /> {totalProd}{" "}
-                producidos
+                <IconBuildingFactory2 className="size-3.5 text-purple-500" strokeWidth={1.8} />{" "}
+                {totalProd} producidos
               </span>
             )}
             {totalDisp > 0 && (
               <span className="inline-flex items-center gap-1">
-                <IconTruckDelivery className="size-3.5 text-sky-500" strokeWidth={1.8} /> {totalDisp}{" "}
-                despachados
+                <IconTruckDelivery className="size-3.5 text-sky-500" strokeWidth={1.8} />{" "}
+                {totalDisp} despachados
               </span>
             )}
             {totalProd === 0 && totalDisp === 0 && "Sin registros"}

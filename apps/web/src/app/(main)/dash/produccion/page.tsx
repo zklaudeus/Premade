@@ -3,9 +3,9 @@
 import { DataTable } from "@/components/DataTable";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { EntryWizardDialog } from "@/components/EntryWizardDialog";
+import type { FilterDef } from "@/components/FilterDropdown";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import type { FilterDef } from "@/components/FilterDropdown";
 import { formatDateShort } from "@/lib/format";
 import { useProductVariableMaps } from "@/lib/hooks/useProductVariableMaps";
 import { useCrewStore } from "@/stores/crew-store";
@@ -78,15 +78,15 @@ export default function ProduccionPage() {
   // ── Effective data (merge mock) ──
   const effectiveEntries = useMemo(
     () => (hasMock && mockData ? [...entries, ...mockData.prodEntries] : entries),
-    [entries, hasMock, mockData],
+    [entries, hasMock, mockData]
   );
   const effectiveProjects = useMemo(
     () => (hasMock && mockData ? [...projects, ...mockData.projects] : projects),
-    [projects, hasMock, mockData],
+    [projects, hasMock, mockData]
   );
   const effectiveCrews = useMemo(
     () => (hasMock && mockData ? [...crews, ...mockData.crews] : crews),
-    [crews, hasMock, mockData],
+    [crews, hasMock, mockData]
   );
 
   const projectMap = useMemo(() => {
@@ -159,7 +159,7 @@ export default function ProduccionPage() {
       effectiveCrews
         .map((c) => ({ id: c.id, label: c.name }))
         .sort((a, b) => a.label.localeCompare(b.label)),
-    [effectiveCrews],
+    [effectiveCrews]
   );
 
   const clientFilteredEntries = useMemo(
@@ -170,7 +170,7 @@ export default function ProduccionPage() {
         if (crewFilter !== "all" && e.crewId !== crewFilter) return false;
         return true;
       }),
-    [effectiveEntries, productFilter, variableFilter, crewFilter],
+    [effectiveEntries, productFilter, variableFilter, crewFilter]
   );
 
   const today = format(new Date(), "yyyy-MM-dd");
@@ -286,7 +286,7 @@ export default function ProduccionPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap],
+    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap]
   );
 
   const searchFilterFn = useCallback(
@@ -303,7 +303,7 @@ export default function ProduccionPage() {
         e.notes ?? "",
       ].some((f) => f.toLowerCase().includes(q));
     },
-    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap],
+    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap]
   );
 
   async function handleEditSave() {
@@ -350,9 +350,21 @@ export default function ProduccionPage() {
       <TooltipProvider delayDuration={200}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 mb-6">
           <KpiCard label="Hoy" value={kpis.todayTotal} tooltip="Componentes producidos hoy" />
-          <KpiCard label="Esta semana" value={kpis.weekTotal} tooltip="Componentes producidos esta semana" />
-          <KpiCard label="Total acumulado" value={kpis.allTotal} tooltip="Producción total acumulada" />
-          <KpiCard label="Registros" value={kpis.totalEntries} tooltip="Cantidad de registros de producción" />
+          <KpiCard
+            label="Esta semana"
+            value={kpis.weekTotal}
+            tooltip="Componentes producidos esta semana"
+          />
+          <KpiCard
+            label="Total acumulado"
+            value={kpis.allTotal}
+            tooltip="Producción total acumulada"
+          />
+          <KpiCard
+            label="Registros"
+            value={kpis.totalEntries}
+            tooltip="Cantidad de registros de producción"
+          />
         </div>
       </TooltipProvider>
 
@@ -423,15 +435,28 @@ export default function ProduccionPage() {
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Cantidad</Label>
-              <Input variant="gris" type="number" min={1} value={editQty} onChange={(e) => setEditQty(e.target.value)} />
+              <Input
+                variant="gris"
+                type="number"
+                min={1}
+                value={editQty}
+                onChange={(e) => setEditQty(e.target.value)}
+              />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Notas</Label>
-              <Input variant="gris" placeholder="Notas opcionales" value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
+              <Input
+                variant="gris"
+                placeholder="Notas opcionales"
+                value={editNotes}
+                onChange={(e) => setEditNotes(e.target.value)}
+              />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditEntry(null)} className="cursor-pointer">Cancelar</Button>
+            <Button variant="outline" onClick={() => setEditEntry(null)} className="cursor-pointer">
+              Cancelar
+            </Button>
             <Button onClick={handleEditSave} disabled={editSubmitting} className="cursor-pointer">
               {editSubmitting ? <Loader2 className="size-4 animate-spin" /> : "Guardar"}
             </Button>

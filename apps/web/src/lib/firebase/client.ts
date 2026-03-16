@@ -19,8 +19,7 @@ if (typeof window !== "undefined" && process.env.NODE_ENV === "production") {
     .map(([k]) => k);
   if (missing.length > 0) {
     console.error(
-      `[Firebase] Missing environment variables: ${missing.join(", ")}. ` +
-        "Set them in your deployment environment (Vercel, etc.).",
+      `[Firebase] Missing environment variables: ${missing.join(", ")}. Set them in your deployment environment (Vercel, etc.).`
     );
   }
 }

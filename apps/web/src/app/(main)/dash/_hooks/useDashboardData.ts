@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DayActivity } from "@/components/Calendar";
 import { type AnalyticsPeriod, filterByPeriod } from "@/components/PeriodFilter";
 import { callFunction } from "@/lib/firebase/functions";
@@ -9,6 +8,7 @@ import { useProductionStore } from "@/stores/production-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useWorkTypeStore } from "@/stores/work-type-store";
 import type { Product, Variable } from "@premade/types";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 export type VariableWithContext = Variable & { projectId: string; productId: string };
 
@@ -25,7 +25,12 @@ export interface CasasFabricadasRow {
 export function useDashboardData() {
   const { projects, loading: projectsLoading, fetchProjects } = useProjectStore();
   const { crews, loading: crewsLoading, fetchCrews, createCrew } = useCrewStore();
-  const { workTypes, loading: workTypesLoading, fetchWorkTypes, updateWorkType } = useWorkTypeStore();
+  const {
+    workTypes,
+    loading: workTypesLoading,
+    fetchWorkTypes,
+    updateWorkType,
+  } = useWorkTypeStore();
   const { entries: prodEntries, fetchEntries: fetchProdEntries } = useProductionStore();
   const { entries: dispEntries, fetchEntries: fetchDispEntries } = useDispatchStore();
   const { useMock, mockData, hasMock, toggleMock, isDev } = useMockData();
@@ -57,8 +62,8 @@ export function useDashboardData() {
           callFunction<Product[]>("getProductsByProjectFn", { projectId: p.id }).then((r) => ({
             projectId: p.id,
             products: r.data ?? [],
-          })),
-        ),
+          }))
+        )
       );
       for (const { projectId, products } of productResults) prodMap.set(projectId, products);
 
@@ -71,8 +76,8 @@ export function useDashboardData() {
           callFunction<Variable[]>("getVariablesByProductFn", req).then((r) => ({
             ...req,
             variables: r.data ?? [],
-          })),
-        ),
+          }))
+        )
       );
       for (const { projectId, productId, variables } of varResults)
         for (const v of variables) vars.push({ ...v, projectId, productId });
@@ -99,40 +104,53 @@ export function useDashboardData() {
   // ─── Effective data (merge mock) ──────────────────────────
   const effectiveProjects = useMemo(
     () => (hasMock && mockData ? [...projects, ...mockData.projects] : projects),
-    [projects, hasMock, mockData],
+    [projects, hasMock, mockData]
   );
   const effectiveCrews = useMemo(
     () => (hasMock && mockData ? [...crews, ...mockData.crews] : crews),
-    [crews, hasMock, mockData],
+    [crews, hasMock, mockData]
   );
   const effectiveWorkTypes = useMemo(
     () => (hasMock && mockData ? [...workTypes, ...mockData.workTypes] : workTypes),
-    [workTypes, hasMock, mockData],
+    [workTypes, hasMock, mockData]
   );
   const effectiveProd = useMemo(
     () => (hasMock && mockData ? [...prodEntries, ...mockData.prodEntries] : prodEntries),
-    [prodEntries, hasMock, mockData],
+    [prodEntries, hasMock, mockData]
   );
   const effectiveDisp = useMemo(
     () => (hasMock && mockData ? [...dispEntries, ...mockData.dispEntries] : dispEntries),
-    [dispEntries, hasMock, mockData],
+    [dispEntries, hasMock, mockData]
   );
   const effectiveProducts = useMemo(() => {
     if (!hasMock || !mockData) return allProducts;
     const merged = new Map(allProducts);
-    for (const [k, v] of mockData.productsByProject) merged.set(k, [...(merged.get(k) ?? []), ...v]);
+    for (const [k, v] of mockData.productsByProject)
+      merged.set(k, [...(merged.get(k) ?? []), ...v]);
     return merged;
   }, [allProducts, hasMock, mockData]);
   const effectiveVariables = useMemo(
     () => (hasMock && mockData ? [...allVariables, ...mockData.allVariables] : allVariables),
-    [allVariables, hasMock, mockData],
+    [allVariables, hasMock, mockData]
   );
 
   // ─── Lookup maps ──────────────────────────────────────────
-  const crewMap = useMemo(() => new Map(effectiveCrews.map((c) => [c.id, c.name])), [effectiveCrews]);
-  const projectMap = useMemo(() => new Map(effectiveProjects.map((p) => [p.id, p.name])), [effectiveProjects]);
-  const workTypeMap = useMemo(() => new Map(effectiveWorkTypes.map((w) => [w.id, w.name])), [effectiveWorkTypes]);
-  const workTypeRateMap = useMemo(() => new Map(effectiveWorkTypes.map((w) => [w.id, w.ratePerM2 ?? 0])), [effectiveWorkTypes]);
+  const crewMap = useMemo(
+    () => new Map(effectiveCrews.map((c) => [c.id, c.name])),
+    [effectiveCrews]
+  );
+  const projectMap = useMemo(
+    () => new Map(effectiveProjects.map((p) => [p.id, p.name])),
+    [effectiveProjects]
+  );
+  const workTypeMap = useMemo(
+    () => new Map(effectiveWorkTypes.map((w) => [w.id, w.name])),
+    [effectiveWorkTypes]
+  );
+  const workTypeRateMap = useMemo(
+    () => new Map(effectiveWorkTypes.map((w) => [w.id, w.ratePerM2 ?? 0])),
+    [effectiveWorkTypes]
+  );
   const productMap = useMemo(() => {
     const m = new Map<string, string>();
     for (const [, products] of effectiveProducts) for (const p of products) m.set(p.id, p.name);
@@ -168,11 +186,23 @@ export function useDashboardData() {
   }, [effectiveProd, effectiveDisp]);
 
   // ─── KPI computations (filtered by periodKpi) ────────────
-  const filteredProdKpi = useMemo(() => filterByPeriod(effectiveProd, periodKpi), [effectiveProd, periodKpi]);
-  const filteredDispKpi = useMemo(() => filterByPeriod(effectiveDisp, periodKpi), [effectiveDisp, periodKpi]);
+  const filteredProdKpi = useMemo(
+    () => filterByPeriod(effectiveProd, periodKpi),
+    [effectiveProd, periodKpi]
+  );
+  const filteredDispKpi = useMemo(
+    () => filterByPeriod(effectiveDisp, periodKpi),
+    [effectiveDisp, periodKpi]
+  );
 
-  const flatProducts = useMemo(() => Array.from(effectiveProducts.values()).flat(), [effectiveProducts]);
-  const activeProjects = useMemo(() => effectiveProjects.filter((p) => p.status === "active"), [effectiveProjects]);
+  const flatProducts = useMemo(
+    () => Array.from(effectiveProducts.values()).flat(),
+    [effectiveProducts]
+  );
+  const activeProjects = useMemo(
+    () => effectiveProjects.filter((p) => p.status === "active"),
+    [effectiveProjects]
+  );
   const totalProd = filteredProdKpi.reduce((s, e) => s + e.quantity, 0);
   const totalDisp = filteredDispKpi.reduce((s, e) => s + e.quantity, 0);
   const totalObjective = flatProducts.reduce((s, p) => s + p.quantity, 0);
@@ -182,15 +212,26 @@ export function useDashboardData() {
     for (const v of effectiveVariables) m.set(v.id, v.m2 ?? 0);
     return m;
   }, [effectiveVariables]);
-  const totalM2Prod = filteredProdKpi.reduce((s, e) => s + e.quantity * (varM2Map.get(e.variableId) ?? 0), 0);
-  const totalM2Disp = filteredDispKpi.reduce((s, e) => s + e.quantity * (varM2Map.get(e.variableId) ?? 0), 0);
+  const totalM2Prod = filteredProdKpi.reduce(
+    (s, e) => s + e.quantity * (varM2Map.get(e.variableId) ?? 0),
+    0
+  );
+  const totalM2Disp = filteredDispKpi.reduce(
+    (s, e) => s + e.quantity * (varM2Map.get(e.variableId) ?? 0),
+    0
+  );
 
   const totalFabCost = useMemo(() => {
     let total = 0;
     for (const [projectId, products] of effectiveProducts) {
       for (const product of products) {
-        const pVars = effectiveVariables.filter((v) => v.productId === product.id && v.projectId === projectId);
-        total += (product.costPerM2 ?? 0) * pVars.reduce((s, v) => s + (v.m2 ?? 0) * v.requiredPerUnit, 0) * product.quantity;
+        const pVars = effectiveVariables.filter(
+          (v) => v.productId === product.id && v.projectId === projectId
+        );
+        total +=
+          (product.costPerM2 ?? 0) *
+          pVars.reduce((s, v) => s + (v.m2 ?? 0) * v.requiredPerUnit, 0) *
+          product.quantity;
       }
     }
     return total;
@@ -199,20 +240,27 @@ export function useDashboardData() {
   const varPriceMap = useMemo(() => {
     const m = new Map<string, number>();
     const pp = new Map<string, number>();
-    for (const [, prods] of effectiveProducts) for (const p of prods) if (p.price) pp.set(p.id, p.price);
+    for (const [, prods] of effectiveProducts)
+      for (const p of prods) if (p.price) pp.set(p.id, p.price);
     for (const v of effectiveVariables) m.set(v.id, v.price ?? pp.get(v.productId) ?? 0);
     return m;
   }, [effectiveVariables, effectiveProducts]);
 
   const invoicedDisp = filteredDispKpi.filter((e) => e.invoiced);
   const totalInvoicedQty = invoicedDisp.reduce((s, e) => s + e.quantity, 0);
-  const totalInvoicedValue = invoicedDisp.reduce((s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0), 0);
-  const totalDispValue = filteredDispKpi.reduce((s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0), 0);
+  const totalInvoicedValue = invoicedDisp.reduce(
+    (s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0),
+    0
+  );
+  const totalDispValue = filteredDispKpi.reduce(
+    (s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0),
+    0
+  );
 
   // ─── Work type stats ──────────────────────────────────────
   const varWorkTypeMapEffective = useMemo(
     () => new Map(effectiveVariables.map((v) => [v.id, v.workTypeIds ?? []])),
-    [effectiveVariables],
+    [effectiveVariables]
   );
 
   const prodByWorkType = useMemo(() => {
@@ -248,18 +296,24 @@ export function useDashboardData() {
   // ─── Casas fabricadas ─────────────────────────────────────
   const casasFabricadas = useMemo(() => {
     const prodByVar = new Map<string, number>();
-    for (const e of filteredProdKpi) prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
+    for (const e of filteredProdKpi)
+      prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
 
     const rows: CasasFabricadasRow[] = [];
     for (const [projectId, products] of effectiveProducts) {
       const projName = projectMap.get(projectId) ?? projectId;
       for (const product of products) {
-        const pVars = effectiveVariables.filter((v) => v.projectId === projectId && v.productId === product.id);
+        const pVars = effectiveVariables.filter(
+          (v) => v.projectId === projectId && v.productId === product.id
+        );
         if (pVars.length === 0) continue;
         let minCasas = Number.POSITIVE_INFINITY;
         for (const v of pVars) {
           const produced = prodByVar.get(v.id) ?? 0;
-          minCasas = Math.min(minCasas, v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0);
+          minCasas = Math.min(
+            minCasas,
+            v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0
+          );
         }
         if (minCasas === Number.POSITIVE_INFINITY) minCasas = 0;
         rows.push({
@@ -292,28 +346,60 @@ export function useDashboardData() {
 
   return {
     // Loading
-    projectsLoading, crewsLoading, workTypesLoading, dataLoading,
+    projectsLoading,
+    crewsLoading,
+    workTypesLoading,
+    dataLoading,
     // Core data
-    effectiveProjects, effectiveCrews, effectiveWorkTypes,
-    effectiveProd, effectiveDisp,
-    effectiveProducts, effectiveVariables, flatProducts,
+    effectiveProjects,
+    effectiveCrews,
+    effectiveWorkTypes,
+    effectiveProd,
+    effectiveDisp,
+    effectiveProducts,
+    effectiveVariables,
+    flatProducts,
     // Maps
-    crewMap, projectMap, productMap, variableMap,
-    workTypeMap, workTypeRateMap, varWorkTypeMapEffective,
+    crewMap,
+    projectMap,
+    productMap,
+    variableMap,
+    workTypeMap,
+    workTypeRateMap,
+    varWorkTypeMapEffective,
     // Calendar
-    activityDates, dayActivityMap,
+    activityDates,
+    dayActivityMap,
     // KPI
-    periodKpi, setPeriodKpi,
-    activeProjects, totalProd, totalDisp, totalObjective,
-    totalM2Prod, totalM2Disp, totalFabCost,
-    totalInvoicedQty, totalInvoicedValue, totalDispValue,
+    periodKpi,
+    setPeriodKpi,
+    activeProjects,
+    totalProd,
+    totalDisp,
+    totalObjective,
+    totalM2Prod,
+    totalM2Disp,
+    totalFabCost,
+    totalInvoicedQty,
+    totalInvoicedValue,
+    totalDispValue,
     // Casas
-    casasFabricadas, casasByProject, totalCasasFabricadas, totalCasasObjetivo,
+    casasFabricadas,
+    casasByProject,
+    totalCasasFabricadas,
+    totalCasasObjetivo,
     // Work type stats
-    prodByWorkType, m2ByWorkType,
+    prodByWorkType,
+    m2ByWorkType,
     // Actions
-    fetchProdEntries, fetchDispEntries, createCrew, updateWorkType,
+    fetchProdEntries,
+    fetchDispEntries,
+    createCrew,
+    updateWorkType,
     // Mock
-    useMock, hasMock, isDev, toggleMock,
+    useMock,
+    hasMock,
+    isDev,
+    toggleMock,
   };
 }

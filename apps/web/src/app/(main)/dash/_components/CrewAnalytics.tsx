@@ -239,9 +239,7 @@ export function CrewAnalytics({
                   </div>
                   <div className="text-right">
                     <span className="text-gray-500 font-medium">m²</span>
-                    <span className="font-medium ml-1">
-                      {crew.totalM2.toLocaleString("es-CL")}
-                    </span>
+                    <span className="font-medium ml-1">{crew.totalM2.toLocaleString("es-CL")}</span>
                   </div>
                   <div className="text-right">
                     <span className="text-gray-500 font-medium">Prom.</span>
@@ -266,7 +264,12 @@ export function CrewAnalytics({
               {(onEditCrew || onDeleteCrew || onDuplicateCrew) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" aria-label="Acciones de cuadrilla" className="size-7 shrink-0 cursor-pointer">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Acciones de cuadrilla"
+                      className="size-7 shrink-0 cursor-pointer"
+                    >
                       <IconDots className="size-4 text-gray-400" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -325,7 +328,7 @@ export function CrewAnalytics({
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <RankingColumn title="Componentes más producidos" items={crew.topPanels} />
                   <WorkTypeRankingColumn title="Tipos de trabajo" items={crew.topWorkTypes} />
-                    <RankingColumn title="Tipologías" items={crew.topProducts} />
+                  <RankingColumn title="Tipologías" items={crew.topProducts} />
                   <RankingColumn title="Proyectos" items={crew.topProjects} />
                 </div>
 
@@ -517,9 +520,7 @@ function WorkTypeRankingColumn({
               <div className="flex items-center gap-1">
                 <span className="text-gray-400 font-medium">{i + 1}.</span>
                 <span className="font-medium text-gray-700 truncate">{item.name}</span>
-                <span className="font-medium text-gray-400 ml-auto shrink-0">
-                  {item.quantity}
-                </span>
+                <span className="font-medium text-gray-400 ml-auto shrink-0">{item.quantity}</span>
               </div>
               {item.payment > 0 && (
                 <span className="font-medium text-green-700 ml-4">{formatCLP(item.payment)}</span>

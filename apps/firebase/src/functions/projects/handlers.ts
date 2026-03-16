@@ -82,7 +82,7 @@ export async function updateProject(
 
 export async function deleteProject(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<{ success: boolean }>> {
   const parsed = deleteProjectSchema.safeParse(data);
   if (!parsed.success) {
@@ -121,6 +121,7 @@ export async function deleteProject(
       batchDeleteCollection("productionEntries", "projectId", id),
       batchDeleteCollection("dispatchEntries", "projectId", id),
       batchDeleteCollection("billingEntries", "projectId", id),
+      batchDeleteCollection("invoices", "projectId", id),
     ]);
 
     // Delete subcollections: products → variables (chunked to avoid >500 ops)

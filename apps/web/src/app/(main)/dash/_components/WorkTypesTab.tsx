@@ -3,7 +3,10 @@
 import type { WorkType } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
 import { Input } from "@premade/ui/components/input";
 import { IconDots } from "@tabler/icons-react";
@@ -21,8 +24,14 @@ interface Props {
 }
 
 export function WorkTypesTab({
-  workTypes, prodByWorkType, m2ByWorkType, loading,
-  onUpdateRate, onEdit, onDelete, onCreate,
+  workTypes,
+  prodByWorkType,
+  m2ByWorkType,
+  loading,
+  onUpdateRate,
+  onEdit,
+  onDelete,
+  onCreate,
 }: Props) {
   const [editingRateId, setEditingRateId] = useState<string | null>(null);
   const [editingRateValue, setEditingRateValue] = useState("");
@@ -30,7 +39,10 @@ export function WorkTypesTab({
 
   async function handleSaveRate(wt: WorkType) {
     const rate = Number(editingRateValue);
-    if (Number.isNaN(rate) || rate <= 0) { setEditingRateId(null); return; }
+    if (Number.isNaN(rate) || rate <= 0) {
+      setEditingRateId(null);
+      return;
+    }
     setSavingRate(true);
     await onUpdateRate(wt.id, wt.name, rate);
     setSavingRate(false);
@@ -58,7 +70,10 @@ export function WorkTypesTab({
             const isEditing = editingRateId === wt.id;
 
             return (
-              <div key={wt.id} className="flex items-center justify-between group rounded-lg border border-gray-200 px-4 py-3">
+              <div
+                key={wt.id}
+                className="flex items-center justify-between group rounded-lg border border-gray-200 px-4 py-3"
+              >
                 <div className="flex flex-col gap-0.5 min-w-0">
                   <span className="text-sm font-medium text-gray-800">{wt.name}</span>
                   {qty > 0 && (
@@ -71,18 +86,37 @@ export function WorkTypesTab({
                   {isEditing ? (
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-medium text-gray-500">$</span>
-                      <Input variant="gris" type="number" min={1} step="any" className="w-24 text-sm"
-                        value={editingRateValue} onChange={(e) => setEditingRateValue(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === "Enter") handleSaveRate(wt); if (e.key === "Escape") setEditingRateId(null); }}
-                        onBlur={() => handleSaveRate(wt)} disabled={savingRate} autoFocus />
+                      <Input
+                        variant="gris"
+                        type="number"
+                        min={1}
+                        step="any"
+                        className="w-24 text-sm"
+                        value={editingRateValue}
+                        onChange={(e) => setEditingRateValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") handleSaveRate(wt);
+                          if (e.key === "Escape") setEditingRateId(null);
+                        }}
+                        onBlur={() => handleSaveRate(wt)}
+                        disabled={savingRate}
+                        autoFocus
+                      />
                       <span className="text-xs font-medium text-gray-500">/m²</span>
                     </div>
                   ) : (
-                    <button type="button"
-                      onClick={() => { setEditingRateId(wt.id); setEditingRateValue(wt.ratePerM2 ? String(wt.ratePerM2) : ""); }}
-                      className="text-xs font-medium px-2 py-1 rounded-md transition-colors cursor-pointer hover:bg-gris">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingRateId(wt.id);
+                        setEditingRateValue(wt.ratePerM2 ? String(wt.ratePerM2) : "");
+                      }}
+                      className="text-xs font-medium px-2 py-1 rounded-md transition-colors cursor-pointer hover:bg-gris"
+                    >
                       {wt.ratePerM2 ? (
-                        <span className="text-gray-600">${wt.ratePerM2.toLocaleString("es-CL")}/m²</span>
+                        <span className="text-gray-600">
+                          ${wt.ratePerM2.toLocaleString("es-CL")}/m²
+                        </span>
                       ) : (
                         <span className="text-amber-500">Sin tarifa — click para agregar</span>
                       )}
@@ -95,14 +129,25 @@ export function WorkTypesTab({
                   )}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" aria-label="Acciones de tipo de trabajo"
-                        className="size-7 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Acciones de tipo de trabajo"
+                        className="size-7 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                      >
                         <IconDots className="size-4 text-gray-400" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem className="cursor-pointer" onClick={() => onEdit(wt)}>Editar</DropdownMenuItem>
-                      <DropdownMenuItem className="cursor-pointer text-red-600" onClick={() => onDelete(wt)}>Eliminar</DropdownMenuItem>
+                      <DropdownMenuItem className="cursor-pointer" onClick={() => onEdit(wt)}>
+                        Editar
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="cursor-pointer text-red-600"
+                        onClick={() => onDelete(wt)}
+                      >
+                        Eliminar
+                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
@@ -111,8 +156,11 @@ export function WorkTypesTab({
           })}
         </div>
       )}
-      <button type="button" onClick={onCreate}
-        className="text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline cursor-pointer">
+      <button
+        type="button"
+        onClick={onCreate}
+        className="text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+      >
         Crear más +
       </button>
     </div>

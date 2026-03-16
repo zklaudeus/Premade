@@ -16,6 +16,7 @@ import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 interface VariableDrawerProps {
   open: boolean;
@@ -64,6 +65,7 @@ export function VariableDrawer({
     const reqPerUnit = Number.parseFloat(requiredPerUnit);
 
     if (Number.isNaN(reqPerUnit) || reqPerUnit <= 0) {
+      toast.error("El valor requerido por unidad debe ser mayor a 0");
       setIsSubmitting(false);
       return;
     }

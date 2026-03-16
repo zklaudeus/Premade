@@ -20,11 +20,22 @@ const TAB_CLASS =
 
 export default function CuadrillasPage() {
   const {
-    crewsLoading, workTypesLoading, dataLoading,
-    effectiveCrews, effectiveWorkTypes, effectiveProd, effectiveVariables,
-    projectMap, productMap, workTypeMap, workTypeRateMap, varWorkTypeMap,
-    prodByWorkType, m2ByWorkType,
-    createCrew, updateWorkType,
+    crewsLoading,
+    workTypesLoading,
+    dataLoading,
+    effectiveCrews,
+    effectiveWorkTypes,
+    effectiveProd,
+    effectiveVariables,
+    projectMap,
+    productMap,
+    workTypeMap,
+    workTypeRateMap,
+    varWorkTypeMap,
+    prodByWorkType,
+    m2ByWorkType,
+    createCrew,
+    updateWorkType,
   } = useCuadrillasData();
 
   // ─── Cuadrilla dialogs ────────────────────────────────────
@@ -45,15 +56,25 @@ export default function CuadrillasPage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold tracking-tight">Cuadrillas</h1>
-        <Button onClick={() => { setEditingCrew(null); setCuadrillaDialogOpen(true); }} className="cursor-pointer">
+        <Button
+          onClick={() => {
+            setEditingCrew(null);
+            setCuadrillaDialogOpen(true);
+          }}
+          className="cursor-pointer"
+        >
           + Crear cuadrilla
         </Button>
       </div>
 
       <Tabs defaultValue="cuadrillas">
         <TabsList className="bg-transparent border-b border-gray-200 rounded-none flex-1 justify-start gap-4 px-0 h-auto pb-0">
-          <TabsTrigger value="cuadrillas" className={TAB_CLASS}>Cuadrillas</TabsTrigger>
-          <TabsTrigger value="trabajos" className={TAB_CLASS}>Tipos de trabajo</TabsTrigger>
+          <TabsTrigger value="cuadrillas" className={TAB_CLASS}>
+            Cuadrillas
+          </TabsTrigger>
+          <TabsTrigger value="trabajos" className={TAB_CLASS}>
+            Tipos de trabajo
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="cuadrillas" className="pt-4">
@@ -74,13 +95,25 @@ export default function CuadrillasPage() {
                 workTypeMap={workTypeMap}
                 workTypeRateMap={workTypeRateMap}
                 varWorkTypeMap={varWorkTypeMap}
-                onEditCrew={(c) => { setEditingCrew(c as Crew); setCuadrillaDialogOpen(true); }}
-                onDeleteCrew={(c) => { setDeletingCrew(c as Crew); setDeleteDialogOpen(true); }}
-                onDuplicateCrew={async (c) => { await createCrew({ name: `${c.name} (copia)` }); toast.success("Cuadrilla duplicada"); }}
+                onEditCrew={(c) => {
+                  setEditingCrew(c as Crew);
+                  setCuadrillaDialogOpen(true);
+                }}
+                onDeleteCrew={(c) => {
+                  setDeletingCrew(c as Crew);
+                  setDeleteDialogOpen(true);
+                }}
+                onDuplicateCrew={async (c) => {
+                  await createCrew({ name: `${c.name} (copia)` });
+                  toast.success("Cuadrilla duplicada");
+                }}
               />
               <button
                 type="button"
-                onClick={() => { setEditingCrew(null); setCuadrillaDialogOpen(true); }}
+                onClick={() => {
+                  setEditingCrew(null);
+                  setCuadrillaDialogOpen(true);
+                }}
                 className="mt-3 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
               >
                 Crear cuadrilla +
@@ -95,19 +128,46 @@ export default function CuadrillasPage() {
             prodByWorkType={prodByWorkType}
             m2ByWorkType={m2ByWorkType}
             loading={workTypesLoading}
-            onUpdateRate={async (id, name, rate) => { await updateWorkType({ id, name, ratePerM2: rate }); }}
-            onEdit={(wt) => { setEditingWorkType(wt); setWorkTypeDialogOpen(true); }}
-            onDelete={(wt) => { setDeletingWorkType(wt); setDeleteWtDialogOpen(true); }}
-            onCreate={() => { setEditingWorkType(null); setWorkTypeDialogOpen(true); }}
+            onUpdateRate={async (id, name, rate) => {
+              await updateWorkType({ id, name, ratePerM2: rate });
+            }}
+            onEdit={(wt) => {
+              setEditingWorkType(wt);
+              setWorkTypeDialogOpen(true);
+            }}
+            onDelete={(wt) => {
+              setDeletingWorkType(wt);
+              setDeleteWtDialogOpen(true);
+            }}
+            onCreate={() => {
+              setEditingWorkType(null);
+              setWorkTypeDialogOpen(true);
+            }}
           />
         </TabsContent>
       </Tabs>
 
       {/* Dialogs */}
-      <CuadrillaDialog open={cuadrillaDialogOpen} onOpenChange={setCuadrillaDialogOpen} crew={editingCrew} />
-      <DeleteCuadrillaDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} crew={deletingCrew} />
-      <WorkTypeDialog open={workTypeDialogOpen} onOpenChange={setWorkTypeDialogOpen} workType={editingWorkType} />
-      <DeleteWorkTypeDialog open={deleteWtDialogOpen} onOpenChange={setDeleteWtDialogOpen} workType={deletingWorkType} />
+      <CuadrillaDialog
+        open={cuadrillaDialogOpen}
+        onOpenChange={setCuadrillaDialogOpen}
+        crew={editingCrew}
+      />
+      <DeleteCuadrillaDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        crew={deletingCrew}
+      />
+      <WorkTypeDialog
+        open={workTypeDialogOpen}
+        onOpenChange={setWorkTypeDialogOpen}
+        workType={editingWorkType}
+      />
+      <DeleteWorkTypeDialog
+        open={deleteWtDialogOpen}
+        onOpenChange={setDeleteWtDialogOpen}
+        workType={deletingWorkType}
+      />
     </div>
   );
 }

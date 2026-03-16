@@ -34,17 +34,11 @@ export function DeleteConfirmDialog({
         <DialogHeader>
           <DialogTitle className="text-lg font-medium">{title}</DialogTitle>
           {description && (
-            <DialogDescription className="text-sm text-gray-500">
-              {description}
-            </DialogDescription>
+            <DialogDescription className="text-sm text-gray-500">{description}</DialogDescription>
           )}
         </DialogHeader>
         <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            className="cursor-pointer"
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} className="cursor-pointer">
             Cancelar
           </Button>
           <Button

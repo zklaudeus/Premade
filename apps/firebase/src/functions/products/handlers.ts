@@ -242,8 +242,16 @@ export async function deleteVariable(
 
     // Cascade delete: remove production & dispatch entries referencing this variable
     const [prodSnap, dispSnap] = await Promise.all([
-      db.collection("productionEntries").where("variableId", "==", variableId).get(),
-      db.collection("dispatchEntries").where("variableId", "==", variableId).get(),
+      db
+        .collection("productionEntries")
+        .where("projectId", "==", projectId)
+        .where("variableId", "==", variableId)
+        .get(),
+      db
+        .collection("dispatchEntries")
+        .where("projectId", "==", projectId)
+        .where("variableId", "==", variableId)
+        .get(),
     ]);
     const cascadeRefs = [...prodSnap.docs.map((d) => d.ref), ...dispSnap.docs.map((d) => d.ref)];
     for (let i = 0; i < cascadeRefs.length; i += 400) {
@@ -263,7 +271,7 @@ export async function deleteVariable(
 
 export async function deleteProduct(
   data: unknown,
-  _userId: string,
+  _userId: string
 ): Promise<FunctionResponse<{ success: boolean }>> {
   const parsed = deleteProductSchema.safeParse(data);
   if (!parsed.success) {
@@ -279,8 +287,16 @@ export async function deleteProduct(
 
     // Cascade delete: remove production & dispatch entries referencing this product
     const [prodSnap, dispSnap] = await Promise.all([
-      db.collection("productionEntries").where("productId", "==", productId).get(),
-      db.collection("dispatchEntries").where("productId", "==", productId).get(),
+      db
+        .collection("productionEntries")
+        .where("projectId", "==", projectId)
+        .where("productId", "==", productId)
+        .get(),
+      db
+        .collection("dispatchEntries")
+        .where("projectId", "==", projectId)
+        .where("productId", "==", productId)
+        .get(),
     ]);
 
     // Delete subcollection variables + cascade refs in chunked batches

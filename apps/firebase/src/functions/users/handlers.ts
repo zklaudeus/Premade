@@ -11,7 +11,7 @@ export function getUserRole(token: Record<string, unknown>): UserRole {
 
 export async function setUserRole(
   data: unknown,
-  _callerUid: string,
+  _callerUid: string
 ): Promise<FunctionResponse<{ success: boolean }>> {
   const parsed = setUserRoleSchema.safeParse(data);
   if (!parsed.success) {
@@ -19,6 +19,11 @@ export async function setUserRole(
   }
 
   const { targetUserId, role } = parsed.data;
+
+  // Prevent admin from demoting themselves
+  if (targetUserId === _callerUid && role !== "admin") {
+    return { data: null, error: "No puedes quitarte el rol de administrador a ti mismo" };
+  }
 
   try {
     await auth.setCustomUserClaims(targetUserId, { role });
