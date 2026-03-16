@@ -202,7 +202,7 @@ function ComponentItem({
           {/* Work types — chips + inline create */}
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-gray-600">Tipos de trabajo</Label>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {allWorkTypes.map((wt) => {
                 const isSelected = row.workTypeIds.includes(wt.id);
                 return (
@@ -210,22 +210,22 @@ function ComponentItem({
                     key={wt.id}
                     type="button"
                     onClick={() => onToggleWorkType(index, wt.id)}
-                    className={`inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-all duration-200 ${
+                    className={`inline-flex items-center gap-2 pl-2.5 pr-3 py-2 rounded-full text-sm font-medium cursor-pointer transition-all duration-200 ${
                       isSelected
                         ? "bg-gray-900 text-white shadow-sm scale-[1.02]"
-                        : "bg-gris text-gray-500 hover:bg-gray-200 hover:text-gray-700"
+                        : "bg-white text-gray-500 hover:bg-gray-200 hover:text-gray-700"
                     }`}
                   >
                     <span
                       className={`inline-flex items-center justify-center rounded-full transition-all duration-200 ${
-                        isSelected ? "size-3.5 bg-white/20" : "size-3.5 bg-gray-300/50"
+                        isSelected ? "size-4 bg-white/20" : "size-4 bg-gray-300/50"
                       }`}
                     >
                       <IconCheck
                         className={`transition-all duration-200 ${
                           isSelected
-                            ? "size-2.5 text-white opacity-100 scale-100"
-                            : "size-2.5 text-gray-400 opacity-0 scale-50"
+                            ? "size-3 text-white opacity-100 scale-100"
+                            : "size-3 text-gray-400 opacity-0 scale-50"
                         }`}
                         stroke={3}
                       />
@@ -235,8 +235,8 @@ function ComponentItem({
                 );
               })}
               {/* Inline create — type name + rate + Enter */}
-              <div className="flex items-center gap-1.5">
-                <div className="inline-flex items-center gap-1 rounded-full bg-gris pl-2 pr-2.5 py-1">
+              <div className="flex items-center gap-2">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-white pl-2.5 pr-3 py-2">
                   <input
                     type="text"
                     value={newWtName}
@@ -248,7 +248,7 @@ function ComponentItem({
                       }
                     }}
                     placeholder="+ Nuevo tipo"
-                    className="bg-transparent text-xs font-medium text-gray-600 placeholder:text-gray-400 outline-none w-20 focus:w-28 transition-all"
+                    className="bg-transparent text-sm font-medium text-gray-600 placeholder:text-gray-400 outline-none w-24 focus:w-32 transition-all"
                     disabled={creatingWt}
                   />
                 </div>
@@ -260,7 +260,7 @@ function ComponentItem({
                       placeholder="$/m²"
                       min={1}
                       disabled={creatingWt}
-                      className="!rounded-full !w-28 !h-auto !py-1 !text-xs"
+                      className="!rounded-full !w-32 !bg-white"
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();

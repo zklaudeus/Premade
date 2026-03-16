@@ -25,7 +25,7 @@ import {
   TableRow,
 } from "@premade/ui/components/table";
 import { TooltipProvider } from "@premade/ui/components/tooltip";
-import { IconArrowLeft, IconDots, IconVariable } from "@tabler/icons-react";
+import { IconArrowLeft, IconDots, IconPackage, IconVariable } from "@tabler/icons-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -76,19 +76,21 @@ export default function ProductDetailPage() {
   }
 
   async function handleDuplicateVariable(variable: Variable) {
+    const isMat = variable.kind === "material";
     const success = await createVariable({
       projectId,
       productId,
+      kind: variable.kind ?? "component",
       name: `${variable.name} (copia)`,
       code: `${variable.code}-copia`,
       requiredPerUnit: variable.requiredPerUnit,
-      m2: variable.m2 ?? 0,
+      m2: isMat ? undefined : (variable.m2 ?? 0),
       price: variable.price ?? 0,
       unit: variable.unit,
-      workTypeIds: variable.workTypeIds ?? [],
+      workTypeIds: isMat ? [] : (variable.workTypeIds ?? []),
     });
     if (success) {
-      toast.success("Componente duplicado");
+      toast.success(isMat ? "Material duplicado" : "Componente duplicado");
       fetchVariables(projectId, productId);
     }
   }
@@ -121,7 +123,8 @@ export default function ProductDetailPage() {
     );
   }
 
-  const totalVariables = variables.length;
+  const components = variables.filter((v) => (v.kind ?? "component") === "component");
+  const materials = variables.filter((v) => v.kind === "material");
   const valorTotal = variables.reduce(
     (acc, v) => acc + (v.m2 ?? 0) * v.requiredPerUnit * product.quantity * (product.costPerM2 ?? 0),
     0
@@ -175,8 +178,8 @@ export default function ProductDetailPage() {
           />
           <KpiCard
             label="Componentes"
-            value={totalVariables}
-            tooltip="Número de componentes definidos"
+            value={`${components.length} comp. / ${materials.length} mat.`}
+            tooltip="Componentes y materiales definidos"
           />
           <KpiCard
             label="Valor total"
@@ -186,7 +189,7 @@ export default function ProductDetailPage() {
         </div>
       </TooltipProvider>
 
-      {/* Variables section */}
+      {/* Components section */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-medium">Componentes</h2>
@@ -197,8 +200,8 @@ export default function ProductDetailPage() {
 
         {variablesLoading ? (
           <PageSkeleton showTitle={false} kpiCount={0} tableRows={3} />
-        ) : variables.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
+        ) : components.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
             <div className="rounded-full bg-gris p-4 mb-4">
               <IconVariable className="size-8 text-gray-400" />
             </div>
@@ -217,13 +220,13 @@ export default function ProductDetailPage() {
                 <TableHead>Componente</TableHead>
                 <TableHead>Código</TableHead>
                 <TableHead>Req/unidad</TableHead>
-                <TableHead>Unidad</TableHead>
+                <TableHead>m²</TableHead>
                 <TableHead>Total requerido</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {variables.map((variable) => (
+              {components.map((variable) => (
                 <TableRow
                   key={variable.id}
                   className="bg-white hover:bg-gray-100/50 transition-colors group"
@@ -231,7 +234,95 @@ export default function ProductDetailPage() {
                   <TableCell className="font-medium">{variable.name}</TableCell>
                   <TableCell className="font-medium text-gray-600">{variable.code}</TableCell>
                   <TableCell className="font-medium">{variable.requiredPerUnit}</TableCell>
-                  <TableCell className="font-medium text-gray-600">{variable.unit}</TableCell>
+                  <TableCell className="font-medium text-gray-600">
+                    {variable.m2 ? `${variable.m2} m²` : "—"}
+                  </TableCell>
+                  <TableCell className="font-medium">
+                    {(variable.requiredPerUnit * product.quantity).toLocaleString("es-CL")}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-7 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                          aria-label="Acciones"
+                        >
+                          <IconDots className="size-4 text-gray-400" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          onClick={() => handleEdit(variable)}
+                        >
+                          Editar
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          onClick={() => handleDuplicateVariable(variable)}
+                        >
+                          Duplicar
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="cursor-pointer text-red-600"
+                          onClick={() => setDeletingVariable(variable)}
+                        >
+                          Eliminar
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+
+      {/* Materials section */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-medium">Kit Materiales</h2>
+        </div>
+
+        {variablesLoading ? (
+          <PageSkeleton showTitle={false} kpiCount={0} tableRows={2} />
+        ) : materials.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <div className="rounded-full bg-gris p-4 mb-4">
+              <IconPackage className="size-8 text-gray-400" />
+            </div>
+            <h3 className="text-lg font-medium mb-1">Sin materiales</h3>
+            <p className="text-sm text-gray-500 mb-6 max-w-[20rem]">
+              Los materiales se agregan desde el drawer de tipología
+            </p>
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-gris rounded-t-2xl">
+                <TableHead>Material</TableHead>
+                <TableHead>Código</TableHead>
+                <TableHead>Req/unidad</TableHead>
+                <TableHead>Precio</TableHead>
+                <TableHead>Total requerido</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {materials.map((variable) => (
+                <TableRow
+                  key={variable.id}
+                  className="bg-white hover:bg-gray-100/50 transition-colors group"
+                >
+                  <TableCell className="font-medium">{variable.name}</TableCell>
+                  <TableCell className="font-medium text-gray-600">{variable.code}</TableCell>
+                  <TableCell className="font-medium">{variable.requiredPerUnit}</TableCell>
+                  <TableCell className="font-medium text-gray-600">
+                    {variable.price ? formatCLP(variable.price) : "—"}
+                  </TableCell>
                   <TableCell className="font-medium">
                     {(variable.requiredPerUnit * product.quantity).toLocaleString("es-CL")}
                   </TableCell>
@@ -287,7 +378,7 @@ export default function ProductDetailPage() {
       <DeleteConfirmDialog
         open={deletingVariable !== null}
         onOpenChange={(open) => !open && setDeletingVariable(null)}
-        title="Eliminar componente"
+        title={deletingVariable?.kind === "material" ? "Eliminar material" : "Eliminar componente"}
         description={`¿Eliminar "${deletingVariable?.name}"? Esta acción no se puede deshacer.`}
         onConfirm={handleConfirmDelete}
         isSubmitting={isDeleting}

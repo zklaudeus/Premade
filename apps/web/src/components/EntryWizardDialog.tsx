@@ -388,9 +388,9 @@ export function EntryWizardDialog({
         return entryType === "produccion" ? "Producción" : "Despacho";
       case "quantities":
         if (entryType === "despacho" && dispatchMode === "complete") {
-          return `Tipologías — ${selectedProject?.name ?? ""}`;
+          return `Kit completo — ${selectedProject?.name ?? ""}`;
         }
-        return `Cantidades — ${selectedProject?.name ?? ""}`;
+        return `Despacho desglosado — ${selectedProject?.name ?? ""}`;
     }
   }
 
@@ -454,9 +454,9 @@ export function EntryWizardDialog({
               >
                 <IconHome className="size-8 text-gray-500" />
                 <div className="text-center">
-                  <span className="text-sm font-medium block">Tipología completa</span>
+                  <span className="text-sm font-medium block">Kit completo</span>
                   <span className="text-xs text-gray-400 mt-1 block">
-                    Calcula componentes automáticamente
+                    Componentes + materiales automático
                   </span>
                 </div>
               </button>
@@ -467,10 +467,10 @@ export function EntryWizardDialog({
               >
                 <IconBox className="size-8 text-gray-500" />
                 <div className="text-center">
-                  <span className="text-sm font-medium block">Componentes individuales</span>
-                  {/* <span className="text-xs text-gray-400 mt-1 block">
-                    Ingresa cantidades por componente
-                  </span> */}
+                  <span className="text-sm font-medium block">Desglosado</span>
+                  <span className="text-xs text-gray-400 mt-1 block">
+                    Cantidades individuales por ítem
+                  </span>
                 </div>
               </button>
             </div>
@@ -781,7 +781,7 @@ export function EntryWizardDialog({
 
               {/* Dispatch panels mode — editable rows grouped by kind */}
               {dispatchMode === "panels" && (
-                <div className="max-h-[20rem] overflow-y-auto hide-scrollbar px-1 space-y-3">
+                <div className="max-h-[24rem] overflow-y-auto hide-scrollbar px-1 space-y-1">
                   {rows.some((r) => r.kind === "component") && (
                     <div>
                       <p className="text-xs font-medium text-gray-500 mb-1">Componentes</p>
@@ -825,6 +825,10 @@ export function EntryWizardDialog({
                       </div>
                     </div>
                   )}
+                  {rows.some((r) => r.kind === "component") &&
+                    rows.some((r) => r.kind === "material") && (
+                      <div className="border-t border-gray-200 my-2" />
+                    )}
                   {rows.some((r) => r.kind === "material") && (
                     <div>
                       <p className="text-xs font-medium text-gray-500 mb-1">Materiales</p>
