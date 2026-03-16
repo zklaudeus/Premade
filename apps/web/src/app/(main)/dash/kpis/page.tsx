@@ -1,306 +1,115 @@
 "use client";
 
 import { ChartTooltip } from "@/components/ChartTooltip";
-import { DataTable } from "@/components/DataTable";
-import { type FilterDef, FilterDropdown } from "@/components/FilterDropdown";
+import { FilterDropdown } from "@/components/FilterDropdown";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import {
-  type AnalyticsPeriod,
-  PeriodFilter,
-  filterByPeriod,
-  getDateRange,
-} from "@/components/PeriodFilter";
+import { PeriodFilter } from "@/components/PeriodFilter";
 import { formatCLP, formatDateShort } from "@/lib/format";
-import { calculateStock, cumulativeProduction } from "@/lib/kpi-calculations";
 import { Label } from "@premade/ui/components/label";
-import { Progress } from "@premade/ui/components/progress";
 import { Switch } from "@premade/ui/components/switch";
 import { TooltipProvider } from "@premade/ui/components/tooltip";
-import { IconChartBar } from "@tabler/icons-react";
-import type { ColumnDef } from "@tanstack/react-table";
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import { RankingCard } from "./_components/RankingCard";
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { useDashboardData } from "../_hooks/useDashboardData";
+  toCrewItems,
+  toFinancialItems,
+  toProgressItems,
+  toProjectItems,
+  toStockItems,
+  toTypologyItems,
+  useKpisData,
+} from "./_hooks/useKpisData";
 
-interface StockRow {
-  variableId: string;
-  variableName: string;
-  produced: number;
-  dispatched: number;
-  stock: number;
-  required: number;
-  percentage: number;
-}
+// ─── Tab configs (stable refs) ──────────────────────────────
 
-function getPreviousPeriodEntries<T extends { date: string }>(
-  entries: T[],
-  period: AnalyticsPeriod
-): T[] {
-  if (period === "all") return [];
-  const { start, end } = getDateRange(period);
-  if (!start) return [];
-  const durationMs = end.getTime() - start.getTime();
-  const prevEnd = new Date(start.getTime() - 1);
-  const prevStart = new Date(prevEnd.getTime() - durationMs);
-  return entries.filter(
-    (e) =>
-      e.date >= prevStart.toISOString().slice(0, 10) && e.date <= prevEnd.toISOString().slice(0, 10)
-  );
-}
-
-function calcChange(current: number, previous: number): number | null {
-  if (previous === 0) return current > 0 ? 1 : null;
-  return (current - previous) / previous;
-}
+const PROJECT_TABS = [
+  { key: "avance", label: "Avance" },
+  { key: "desp", label: "Despachado" },
+  { key: "facturado", label: "Facturado" },
+];
+const TYPOLOGY_TABS = [
+  { key: "avance", label: "Avance" },
+  { key: "stock", label: "Stock" },
+  { key: "valor", label: "Valor" },
+];
+const FINANCIAL_TABS = [
+  { key: "facturado", label: "Facturado" },
+  { key: "sin-facturar", label: "Sin facturar" },
+];
+const STOCK_TABS = [
+  { key: "stock", label: "Stock" },
+  { key: "producido", label: "Producido" },
+  { key: "requerido", label: "Requerido" },
+];
+const CREW_TABS = [
+  { key: "qty", label: "Componentes" },
+  { key: "m2", label: "m²" },
+  { key: "tipo", label: "Tipo trabajo" },
+];
+const PROGRESS_TABS = [
+  { key: "tipologia", label: "Tipología" },
+  { key: "proyecto", label: "Proyecto" },
+];
 
 export default function KPIsPage() {
   const {
     dataLoading,
-    effectiveProjects,
-    effectiveCrews,
-    effectiveProd,
-    effectiveDisp,
-    effectiveProducts,
-    effectiveVariables,
-    flatProducts,
-  } = useDashboardData();
+    period,
+    setPeriod,
+    showComparison,
+    setShowComparison,
+    filterDefs,
+    avanceGlobal,
+    stock,
+    dispatchRatio,
+    velocity,
+    etaDays,
+    totalInvoicedValue,
+    totalUninvoicedValue,
+    stockValue,
+    changeDispRatio,
+    changeVelocity,
+    changeInvoiced,
+    cumulativeData,
+    projectRanking,
+    typologyRanking,
+    financialRanking,
+    stockData,
+    crewRanking,
+    progressByTypology,
+    progressByProject,
+  } = useKpisData();
 
-  const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
-  const [showComparison, setShowComparison] = useState(false);
-  const [projectFilter, setProjectFilter] = useState("all");
-  const [crewFilter, setCrewFilter] = useState("all");
-
-  // ── Filter entries ────────────────────────────────────────
-  const filteredProd = useMemo(() => {
-    let entries = effectiveProd;
-    if (projectFilter !== "all") entries = entries.filter((e) => e.projectId === projectFilter);
-    if (crewFilter !== "all") entries = entries.filter((e) => e.crewId === crewFilter);
-    return entries;
-  }, [effectiveProd, projectFilter, crewFilter]);
-
-  const filteredDisp = useMemo(() => {
-    let entries = effectiveDisp;
-    if (projectFilter !== "all") entries = entries.filter((e) => e.projectId === projectFilter);
-    return entries;
-  }, [effectiveDisp, projectFilter]);
-
-  const periodProd = useMemo(() => filterByPeriod(filteredProd, period), [filteredProd, period]);
-  const periodDisp = useMemo(() => filterByPeriod(filteredDisp, period), [filteredDisp, period]);
-
-  // ── KPIs ──────────────────────────────────────────────────
-  const totalProd = periodProd.reduce((s, e) => s + e.quantity, 0);
-  const totalDisp = periodDisp.reduce((s, e) => s + e.quantity, 0);
-
-  const filteredProductsList = useMemo(() => {
-    if (projectFilter === "all") return flatProducts;
-    return flatProducts.filter((p) => {
-      const prods = effectiveProducts.get(projectFilter);
-      return prods?.some((pp) => pp.id === p.id) ?? false;
-    });
-  }, [flatProducts, projectFilter, effectiveProducts]);
-
-  const filteredVars = useMemo(() => {
-    if (projectFilter === "all") return effectiveVariables;
-    return effectiveVariables.filter((v) => v.projectId === projectFilter);
-  }, [effectiveVariables, projectFilter]);
-
-  const varPriceMap = useMemo(() => {
-    const m = new Map<string, number>();
-    const pp = new Map<string, number>();
-    for (const [, prods] of effectiveProducts)
-      for (const p of prods) if (p.price) pp.set(p.id, p.price);
-    for (const v of effectiveVariables) m.set(v.id, v.price ?? pp.get(v.productId) ?? 0);
-    return m;
-  }, [effectiveVariables, effectiveProducts]);
-
-  const productionValue = periodProd.reduce(
-    (s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0),
-    0
-  );
-
-  const dailyRate = useMemo(() => {
-    if (periodProd.length === 0) return 0;
-    const uniqueDays = new Set(periodProd.map((e) => e.date));
-    const total = periodProd.reduce((s, e) => s + e.quantity, 0);
-    return uniqueDays.size > 0 ? Math.round(total / uniqueDays.size) : 0;
-  }, [periodProd]);
-
-  const deliveryRate = totalProd === 0 ? 0 : Math.round((totalDisp / totalProd) * 100);
-
-  const { totalCasasFab, totalCasasObj } = useMemo(() => {
-    const prodByVar = new Map<string, number>();
-    for (const e of periodProd)
-      prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
-    let fab = 0;
-    let obj = 0;
-    const prodsToCheck =
-      projectFilter !== "all"
-        ? new Map([[projectFilter, effectiveProducts.get(projectFilter) ?? []]])
-        : effectiveProducts;
-    for (const [projectId, products] of prodsToCheck) {
-      for (const product of products) {
-        const pVars = effectiveVariables.filter(
-          (v) => v.projectId === projectId && v.productId === product.id
-        );
-        if (pVars.length === 0) continue;
-        let minCasas = Number.POSITIVE_INFINITY;
-        for (const v of pVars) {
-          const produced = prodByVar.get(v.id) ?? 0;
-          minCasas = Math.min(
-            minCasas,
-            v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0
-          );
-        }
-        if (minCasas === Number.POSITIVE_INFINITY) minCasas = 0;
-        fab += minCasas;
-        obj += product.quantity;
-      }
-    }
-    return { totalCasasFab: fab, totalCasasObj: obj };
-  }, [periodProd, effectiveProducts, effectiveVariables, projectFilter]);
-
-  const completionPct = totalCasasObj > 0 ? Math.round((totalCasasFab / totalCasasObj) * 100) : 0;
-
-  // ── Comparison ────────────────────────────────────────────
-  const prevProd = useMemo(
-    () => getPreviousPeriodEntries(filteredProd, period),
-    [filteredProd, period]
-  );
-  const prevDisp = useMemo(
-    () => getPreviousPeriodEntries(filteredDisp, period),
-    [filteredDisp, period]
-  );
-  const prevTotalProd = prevProd.reduce((s, e) => s + e.quantity, 0);
-  const prevTotalDisp = prevDisp.reduce((s, e) => s + e.quantity, 0);
-  const changeProd = calcChange(totalProd, prevTotalProd);
-  const changeDisp = calcChange(totalDisp, prevTotalDisp);
-  const changeStock = calcChange(totalProd - totalDisp, prevTotalProd - prevTotalDisp);
-
-  // ── Stock (all-time, project/crew filtered) ───────────────
-  const totalHouses = useMemo(() => {
-    if (projectFilter !== "all")
-      return effectiveProjects.find((p) => p.id === projectFilter)?.totalHouses ?? 0;
-    return effectiveProjects.reduce((s, p) => s + (p.totalHouses ?? 0), 0);
-  }, [effectiveProjects, projectFilter]);
-
-  const stockData = useMemo(
-    () => calculateStock(filteredProd, filteredDisp, filteredVars, totalHouses),
-    [filteredProd, filteredDisp, filteredVars, totalHouses]
-  );
-
-  // ── Cumulative chart ──────────────────────────────────────
-  const cumulativeData = useMemo(() => cumulativeProduction(periodProd), [periodProd]);
-
-  // ── Progress by typology ──────────────────────────────────
-  const typologyProgress = useMemo(() => {
-    const prodByVar = new Map<string, number>();
-    for (const e of filteredProd)
-      prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
-    const rows: Array<{ id: string; name: string; pct: number }> = [];
-    for (const product of filteredProductsList) {
-      const pVars = filteredVars.filter((v) => v.productId === product.id);
-      if (pVars.length === 0) {
-        rows.push({ id: product.id, name: product.name, pct: 0 });
-        continue;
-      }
-      let totalReq = 0;
-      let totalProdQty = 0;
-      for (const v of pVars) {
-        const req = v.requiredPerUnit * product.quantity;
-        totalReq += req;
-        totalProdQty += Math.min(prodByVar.get(v.id) ?? 0, req);
-      }
-      rows.push({
-        id: product.id,
-        name: product.name,
-        pct: totalReq > 0 ? Math.round((totalProdQty / totalReq) * 100) : 0,
-      });
-    }
-    return rows;
-  }, [filteredProd, filteredProductsList, filteredVars]);
-
-  // ── Table columns ─────────────────────────────────────────
-  const stockColumns = useMemo<ColumnDef<StockRow, unknown>[]>(
-    () => [
-      { accessorKey: "variableName", header: "Componente" },
-      {
-        accessorKey: "produced",
-        header: "Producido",
-        cell: ({ row }) => <span className="text-gray-600">{row.original.produced}</span>,
-      },
-      {
-        accessorKey: "dispatched",
-        header: "Despachado",
-        cell: ({ row }) => <span className="text-gray-600">{row.original.dispatched}</span>,
-      },
-      {
-        accessorKey: "stock",
-        header: "Stock",
-        cell: ({ row }) => (
-          <span className={row.original.stock < 0 ? "text-red-600 font-medium" : ""}>
-            {row.original.stock}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "required",
-        header: "Requerido",
-        cell: ({ row }) => <span className="text-gray-600">{row.original.required}</span>,
-      },
-      {
-        accessorKey: "percentage",
-        header: "% Avance",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-2">
-            <Progress value={row.original.percentage} className="h-2 w-20" />
-            <span className="text-xs font-medium text-gray-500">{row.original.percentage}%</span>
-          </div>
-        ),
-      },
-    ],
-    []
-  );
-
-  // ── Filter definitions ────────────────────────────────────
-  const filterDefs = useMemo<FilterDef[]>(
-    () => [
-      {
-        key: "project",
-        value: projectFilter,
-        onChange: (v: string) => {
-          setProjectFilter(v);
-          setCrewFilter("all");
-        },
-        placeholder: "Proyecto",
-        allLabel: "Todos los proyectos",
-        options: effectiveProjects.map((p) => ({ id: p.id, label: p.name })),
-      },
-      ...(effectiveCrews.length > 0
-        ? [
-            {
-              key: "crew",
-              value: crewFilter,
-              onChange: setCrewFilter,
-              placeholder: "Cuadrilla",
-              allLabel: "Todas las cuadrillas",
-              options: effectiveCrews.map((c) => ({ id: c.id, label: c.name })),
-            },
-          ]
-        : []),
-    ],
-    [effectiveProjects, effectiveCrews, projectFilter, crewFilter]
-  );
+  // ── Tab states for ranking cards ──────────────────────────
+  const [projectTab, setProjectTab] = useState("avance");
+  const [typologyTab, setTypologyTab] = useState("avance");
+  const [financialTab, setFinancialTab] = useState("facturado");
+  const [stockTab, setStockTab] = useState("stock");
+  const [crewTab, setCrewTab] = useState("qty");
+  const [progressTab, setProgressTab] = useState("tipologia");
 
   if (dataLoading) return <PageSkeleton showTitle kpiCount={8} tableRows={5} />;
+
+  // ── Ranking card items ────────────────────────────────────
+  const projectItems = toProjectItems(projectRanking, projectTab);
+  const typologyItems = toTypologyItems(typologyRanking, typologyTab);
+  const financialItems = toFinancialItems(financialRanking, financialTab);
+  const stockItems = toStockItems(stockData, stockTab);
+  const crewItems = toCrewItems(crewRanking, crewTab);
+  const progressItems =
+    progressTab === "proyecto"
+      ? toProgressItems(progressByProject)
+      : toProgressItems(progressByTypology);
+
+  // ── Chart ticks ───────────────────────────────────────────
+  const firstDate = cumulativeData[0]?.date || "";
+  const lastDate = cumulativeData[cumulativeData.length - 1]?.date || "";
+  const xTicks = firstDate === lastDate ? [firstDate] : [firstDate, lastDate];
+
+  // ── ETA display ───────────────────────────────────────────
+  const etaDisplay = etaDays === null ? "—" : etaDays === 0 ? "Listo" : `${etaDays} días`;
 
   return (
     <div className="space-y-8">
@@ -329,161 +138,185 @@ export default function KPIsPage() {
         </div>
       </div>
 
-      {/* KPIs Grid */}
+      {/* KPI Grid — 8 cards, gerente-focused */}
       <TooltipProvider delayDuration={200}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
           <KpiCard
-            label="Componentes fabricados"
-            value={totalProd}
-            tooltip="Total de componentes producidos"
-            change={changeProd}
+            label="Avance global"
+            value={`${avanceGlobal}%`}
+            tooltip="Porcentaje total de componentes producidos vs requeridos"
+          />
+          <KpiCard
+            label="Stock acumulado"
+            value={stock}
+            tooltip="Inventario actual: producido − despachado (acumulado total)"
+          />
+          <KpiCard
+            label="Ratio despacho"
+            value={`${dispatchRatio}%`}
+            tooltip="% de producción despachada — si baja, hay acumulación"
+            change={changeDispRatio}
             showChange={showComparison}
           />
           <KpiCard
-            label="Componentes despachados"
-            value={totalDisp}
-            tooltip="Total de componentes despachados"
-            change={changeDisp}
+            label="Velocidad"
+            value={`${velocity}/día`}
+            tooltip="Promedio de componentes producidos por día en el período"
+            change={changeVelocity}
             showChange={showComparison}
           />
           <KpiCard
-            label="Stock"
-            value={totalProd - totalDisp}
-            tooltip="Fabricados − Despachados"
-            change={changeStock}
+            label="Facturado"
+            value={formatCLP(totalInvoicedValue)}
+            tooltip="Valor total de despachos facturados"
+            change={changeInvoiced}
             showChange={showComparison}
           />
           <KpiCard
-            label="Valor producido"
-            value={formatCLP(productionValue)}
-            tooltip="Valor total de componentes producidos"
-          />
-          {totalCasasObj > 0 && (
-            <KpiCard
-              label="Tipologías fabricadas"
-              value={`${totalCasasFab} / ${totalCasasObj}`}
-              tooltip={`${completionPct}% completado`}
-            />
-          )}
-          <KpiCard
-            label="% Completado"
-            value={`${completionPct}%`}
-            tooltip="Porcentaje de avance global"
+            label="Sin facturar"
+            value={formatCLP(totalUninvoicedValue)}
+            tooltip="Valor despachado sin factura — dinero por cobrar"
           />
           <KpiCard
-            label="Tasa diaria"
-            value={dailyRate}
-            tooltip="Promedio de componentes por día"
+            label="Valor en stock"
+            value={formatCLP(stockValue)}
+            tooltip="Valor de componentes en bodega sin despachar"
           />
           <KpiCard
-            label="Tasa despacho"
-            value={`${deliveryRate}%`}
-            tooltip="Porcentaje de producción despachada"
+            label="ETA proyecto"
+            value={etaDisplay}
+            tooltip="Días estimados para terminar al ritmo actual"
           />
         </div>
       </TooltipProvider>
 
-      {/* Cumulative chart */}
-      {cumulativeData.length > 0 &&
-        (() => {
-          const maxY = Math.max(...cumulativeData.map((d) => d.cumulative), 1);
-          const firstDate = cumulativeData[0]?.date || "";
-          const lastDate = cumulativeData[cumulativeData.length - 1]?.date || "";
-          const xTicks = firstDate === lastDate ? [firstDate] : [firstDate, lastDate];
-          return (
-            <div className="space-y-3">
-              <h2 className="text-xl font-medium">Producción acumulada</h2>
-              {/* Full-width breakout */}
-              <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] px-4 w-screen">
-                <div className="h-[280px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
-                      data={cumulativeData}
-                      margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
-                    >
-                      <defs>
-                        <linearGradient id="kpiCumulGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#a855f7" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#a855f7" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                      <XAxis
-                        dataKey="date"
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fontSize: 11, fill: "#666666" }}
-                        ticks={xTicks}
-                        interval="preserveStartEnd"
-                        tickFormatter={formatDateShort}
-                      />
-                      <YAxis
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fontSize: 11, fill: "#666666" }}
-                        width={30}
-                        domain={[0, Math.ceil(maxY * 1.1)]}
-                        tickCount={4}
-                        tickFormatter={(v: number) => (v === 0 ? "" : String(v))}
-                      />
-                      <Tooltip
-                        content={<ChartTooltip />}
-                        labelFormatter={(label) => formatDateShort(String(label))}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="cumulative"
-                        name="Acumulado"
-                        stroke="#a855f7"
-                        strokeWidth={2}
-                        fill="url(#kpiCumulGrad)"
-                        dot={false}
-                        activeDot={{ r: 4, fill: "#a855f7" }}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-              {/* Legend */}
-              <div className="flex items-center gap-1.5 px-1">
-                <span className="size-2 rounded-full bg-purple-500" />
-                <span className="text-xs font-medium text-gray-600">Acumulado</span>
-              </div>
+      {/* Cumulative chart — 2 lines: producción + despacho */}
+      {cumulativeData.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-xl font-medium">Producción vs Despacho</h2>
+          <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] px-4 w-screen">
+            <div className="h-[280px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={cumulativeData}
+                  margin={{ top: 10, right: 10, left: 10, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="kpiProdGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#a855f7" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#a855f7" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="kpiDispGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.15} />
+                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                  <XAxis
+                    dataKey="date"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: "#666666" }}
+                    ticks={xTicks}
+                    interval="preserveStartEnd"
+                    tickFormatter={formatDateShort}
+                  />
+                  <Tooltip
+                    content={<ChartTooltip />}
+                    labelFormatter={(label) => formatDateShort(String(label))}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="production"
+                    name="Producción"
+                    stroke="#a855f7"
+                    strokeWidth={2}
+                    fill="url(#kpiProdGrad)"
+                    dot={false}
+                    activeDot={{ r: 4, fill: "#a855f7" }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="dispatch"
+                    name="Despacho"
+                    stroke="#3b82f6"
+                    strokeWidth={2}
+                    fill="url(#kpiDispGrad)"
+                    dot={false}
+                    activeDot={{ r: 4, fill: "#3b82f6" }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
             </div>
-          );
-        })()}
-
-      {/* Stock Table */}
-      <div>
-        <h2 className="text-xl font-medium mb-4">Stock por componente</h2>
-        <DataTable
-          columns={stockColumns}
-          data={stockData}
-          showPeriodFilter={false}
-          showSearch={false}
-          emptyIcon={<IconChartBar className="size-8 text-gray-400" />}
-          emptyTitle="Sin componentes registrados"
-          emptyDescription="Agrega tipologías y componentes para ver stock"
-        />
-      </div>
-
-      {/* Progress by typology */}
-      {typologyProgress.length > 0 && (
-        <div>
-          <h2 className="text-xl font-medium mb-4">Progreso por tipología</h2>
-          <div className="space-y-3">
-            {typologyProgress.map((item) => (
-              <div key={item.id} className="space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="font-medium text-gray-600">{item.name}</span>
-                  <span className="font-medium text-gray-500">{item.pct}%</span>
-                </div>
-                <Progress value={item.pct} className="h-2" />
-              </div>
-            ))}
+          </div>
+          {/* Legend */}
+          <div className="flex items-center gap-4 px-1">
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-purple-500" />
+              <span className="text-xs font-medium text-gray-600">Producción</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-blue-500" />
+              <span className="text-xs font-medium text-gray-600">Despacho</span>
+            </div>
           </div>
         </div>
       )}
+
+      {/* Analytics ranking cards — 3×2 grid */}
+      <div className="grid md:grid-cols-2 gap-4">
+        <RankingCard
+          title="Proyectos"
+          tabs={PROJECT_TABS}
+          activeTab={projectTab}
+          onTabChange={setProjectTab}
+          items={projectItems}
+          maxValue={projectTab === "avance" ? 100 : undefined}
+          emptyMessage="Sin proyectos registrados"
+        />
+        <RankingCard
+          title="Tipologías"
+          tabs={TYPOLOGY_TABS}
+          activeTab={typologyTab}
+          onTabChange={setTypologyTab}
+          items={typologyItems}
+          maxValue={typologyTab === "avance" ? 100 : undefined}
+          emptyMessage="Sin tipologías registradas"
+        />
+        <RankingCard
+          title="Financiero"
+          tabs={FINANCIAL_TABS}
+          activeTab={financialTab}
+          onTabChange={setFinancialTab}
+          items={financialItems}
+          emptyMessage="Sin despachos en el período"
+        />
+        <RankingCard
+          title="Componentes"
+          tabs={STOCK_TABS}
+          activeTab={stockTab}
+          onTabChange={setStockTab}
+          items={stockItems}
+          emptyMessage="Sin componentes registrados"
+        />
+        <RankingCard
+          title="Cuadrillas"
+          tabs={CREW_TABS}
+          activeTab={crewTab}
+          onTabChange={setCrewTab}
+          items={crewItems}
+          emptyMessage="Sin cuadrillas con producción"
+        />
+        <RankingCard
+          title="Avance"
+          tabs={PROGRESS_TABS}
+          activeTab={progressTab}
+          onTabChange={setProgressTab}
+          items={progressItems}
+          maxValue={100}
+          emptyMessage="Sin datos de avance"
+        />
+      </div>
     </div>
   );
 }
