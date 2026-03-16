@@ -505,7 +505,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
 
   return (
     <Drawer direction="right" open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="h-full w-full max-w-[28rem] ml-auto">
+      <DrawerContent className="h-full w-full max-w-[30.5rem] ml-auto">
         <DrawerHeader>
           <DrawerTitle className="text-lg font-medium">
             {isEditing ? "Editar tipología" : "Crear tipología"}
