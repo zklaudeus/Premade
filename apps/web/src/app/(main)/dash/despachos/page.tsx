@@ -169,17 +169,6 @@ export default function DespachosPage() {
                   >
                     Editar
                   </DropdownMenuItem>
-                  {!entry.invoiced && (
-                    <DropdownMenuItem
-                      className="cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        updateEntry(entry.id, { invoiced: true });
-                      }}
-                    >
-                      Marcar facturado
-                    </DropdownMenuItem>
-                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     className="cursor-pointer text-red-600 focus:text-red-600"

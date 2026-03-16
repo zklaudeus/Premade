@@ -4,9 +4,10 @@ import { setUserRoleSchema } from "./schemas.ts";
 
 export type UserRole = "admin" | "operator";
 
-/** Extract role from custom claims (defaults to "operator") */
+/** Extract role from custom claims (defaults to "admin" — all users are admins) */
 export function getUserRole(token: Record<string, unknown>): UserRole {
-  return token.role === "admin" ? "admin" : "operator";
+  if (token.role === "operator") return "operator";
+  return "admin";
 }
 
 export async function setUserRole(
