@@ -21,7 +21,7 @@ import {
 import { IconChevronDown, IconChevronRight, IconDots } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import type { VariableWithContext } from "./AnalyticsDrawer";
+import type { VariableWithContext } from "../_hooks/useDashboardData";
 
 // ─── Types ──────────────────────────────────────────────────
 

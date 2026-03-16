@@ -5,6 +5,7 @@ import {
   IconBuildingFactory2,
   IconChevronLeft,
   IconChevronRight,
+  IconPlus,
   IconTruckDelivery,
 } from "@tabler/icons-react";
 import {
@@ -37,12 +38,15 @@ interface CalendarProps {
   activityDates?: Set<string>;
   /** Per-day production/dispatch counts for icon display */
   dayActivityMap?: Map<string, DayActivity>;
+  /** Quick-register button click (opens wizard for today) */
+  onRegister?: () => void;
 }
 
 export function Calendar({
   onDayClick,
   activityDates: _activityDates,
   dayActivityMap,
+  onRegister,
 }: CalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -81,7 +85,7 @@ export function Calendar({
     <div className="w-full mx-auto p-14 py-8">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-bold">{monthLabelFormatted}</h3>
+        <h3 className="text-2xl font-bold">{monthLabelFormatted}</h3>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -105,6 +109,13 @@ export function Calendar({
             className="ml-1 px-3 py-1 text-xs font-medium rounded-lg border border-gray-200 hover:bg-gris transition-colors cursor-pointer"
           >
             Hoy
+          </button>
+          <button
+            type="button"
+            onClick={onRegister}
+            className="ml-1 flex items-center justify-center size-8 rounded-full bg-black text-white hover:bg-gray-800 transition-colors cursor-pointer"
+          >
+            <IconPlus className="size-4" strokeWidth={2.5} />
           </button>
         </div>
       </div>

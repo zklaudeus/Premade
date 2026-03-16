@@ -6,7 +6,7 @@
  * Seeded random para resultados consistentes
  */
 
-import type { VariableWithContext } from "@/app/(main)/dash/_components/AnalyticsDrawer";
+import type { VariableWithContext } from "@/app/(main)/dash/_hooks/useDashboardData";
 import type {
   BillingEntry,
   BillingItem,
