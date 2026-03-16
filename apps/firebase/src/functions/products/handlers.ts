@@ -166,11 +166,16 @@ export async function createVariable(
     // Validate workTypeIds exist
     if (cleanRest.workTypeIds && (cleanRest.workTypeIds as string[]).length > 0) {
       const wtChecks = await Promise.all(
-        (cleanRest.workTypeIds as string[]).map((id: string) => db.collection("workTypes").doc(id).get())
+        (cleanRest.workTypeIds as string[]).map((id: string) =>
+          db.collection("workTypes").doc(id).get()
+        )
       );
       for (let i = 0; i < wtChecks.length; i++) {
         if (!wtChecks[i]?.exists) {
-          return { data: null, error: `Tipo de trabajo "${(cleanRest.workTypeIds as string[])[i]}" no encontrado` };
+          return {
+            data: null,
+            error: `Tipo de trabajo "${(cleanRest.workTypeIds as string[])[i]}" no encontrado`,
+          };
         }
       }
     }
@@ -248,11 +253,16 @@ export async function updateVariable(
     // Validate workTypeIds if being updated
     if (updates.workTypeIds && (updates.workTypeIds as string[]).length > 0) {
       const wtChecks = await Promise.all(
-        (updates.workTypeIds as string[]).map((id: string) => db.collection("workTypes").doc(id).get())
+        (updates.workTypeIds as string[]).map((id: string) =>
+          db.collection("workTypes").doc(id).get()
+        )
       );
       for (let i = 0; i < wtChecks.length; i++) {
         if (!wtChecks[i]?.exists) {
-          return { data: null, error: `Tipo de trabajo "${(updates.workTypeIds as string[])[i]}" no encontrado` };
+          return {
+            data: null,
+            error: `Tipo de trabajo "${(updates.workTypeIds as string[])[i]}" no encontrado`,
+          };
         }
       }
     }
