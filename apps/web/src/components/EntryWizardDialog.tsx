@@ -13,21 +13,14 @@ import { Button } from "@premade/ui/components/button";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@premade/ui/components/select";
-import {
   IconArrowLeft,
   IconBox,
   IconBuildingFactory2,
   IconChevronDown,
   IconHome,
-  IconPlus,
   IconTruckDelivery,
 } from "@tabler/icons-react";
+import { CrewSelect, ProductSelect, ProjectSelect } from "./EntrySelects";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -486,115 +479,40 @@ export function EntryWizardDialog({
           {/* Step 2: Project selection */}
           {step === "project" && (
             <div className="space-y-4">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-gray-600">Proyecto</Label>
-                <Select
-                  value={projectId}
-                  onValueChange={(v) => {
-                    if (v === "__create__") {
-                      onOpenChange(false);
-                      window.location.href = "/dash/proyectos";
-                    } else setProjectId(v);
-                  }}
-                >
-                  <SelectTrigger variant="gris">
-                    <SelectValue placeholder="Seleccionar proyecto" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {activeProjects.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                    <SelectItem value="__create__" className="text-gray-500">
-                      <span className="flex items-center gap-1.5">
-                        <IconPlus className="size-3.5" /> Crear proyecto
-                      </span>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <ProjectSelect
+                projects={activeProjects}
+                value={projectId}
+                onValueChange={setProjectId}
+                onCreateNavigate={() => {
+                  onOpenChange(false);
+                  window.location.href = "/dash/proyectos";
+                }}
+              />
 
               {projectId && (
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium text-gray-600">Tipología</Label>
-                  <Select
-                    value={productId}
-                    onValueChange={(v) => {
-                      if (v === "__create__") {
-                        onOpenChange(false);
-                        window.location.href = `/dash/proyectos/${projectId}`;
-                      } else setProductId(v);
-                    }}
-                  >
-                    <SelectTrigger variant="gris">
-                      <SelectValue placeholder="Seleccionar tipología" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {products.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.name}
-                        </SelectItem>
-                      ))}
-                      <SelectItem value="__create__" className="text-gray-500">
-                        <span className="flex items-center gap-1.5">
-                          <IconPlus className="size-3.5" /> Crear tipología
-                        </span>
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                <ProductSelect
+                  products={products}
+                  value={productId}
+                  onValueChange={setProductId}
+                  onCreateNavigate={() => {
+                    onOpenChange(false);
+                    window.location.href = `/dash/proyectos/${projectId}`;
+                  }}
+                />
               )}
 
               {entryType === "produccion" && projectId && (
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
-                  {activeCrews.length === 0 ? (
-                    <div className="flex items-center gap-2">
-                      <Input
-                        variant="gris"
-                        placeholder="Nombre de la cuadrilla"
-                        value={newCrewName}
-                        onChange={(e) => setNewCrewName(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleCreateCrew();
-                          }
-                        }}
-                        disabled={creatingCrew}
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={handleCreateCrew}
-                        disabled={creatingCrew || !newCrewName.trim()}
-                        className="cursor-pointer shrink-0"
-                      >
-                        {creatingCrew ? (
-                          <Loader2 className="size-4 animate-spin" />
-                        ) : (
-                          <>
-                            <IconPlus className="size-4" /> Crear
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                  ) : (
-                    <Select value={crewId} onValueChange={setCrewId}>
-                      <SelectTrigger variant="gris">
-                        <SelectValue placeholder="Seleccionar cuadrilla" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {activeCrews.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                </div>
+                <CrewSelect
+                  crews={activeCrews}
+                  value={crewId}
+                  onValueChange={setCrewId}
+                  inlineCreate={{
+                    newName: newCrewName,
+                    onNewNameChange: setNewCrewName,
+                    onCreate: handleCreateCrew,
+                    creating: creatingCrew,
+                  }}
+                />
               )}
 
               <Button

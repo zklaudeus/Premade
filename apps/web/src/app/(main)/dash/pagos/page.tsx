@@ -23,7 +23,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@premade/ui/components/dropdown-menu";
-import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
 import {
   Select,
@@ -38,6 +37,24 @@ import { Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PagoDetailDrawer } from "./_components/PagoDetailDrawer";
 import { STATUS_CONFIG, usePagosData } from "./_hooks/usePagosData";
+
+const MONTH_OPTIONS = [
+  { value: "01", label: "Enero" },
+  { value: "02", label: "Febrero" },
+  { value: "03", label: "Marzo" },
+  { value: "04", label: "Abril" },
+  { value: "05", label: "Mayo" },
+  { value: "06", label: "Junio" },
+  { value: "07", label: "Julio" },
+  { value: "08", label: "Agosto" },
+  { value: "09", label: "Septiembre" },
+  { value: "10", label: "Octubre" },
+  { value: "11", label: "Noviembre" },
+  { value: "12", label: "Diciembre" },
+];
+
+const CURRENT_YEAR = String(new Date().getFullYear());
+const CURRENT_MONTH_NUM = String(new Date().getMonth() + 1).padStart(2, "0");
 
 export default function PagosPage() {
   const {
@@ -61,7 +78,7 @@ export default function PagosPage() {
 
   // ─── UI state ─────────────────────────────────────────────
   const [genCrewId, setGenCrewId] = useState("");
-  const [genMonth, setGenMonth] = useState("");
+  const [genMonth, setGenMonth] = useState(CURRENT_MONTH_NUM);
 
   const [selectedEntry, setSelectedEntry] = useState<BillingEntry | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
@@ -76,12 +93,12 @@ export default function PagosPage() {
     if (!genCrewId || !genMonth) return;
     const success = await generateMonthlyReport({
       crewId: genCrewId,
-      month: genMonth,
+      month: `${CURRENT_YEAR}-${genMonth}`,
     });
     if (success) {
       refreshEntries();
       setGenCrewId("");
-      setGenMonth("");
+      setGenMonth(CURRENT_MONTH_NUM);
     }
   }
 
@@ -252,12 +269,18 @@ export default function PagosPage() {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Mes</Label>
-              <Input
-                variant="gris"
-                type="month"
-                value={genMonth}
-                onChange={(e) => setGenMonth(e.target.value)}
-              />
+              <Select value={genMonth} onValueChange={setGenMonth}>
+                <SelectTrigger variant="gris">
+                  <SelectValue placeholder="Seleccionar mes" />
+                </SelectTrigger>
+                <SelectContent>
+                  {MONTH_OPTIONS.map((m) => (
+                    <SelectItem key={m.value} value={m.value}>
+                      {m.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="flex items-end">
               <Button

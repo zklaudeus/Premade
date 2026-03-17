@@ -2,7 +2,6 @@
 
 import { DataTable } from "@/components/DataTable";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
-import { EntryWizardDialog } from "@/components/EntryWizardDialog";
 import type { FilterDef } from "@/components/FilterDropdown";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
@@ -20,7 +19,7 @@ import { TooltipProvider } from "@premade/ui/components/tooltip";
 import { IconDots, IconHammer } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
-import { EditProductionDialog } from "./_components/EditProductionDialog";
+import { ProductionDrawer } from "./_components/ProductionDrawer";
 import { useProduccionData } from "./_hooks/useProduccionData";
 
 export default function ProduccionPage() {
@@ -58,10 +57,20 @@ export default function ProduccionPage() {
   } = useProduccionData();
 
   // ─── UI state ─────────────────────────────────────────────
-  const [wizardOpen, setWizardOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [editEntry, setEditEntry] = useState<ProductionEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProductionEntry | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+
+  function openCreateDrawer() {
+    setEditEntry(null);
+    setDrawerOpen(true);
+  }
+
+  function openEditDrawer(entry: ProductionEntry) {
+    setEditEntry(entry);
+    setDrawerOpen(true);
+  }
 
   // ─── Handlers ─────────────────────────────────────────────
   async function handleDeleteConfirm() {
@@ -143,7 +152,7 @@ export default function ProduccionPage() {
                     className="cursor-pointer"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setEditEntry(entry);
+                      openEditDrawer(entry);
                     }}
                   >
                     Editar
@@ -177,7 +186,7 @@ export default function ProduccionPage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold tracking-tight">Producción</h1>
-        <Button onClick={() => setWizardOpen(true)} className="cursor-pointer">
+        <Button onClick={openCreateDrawer} className="cursor-pointer">
           + Registrar producción
         </Button>
       </div>
@@ -209,11 +218,12 @@ export default function ProduccionPage() {
         showPeriodFilter
         defaultSorting={[{ id: "date", desc: true }]}
         globalFilterFn={searchFilterFn}
+        onRowClick={openEditDrawer}
         emptyIcon={<IconHammer className="size-8 text-gray-400" />}
         emptyTitle="Sin registros de producción"
         emptyDescription="Registra la primera producción para comenzar"
         emptyAction={
-          <Button onClick={() => setWizardOpen(true)} className="cursor-pointer">
+          <Button onClick={openCreateDrawer} className="cursor-pointer">
             Registrar producción
           </Button>
         }
@@ -265,21 +275,15 @@ export default function ProduccionPage() {
         }
       />
 
-      <EntryWizardDialog
-        open={wizardOpen}
-        onOpenChange={setWizardOpen}
-        defaultEntryType="produccion"
-        onSuccess={handleRefresh}
-      />
-
-      <EditProductionDialog
-        entry={editEntry}
-        onClose={() => setEditEntry(null)}
+      <ProductionDrawer
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        editEntry={editEntry}
         productMap={effectiveProductMap}
         variableMap={effectiveVariableMap}
         workTypes={workTypes}
         crews={crews}
-        onSave={updateEntry}
+        onUpdate={updateEntry}
         onSuccess={handleRefresh}
       />
 

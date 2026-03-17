@@ -1,6 +1,7 @@
 "use client";
 
 import { useVariableStore } from "@/stores/variable-store";
+import { useWorkTypeStore } from "@/stores/work-type-store";
 import type { Variable } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import {
@@ -14,6 +15,7 @@ import {
 } from "@premade/ui/components/drawer";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
+import { cn } from "@premade/ui/lib/utils";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -34,14 +36,21 @@ export function VariableDrawer({
   productId,
 }: VariableDrawerProps) {
   const { createVariable, updateVariable } = useVariableStore();
+  const { workTypes, fetchWorkTypes } = useWorkTypeStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [requiredPerUnit, setRequiredPerUnit] = useState("");
   const [unit, setUnit] = useState("");
+  const [selectedWorkTypeIds, setSelectedWorkTypeIds] = useState<string[]>([]);
 
   const isEditing = variable !== null;
+
+  // Fetch work types when drawer opens
+  useEffect(() => {
+    if (open && workTypes.length === 0) fetchWorkTypes();
+  }, [open, workTypes.length, fetchWorkTypes]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: open triggers form reset
   useEffect(() => {
@@ -50,13 +59,21 @@ export function VariableDrawer({
       setCode(variable.code);
       setRequiredPerUnit(String(variable.requiredPerUnit));
       setUnit(variable.unit);
+      setSelectedWorkTypeIds(variable.workTypeIds ?? []);
     } else {
       setName("");
       setCode("");
       setRequiredPerUnit("");
       setUnit("");
+      setSelectedWorkTypeIds([]);
     }
   }, [variable, open]);
+
+  function toggleWorkType(id: string) {
+    setSelectedWorkTypeIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -66,6 +83,12 @@ export function VariableDrawer({
 
     if (Number.isNaN(reqPerUnit) || reqPerUnit <= 0) {
       toast.error("El valor requerido por unidad debe ser mayor a 0");
+      setIsSubmitting(false);
+      return;
+    }
+
+    if (!isEditing && selectedWorkTypeIds.length === 0) {
+      toast.error("Selecciona al menos un tipo de trabajo");
       setIsSubmitting(false);
       return;
     }
@@ -81,6 +104,7 @@ export function VariableDrawer({
         code,
         requiredPerUnit: reqPerUnit,
         unit,
+        workTypeIds: selectedWorkTypeIds,
       });
     } else {
       success = await createVariable({
@@ -90,7 +114,7 @@ export function VariableDrawer({
         code,
         requiredPerUnit: reqPerUnit,
         unit,
-        workTypeIds: [],
+        workTypeIds: selectedWorkTypeIds,
       });
     }
 
@@ -161,6 +185,35 @@ export function VariableDrawer({
                 onChange={(e) => setUnit(e.target.value)}
                 required
               />
+            </div>
+
+            {/* Work Types — required for components */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-gray-600">Tipos de trabajo</Label>
+              {workTypes.length === 0 ? (
+                <p className="text-xs text-gray-400">No hay tipos de trabajo configurados</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {workTypes.map((wt) => {
+                    const selected = selectedWorkTypeIds.includes(wt.id);
+                    return (
+                      <button
+                        key={wt.id}
+                        type="button"
+                        onClick={() => toggleWorkType(wt.id)}
+                        className={cn(
+                          "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer",
+                          selected
+                            ? "bg-gray-900 text-white"
+                            : "bg-gris text-gray-600 hover:bg-gray-200",
+                        )}
+                      >
+                        {wt.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 

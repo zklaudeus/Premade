@@ -51,7 +51,10 @@ export const createVariableSchema = z.object({
     .transform((v) => v ?? undefined),
   unit: z.string().min(1, "La unidad es requerida").max(20),
   workTypeIds: z.array(z.string().min(1)).default([]),
-});
+}).refine(
+  (data) => data.kind !== "component" || data.workTypeIds.length > 0,
+  { message: "Los componentes deben tener al menos un tipo de trabajo", path: ["workTypeIds"] },
+);
 
 export const updateVariableSchema = z.object({
   projectId: z.string().min(1),

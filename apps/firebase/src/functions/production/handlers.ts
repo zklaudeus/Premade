@@ -56,23 +56,14 @@ export async function createProductionEntry(
     );
     if (fkErr) return { data: null, error: fkErr };
 
-    // Deterministic ID prevents duplicate race conditions (atomic create)
-    const deterministicId = `${parsed.data.projectId}_${parsed.data.variableId}_${parsed.data.crewId}_${parsed.data.workTypeId}_${parsed.data.date}`;
-    const docRef = db.collection(COLLECTION).doc(deterministicId);
+    const docRef = db.collection(COLLECTION).doc();
     const entry = {
       id: docRef.id,
       ...parsed.data,
       createdBy: userId,
       createdAt: FieldValue.serverTimestamp(),
     };
-    try {
-      await docRef.create(entry);
-    } catch (err: unknown) {
-      if (err instanceof Error && "code" in err && (err as { code: number }).code === 6) {
-        return { data: null, error: "Ya existe un registro para esta variable, cuadrilla y fecha" };
-      }
-      throw err;
-    }
+    await docRef.set(entry);
     return { data: { ...entry, createdAt: new Date() } as unknown as ProductionEntry, error: null };
   } catch (err) {
     console.error("createProductionEntry error:", err);
@@ -127,12 +118,10 @@ export async function bulkCreateProductionEntries(
       }
     }
 
-    // Deterministic IDs prevent duplicates atomically (batch.create fails if exists)
     const batch = db.batch();
     for (const item of items) {
-      const deterministicId = `${projectId}_${item.variableId}_${crewId}_${item.workTypeId}_${date}`;
-      const docRef = db.collection(COLLECTION).doc(deterministicId);
-      batch.create(docRef, {
+      const docRef = db.collection(COLLECTION).doc();
+      batch.set(docRef, {
         id: docRef.id,
         projectId,
         productId,
@@ -146,17 +135,7 @@ export async function bulkCreateProductionEntries(
         createdAt: FieldValue.serverTimestamp(),
       });
     }
-    try {
-      await batch.commit();
-    } catch (err: unknown) {
-      if (err instanceof Error && "code" in err && (err as { code: number }).code === 6) {
-        return {
-          data: null,
-          error: "Ya existen registros para algunas variables en esta fecha y cuadrilla",
-        };
-      }
-      throw err;
-    }
+    await batch.commit();
     return { data: { count: items.length }, error: null };
   } catch (err) {
     console.error("bulkCreateProductionEntries error:", err);
