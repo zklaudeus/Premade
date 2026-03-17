@@ -69,14 +69,14 @@ export default function DashPage() {
       </div>
 
       {/* Daily summary */}
-      <div className="max-w-4xl">
+      {/* <div className="max-w-4xl">
         <DailyProductionSummary
           prodEntries={effectiveProd}
           allVariables={effectiveVariables}
           crewMap={crewMap}
           workTypeMap={workTypeMap}
         />
-      </div>
+      </div> */}
 
       {/* Chart section */}
       <UniversalChart

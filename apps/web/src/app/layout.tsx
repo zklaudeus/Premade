@@ -1,7 +1,9 @@
 import { AuthProvider } from "@/lib/AuthContext";
 import localFont from "next/font/local";
+
 import { Toaster } from "sonner";
 import "@premade/ui/styles/globals.css";
+import { FloatingDock } from "@/components/FloatingDock";
 
 const openRunde = localFont({
   src: [
@@ -28,6 +30,7 @@ export default function RootLayout({
     <html lang="es" className={openRunde.variable}>
       <body className="font-open-runde antialiased">
         <AuthProvider>{children}</AuthProvider>
+        <FloatingDock />
         <Toaster position="bottom-right" richColors />
       </body>
     </html>
