@@ -279,11 +279,11 @@ export default function ProduccionPage() {
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
         editEntry={editEntry}
-        productMap={effectiveProductMap}
-        variableMap={effectiveVariableMap}
+        entries={entries}
         workTypes={workTypes}
         crews={crews}
         onUpdate={updateEntry}
+        onDelete={deleteEntry}
         onSuccess={handleRefresh}
       />
 

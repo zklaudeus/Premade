@@ -10,14 +10,6 @@ import { useWorkTypeStore } from "@/stores/work-type-store";
 import type { Crew, ProductionEntry, WorkType } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@premade/ui/components/dialog";
-import {
   Drawer,
   DrawerContent,
   DrawerFooter,
@@ -27,23 +19,38 @@ import {
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
 import { cn } from "@premade/ui/lib/utils";
+import { IconChevronDown } from "@tabler/icons-react";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+// ─── Types ──────────────────────────────────────────────────
+interface WorkTypeRow {
+  workTypeId: string;
+  workTypeName: string;
+  quantity: string;
+}
+
+interface VariableSection {
+  variableId: string;
+  variableName: string;
+  variableCode: string;
+  workTypes: WorkTypeRow[];
+}
+
 interface ProductionDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editEntry?: ProductionEntry | null;
-  productMap: Record<string, string>;
-  variableMap: Record<string, string>;
+  entries: ProductionEntry[];
   workTypes: WorkType[];
   crews: Crew[];
   onUpdate: (
     id: string,
     updates: { quantity: number; workTypeId?: string; crewId?: string },
   ) => Promise<boolean>;
+  onDelete: (id: string) => Promise<boolean>;
   onSuccess: () => void;
 }
 
@@ -51,11 +58,11 @@ export function ProductionDrawer({
   open,
   onOpenChange,
   editEntry,
-  productMap,
-  variableMap,
+  entries,
   workTypes: allWorkTypes,
   crews: allCrews,
   onUpdate,
+  onDelete,
   onSuccess,
 }: ProductionDrawerProps) {
   const isEditMode = !!editEntry;
@@ -66,24 +73,19 @@ export function ProductionDrawer({
   const { variables, fetchVariables } = useVariableStore();
   const { crews: storeCrews, createCrew } = useCrewStore();
   const { workTypes: storeWorkTypes, fetchWorkTypes } = useWorkTypeStore();
-  const { createEntry: createProduction } = useProductionStore();
+  const { bulkCreateEntries: bulkCreateProduction } = useProductionStore();
 
-  // ─── Unified state ────────────────────────────────────────
+  // ─── State ────────────────────────────────────────────────
   const [projectId, setProjectId] = useState("");
   const [productId, setProductId] = useState("");
-  const [variableId, setVariableId] = useState("");
   const [crewId, setCrewId] = useState("");
   const [dateStr, setDateStr] = useState(format(new Date(), "yyyy-MM-dd"));
-  const [workTypeId, setWorkTypeId] = useState("");
-  const [quantity, setQuantity] = useState("");
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [original, setOriginal] = useState<Record<string, string> | null>(null);
-
-  // Crew inline creation
+  const [sections, setSections] = useState<VariableSection[]>([]);
+  const [collapsedVars, setCollapsedVars] = useState<Set<string>>(new Set());
+  const [existingEntries, setExistingEntries] = useState<Map<string, ProductionEntry>>(new Map());
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [newCrewName, setNewCrewName] = useState("");
   const [creatingCrew, setCreatingCrew] = useState(false);
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // ─── Derived ──────────────────────────────────────────────
   const activeProjects = useMemo(
@@ -103,49 +105,25 @@ export function ProductionDrawer({
     [effectiveWorkTypes],
   );
 
-  // Component variables for selected product
-  const componentVariables = useMemo(
-    () => variables.filter((v) => (v.kind ?? "component") === "component"),
-    [variables],
-  );
-
-  // Work types for selected variable
-  const variableWorkTypes = useMemo(() => {
-    const variable = componentVariables.find((v) => v.id === variableId);
-    if (!variable) return [];
-    return (variable.workTypeIds ?? []).map((wtId) => ({
-      id: wtId,
-      name: workTypeMap.get(wtId) ?? wtId,
-    }));
-  }, [variableId, componentVariables, workTypeMap]);
-
   // ─── Reset on open/close ──────────────────────────────────
   useEffect(() => {
     if (!open) {
       setProjectId("");
       setProductId("");
-      setVariableId("");
       setCrewId("");
       setDateStr(format(new Date(), "yyyy-MM-dd"));
-      setWorkTypeId("");
-      setQuantity("");
+      setSections([]);
+      setCollapsedVars(new Set());
+      setExistingEntries(new Map());
       setNewCrewName("");
       setCreatingCrew(false);
-      setOriginal(null);
       return;
     }
     if (editEntry) {
       setProjectId(editEntry.projectId);
       setProductId(editEntry.productId);
-      setVariableId(editEntry.variableId);
       setCrewId(editEntry.crewId);
       setDateStr(editEntry.date);
-      setWorkTypeId(editEntry.workTypeId);
-      setQuantity(String(editEntry.quantity));
-      setOriginal({
-        crewId: editEntry.crewId,
-        workTypeId: editEntry.workTypeId,
-      });
     }
   }, [open, editEntry]);
 
@@ -154,7 +132,7 @@ export function ProductionDrawer({
     if (open && storeWorkTypes.length === 0) fetchWorkTypes();
   }, [open, storeWorkTypes.length, fetchWorkTypes]);
 
-  // Edit mode: fetch products + variables for the entry
+  // Edit mode: fetch products + variables
   useEffect(() => {
     if (open && editEntry) {
       fetchProducts(editEntry.projectId);
@@ -170,31 +148,85 @@ export function ProductionDrawer({
       prevProjectId.current = projectId;
       fetchProducts(projectId);
       setProductId("");
-      setVariableId("");
-      setWorkTypeId("");
+      setSections([]);
     }
   }, [projectId, isEditMode, fetchProducts]);
 
-  // Cascade: product → variables
+  // Cascade: product → variables (create mode only)
   const prevProductId = useRef("");
   useEffect(() => {
-    if (!projectId || !productId) return;
+    if (!projectId || !productId || isEditMode) return;
     if (productId !== prevProductId.current) {
       prevProductId.current = productId;
       fetchVariables(projectId, productId);
-      if (!isEditMode) {
-        setVariableId("");
-        setWorkTypeId("");
-      }
+      setSections([]);
     }
   }, [projectId, productId, isEditMode, fetchVariables]);
 
-  // Reset workTypeId when variable changes (create mode)
+  // Build sections when variables load
   useEffect(() => {
-    if (!isEditMode) setWorkTypeId("");
-  }, [variableId, isEditMode]);
+    if (variables.length === 0 || !productId) return;
+    const componentVars = variables.filter((v) => (v.kind ?? "component") === "component");
+    const newSections: VariableSection[] = componentVars.map((v) => ({
+      variableId: v.id,
+      variableName: v.name,
+      variableCode: v.code,
+      workTypes: (v.workTypeIds ?? []).map((wtId) => ({
+        workTypeId: wtId,
+        workTypeName: workTypeMap.get(wtId) ?? wtId,
+        quantity: "",
+      })),
+    }));
 
-  // ─── Crew creation ────────────────────────────────────────
+    // Edit mode: pre-fill from sibling entries
+    if (isEditMode && editEntry) {
+      const siblings = entries.filter(
+        (e) =>
+          e.date === editEntry.date &&
+          e.projectId === editEntry.projectId &&
+          e.productId === editEntry.productId &&
+          e.crewId === editEntry.crewId,
+      );
+      const map = new Map<string, ProductionEntry>();
+      for (const e of siblings) map.set(`${e.variableId}_${e.workTypeId}`, e);
+      setExistingEntries(map);
+
+      for (const section of newSections) {
+        for (const wt of section.workTypes) {
+          const existing = map.get(`${section.variableId}_${wt.workTypeId}`);
+          if (existing) wt.quantity = String(existing.quantity);
+        }
+      }
+    }
+
+    setSections(newSections);
+  }, [variables, productId, workTypeMap, isEditMode, editEntry, entries]);
+
+  // ─── Helpers ──────────────────────────────────────────────
+  function updateWorkTypeQuantity(variableId: string, workTypeId: string, value: string) {
+    setSections((prev) =>
+      prev.map((s) =>
+        s.variableId === variableId
+          ? {
+              ...s,
+              workTypes: s.workTypes.map((wt) =>
+                wt.workTypeId === workTypeId ? { ...wt, quantity: value } : wt,
+              ),
+            }
+          : s,
+      ),
+    );
+  }
+
+  function toggleCollapse(variableId: string) {
+    setCollapsedVars((prev) => {
+      const next = new Set(prev);
+      if (next.has(variableId)) next.delete(variableId);
+      else next.add(variableId);
+      return next;
+    });
+  }
+
   async function handleCreateCrew() {
     const trimmed = newCrewName.trim();
     if (!trimmed || creatingCrew) return;
@@ -210,49 +242,76 @@ export function ProductionDrawer({
     }
   }
 
-  // ─── Save logic ───────────────────────────────────────────
-  function hasCriticalChange() {
-    if (!isEditMode || !original) return false;
-    return crewId !== original.crewId || workTypeId !== original.workTypeId;
-  }
+  // ─── Save ─────────────────────────────────────────────────
+  const hasAnyQty = sections.some((s) =>
+    s.workTypes.some((wt) => (Number.parseInt(wt.quantity, 10) || 0) > 0),
+  );
 
   async function handleSave() {
-    if (isEditMode && hasCriticalChange()) {
-      setConfirmOpen(true);
-      return;
-    }
-    await doSave();
-  }
-
-  async function doSave() {
-    if (isSubmitting) return;
-    const qty = Number.parseInt(quantity, 10);
-    if (!qty || qty <= 0) {
-      toast.error("Ingresa una cantidad válida");
-      return;
-    }
+    if (isSubmitting || !hasAnyQty) return;
     setIsSubmitting(true);
 
     if (isEditMode && editEntry) {
-      const updates: { quantity: number; workTypeId?: string; crewId?: string } = { quantity: qty };
-      if (workTypeId !== editEntry.workTypeId) updates.workTypeId = workTypeId;
-      if (crewId !== editEntry.crewId) updates.crewId = crewId;
-      const success = await onUpdate(editEntry.id, updates);
+      // Reconcile: update changed, delete zeroed, create new
+      const updates: { id: string; data: { quantity: number; crewId?: string } }[] = [];
+      const deletes: string[] = [];
+      const newItems: { variableId: string; workTypeId: string; quantity: number }[] = [];
+
+      for (const section of sections) {
+        for (const wt of section.workTypes) {
+          const key = `${section.variableId}_${wt.workTypeId}`;
+          const existing = existingEntries.get(key);
+          const qty = Number.parseInt(wt.quantity, 10) || 0;
+
+          if (existing && qty > 0) {
+            if (qty !== existing.quantity || crewId !== existing.crewId) {
+              updates.push({
+                id: existing.id,
+                data: { quantity: qty, ...(crewId !== existing.crewId ? { crewId } : {}) },
+              });
+            }
+          } else if (existing && qty <= 0) {
+            deletes.push(existing.id);
+          } else if (!existing && qty > 0) {
+            newItems.push({ variableId: section.variableId, workTypeId: wt.workTypeId, quantity: qty });
+          }
+        }
+      }
+
+      let allOk = true;
+      for (const u of updates) {
+        if (!(await onUpdate(u.id, u.data))) allOk = false;
+      }
+      for (const d of deletes) {
+        if (!(await onDelete(d))) allOk = false;
+      }
+      if (newItems.length > 0) {
+        if (!(await bulkCreateProduction({ projectId, productId, crewId, date: dateStr, items: newItems })))
+          allOk = false;
+      }
+
       setIsSubmitting(false);
-      if (success) {
+      if (allOk) {
         onOpenChange(false);
         onSuccess();
       }
     } else {
-      const success = await createProduction({
-        projectId,
-        productId,
-        variableId,
-        crewId,
-        workTypeId,
-        date: dateStr,
-        quantity: qty,
-      });
+      // Create mode: bulk create all non-zero
+      const items: { variableId: string; workTypeId: string; quantity: number }[] = [];
+      for (const section of sections) {
+        for (const wt of section.workTypes) {
+          const qty = Number.parseInt(wt.quantity, 10) || 0;
+          if (qty > 0) items.push({ variableId: section.variableId, workTypeId: wt.workTypeId, quantity: qty });
+        }
+      }
+
+      if (items.length === 0) {
+        toast.error("Ingresa al menos una cantidad");
+        setIsSubmitting(false);
+        return;
+      }
+
+      const success = await bulkCreateProduction({ projectId, productId, crewId, date: dateStr, items });
       setIsSubmitting(false);
       if (success) {
         onOpenChange(false);
@@ -262,8 +321,7 @@ export function ProductionDrawer({
   }
 
   // ─── Render ───────────────────────────────────────────────
-  const canSave =
-    !!projectId && !!productId && !!variableId && !!crewId && !!workTypeId && !!quantity;
+  const canSave = !!projectId && !!productId && !!crewId && hasAnyQty;
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange} direction="right">
@@ -331,77 +389,82 @@ export function ProductionDrawer({
               />
             )}
 
-            {/* Componente — toggle chips */}
-            {productId && componentVariables.length > 0 && (
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-gray-600">Componente</Label>
-                <div className="flex flex-wrap gap-1.5">
-                  {componentVariables.map((v) => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => {
-                        if (!isEditMode) setVariableId(v.id);
-                      }}
-                      className={cn(
-                        "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors",
-                        !isEditMode && "cursor-pointer",
-                        isEditMode && "cursor-default",
-                        variableId === v.id
-                          ? "bg-gray-900 text-white"
-                          : "bg-gris text-gray-600 hover:bg-gray-200",
+            {/* Grouped sections: variable → work types */}
+            {productId && crewId && sections.length > 0 && (
+              <div className="space-y-2 pt-2">
+                {sections.map((section) => {
+                  const isCollapsed = collapsedVars.has(section.variableId);
+                  const filledCount = section.workTypes.filter(
+                    (wt) => (Number.parseInt(wt.quantity, 10) || 0) > 0,
+                  ).length;
+                  return (
+                    <div key={section.variableId} className="rounded-xl border border-gray-200">
+                      <button
+                        type="button"
+                        onClick={() => toggleCollapse(section.variableId)}
+                        className="flex items-center gap-2 w-full px-3 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer rounded-xl"
+                      >
+                        <IconChevronDown
+                          className={cn(
+                            "size-4 text-gray-400 transition-transform",
+                            isCollapsed && "-rotate-90",
+                          )}
+                        />
+                        <div className="flex flex-col items-start min-w-0 flex-1">
+                          <span className="text-sm font-medium text-gray-800 truncate">
+                            {section.variableName}
+                          </span>
+                          <span className="text-xs font-medium text-gray-400">
+                            {section.variableCode}
+                          </span>
+                        </div>
+                        {filledCount > 0 && (
+                          <span className="text-xs font-medium text-gray-500 bg-gris rounded-full px-2 py-0.5">
+                            {filledCount}/{section.workTypes.length}
+                          </span>
+                        )}
+                      </button>
+                      {!isCollapsed && section.workTypes.length > 0 && (
+                        <div className="px-3 pb-3 space-y-1.5">
+                          {section.workTypes.map((wt) => (
+                            <div key={wt.workTypeId} className="flex items-center gap-3 pl-6">
+                              <span className="text-sm font-medium text-gray-600 flex-1 truncate">
+                                {wt.workTypeName}
+                              </span>
+                              <Input
+                                variant="gris"
+                                type="number"
+                                min={0}
+                                placeholder="0"
+                                value={wt.quantity}
+                                onChange={(e) =>
+                                  updateWorkTypeQuantity(
+                                    section.variableId,
+                                    wt.workTypeId,
+                                    e.target.value,
+                                  )
+                                }
+                                className="w-20 text-center shrink-0"
+                              />
+                            </div>
+                          ))}
+                        </div>
                       )}
-                    >
-                      {v.name}
-                    </button>
-                  ))}
-                </div>
+                      {!isCollapsed && section.workTypes.length === 0 && (
+                        <p className="px-3 pb-3 pl-9 text-xs text-gray-400">
+                          Sin tipos de trabajo asignados
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
 
-            {/* Tipo de trabajo — toggle chips */}
-            {variableId && variableWorkTypes.length > 0 && (
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-gray-600">Tipo de trabajo</Label>
-                <div className="flex flex-wrap gap-1.5">
-                  {variableWorkTypes.map((wt) => (
-                    <button
-                      key={wt.id}
-                      type="button"
-                      onClick={() => setWorkTypeId(wt.id)}
-                      className={cn(
-                        "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors cursor-pointer",
-                        workTypeId === wt.id
-                          ? "bg-gray-900 text-white"
-                          : "bg-gris text-gray-600 hover:bg-gray-200",
-                      )}
-                    >
-                      {wt.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {variableId && variableWorkTypes.length === 0 && (
-              <p className="text-xs text-gray-400">
-                Sin tipos de trabajo asignados a este componente
+            {productId && crewId && sections.length === 0 && variables.length > 0 && (
+              <p className="text-sm text-gray-400 text-center py-4">
+                No hay componentes configurados para esta tipología
               </p>
-            )}
-
-            {/* Cantidad */}
-            {workTypeId && (
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-gray-600">Cantidad</Label>
-                <Input
-                  variant="gris"
-                  type="number"
-                  min={1}
-                  placeholder="0"
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                />
-              </div>
             )}
           </div>
         </div>
@@ -421,41 +484,6 @@ export function ProductionDrawer({
             )}
           </Button>
         </DrawerFooter>
-
-        {/* Confirm dialog for critical changes */}
-        <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-          <DialogContent className="max-w-[24rem]">
-            <DialogHeader>
-              <DialogTitle className="text-lg font-medium">Confirmar cambios</DialogTitle>
-              <DialogDescription className="text-sm text-gray-500">
-                Vas a cambiar datos críticos (cuadrilla o tipo de trabajo). ¿Confirmar?
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button
-                variant="outline"
-                onClick={() => setConfirmOpen(false)}
-                className="cursor-pointer"
-              >
-                Cancelar
-              </Button>
-              <Button
-                onClick={async () => {
-                  setConfirmOpen(false);
-                  await doSave();
-                }}
-                disabled={isSubmitting}
-                className="cursor-pointer"
-              >
-                {isSubmitting ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  "Confirmar"
-                )}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
       </DrawerContent>
     </Drawer>
   );

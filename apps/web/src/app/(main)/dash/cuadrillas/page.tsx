@@ -203,7 +203,7 @@ export default function CuadrillasPage() {
             }}
             className="cursor-pointer"
           >
-            + Crear tipo
+            + Crear trabajo
           </Button>
         </div>
         <WorkTypesTab
