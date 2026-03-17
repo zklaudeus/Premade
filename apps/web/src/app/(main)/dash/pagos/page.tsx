@@ -83,7 +83,7 @@ export default function PagosPage() {
   const [selectedEntry, setSelectedEntry] = useState<BillingEntry | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
     id: string;
-    status: "draft" | "approved" | "paid";
+    status: "unpaid" | "paid";
     label: string;
   } | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -102,7 +102,7 @@ export default function PagosPage() {
     }
   }
 
-  async function handleUpdateStatus(id: string, status: "draft" | "approved" | "paid") {
+  async function handleUpdateStatus(id: string, status: "unpaid" | "paid") {
     await updateStatus(id, status);
     setConfirmAction(null);
   }
@@ -138,7 +138,7 @@ export default function PagosPage() {
         accessorKey: "status",
         header: "Estado",
         cell: ({ row }) => {
-          const s = STATUS_CONFIG[row.original.status] ?? STATUS_CONFIG.draft;
+          const s = STATUS_CONFIG[row.original.status] ?? STATUS_CONFIG.unpaid;
           return <Badge className={s.className}>{s.label}</Badge>;
         },
       },
@@ -171,46 +171,35 @@ export default function PagosPage() {
                   >
                     Ver detalle
                   </DropdownMenuItem>
-                  {entry.status === "draft" && (
+                  {entry.status !== "paid" && (
                     <DropdownMenuItem
                       className="cursor-pointer"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setConfirmAction({ id: entry.id, status: "approved", label: "aprobar" });
+                        setConfirmAction({
+                          id: entry.id,
+                          status: "paid",
+                          label: "marcar como pagado",
+                        });
                       }}
                     >
-                      Aprobar
+                      Marcar pagado
                     </DropdownMenuItem>
                   )}
-                  {entry.status === "approved" && (
-                    <>
-                      <DropdownMenuItem
-                        className="cursor-pointer"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setConfirmAction({
-                            id: entry.id,
-                            status: "paid",
-                            label: "marcar como pagado",
-                          });
-                        }}
-                      >
-                        Marcar pagado
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="cursor-pointer"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setConfirmAction({
-                            id: entry.id,
-                            status: "draft",
-                            label: "revertir a borrador",
-                          });
-                        }}
-                      >
-                        Revertir a borrador
-                      </DropdownMenuItem>
-                    </>
+                  {entry.status === "paid" && (
+                    <DropdownMenuItem
+                      className="cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmAction({
+                          id: entry.id,
+                          status: "unpaid",
+                          label: "marcar como pendiente",
+                        });
+                      }}
+                    >
+                      Marcar pendiente
+                    </DropdownMenuItem>
                   )}
                   {entry.status !== "paid" && (
                     <>
@@ -336,8 +325,7 @@ export default function PagosPage() {
               placeholder: "Estado",
               allLabel: "Todos los estados",
               options: [
-                { id: "draft", label: "Borrador" },
-                { id: "approved", label: "Aprobado" },
+                { id: "unpaid", label: "Pendiente" },
                 { id: "paid", label: "Pagado" },
               ],
             },

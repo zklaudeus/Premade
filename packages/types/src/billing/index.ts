@@ -11,7 +11,7 @@ export interface BillingEntry {
   month?: string;
   items: BillingItem[];
   totalAmount: number;
-  status: "draft" | "approved" | "paid";
+  status: "unpaid" | "paid";
   createdBy: string;
   createdAt: FirestoreTimestamp;
   updatedAt?: FirestoreTimestamp;
@@ -43,7 +43,7 @@ export interface GenerateMonthlyBillingRequest {
 
 export interface UpdateBillingStatusRequest {
   id: string;
-  status: "draft" | "approved" | "paid";
+  status: "unpaid" | "paid";
 }
 
 export interface DeleteBillingRequest {

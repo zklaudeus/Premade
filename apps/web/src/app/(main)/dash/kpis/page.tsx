@@ -19,6 +19,7 @@ import {
   toProjectItems,
   toStockItems,
   toTypologyItems,
+  toWorkTypeItems,
   useKpisData,
 } from "./_hooks/useKpisData";
 
@@ -47,6 +48,10 @@ const CREW_TABS = [
   { key: "qty", label: "Componentes" },
   { key: "m2", label: "m²" },
   { key: "tipo", label: "Tipo trabajo" },
+];
+const WORK_TYPE_TABS = [
+  { key: "tipos", label: "Tipos" },
+  { key: "m2", label: "m²" },
 ];
 const PROGRESS_TABS = [
   { key: "tipologia", label: "Tipología" },
@@ -78,6 +83,7 @@ export default function KPIsPage() {
     financialRanking,
     stockData,
     crewRanking,
+    workTypeRanking,
     progressByTypology,
     progressByProject,
   } = useKpisData();
@@ -88,6 +94,7 @@ export default function KPIsPage() {
   const [financialTab, setFinancialTab] = useState("facturado");
   const [stockTab, setStockTab] = useState("stock");
   const [crewTab, setCrewTab] = useState("qty");
+  const [workTypeTab, setWorkTypeTab] = useState("tipos");
   const [progressTab, setProgressTab] = useState("tipologia");
 
   if (dataLoading) return <PageSkeleton showTitle kpiCount={8} tableRows={5} />;
@@ -98,6 +105,7 @@ export default function KPIsPage() {
   const financialItems = toFinancialItems(financialRanking, financialTab);
   const stockItems = toStockItems(stockData, stockTab);
   const crewItems = toCrewItems(crewRanking, crewTab);
+  const workTypeItems = toWorkTypeItems(workTypeRanking, workTypeTab);
   const progressItems =
     progressTab === "proyecto"
       ? toProgressItems(progressByProject)
@@ -306,6 +314,14 @@ export default function KPIsPage() {
           onTabChange={setCrewTab}
           items={crewItems}
           emptyMessage="Sin cuadrillas con producción"
+        />
+        <RankingCard
+          title="Trabajos"
+          tabs={WORK_TYPE_TABS}
+          activeTab={workTypeTab}
+          onTabChange={setWorkTypeTab}
+          items={workTypeItems}
+          emptyMessage="Sin trabajos registrados"
         />
         <RankingCard
           title="Avance"

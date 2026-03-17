@@ -5,8 +5,7 @@ import { useProjectStore } from "@/stores/project-store";
 import { useEffect, useMemo, useState } from "react";
 
 export const STATUS_CONFIG = {
-  draft: { label: "Borrador", className: "bg-gray-100 text-gray-700 border-gray-200" },
-  approved: { label: "Aprobado", className: "bg-blue-50 text-blue-700 border-blue-200" },
+  unpaid: { label: "Pendiente", className: "bg-gray-100 text-gray-700 border-gray-200" },
   paid: { label: "Pagado", className: "bg-green-50 text-green-700 border-green-200" },
 } as const satisfies Record<string, { label: string; className: string }>;
 

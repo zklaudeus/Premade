@@ -31,7 +31,7 @@ interface BillingStore {
   fetchEntries: (filters?: GetBillingFilters) => Promise<void>;
   generateReport: (data: GenerateReportRequest) => Promise<boolean>;
   generateMonthlyReport: (data: GenerateMonthlyReportRequest) => Promise<boolean>;
-  updateStatus: (id: string, status: "draft" | "approved" | "paid") => Promise<boolean>;
+  updateStatus: (id: string, status: "unpaid" | "paid") => Promise<boolean>;
   deleteEntry: (id: string) => Promise<boolean>;
   reset: () => void;
 }

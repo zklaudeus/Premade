@@ -154,13 +154,7 @@ export function WorkTypesTab({
           })}
         </div>
       )}
-      <button
-        type="button"
-        onClick={onCreate}
-        className="text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
-      >
-        Crear más +
-      </button>
+      
     </div>
   );
 }

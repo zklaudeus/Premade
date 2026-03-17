@@ -71,6 +71,7 @@ export function toProjectItems(
     produced: number;
     invoiced: number;
     totalDispValue: number;
+    typologyBreakdown: Array<{ name: string; produced: number; required: number }>;
   }>,
   tab: string
 ): RankingItem[] {
@@ -92,22 +93,51 @@ export function toProjectItems(
           barMax: Math.max(p.totalDispValue, p.invoiced) || 1,
           tooltip: `de ${formatCLP(p.totalDispValue)} despachado total`,
         };
-      return { label: p.label, value: p.avance, displayValue: `${p.avance}%` };
+      // Avance — tooltip shows typology breakdown
+      const tip =
+        p.typologyBreakdown.length > 0
+          ? p.typologyBreakdown
+              .slice(0, 5)
+              .map((t) => `${t.name}: ${t.produced}/${t.required}`)
+              .join(" · ")
+          : undefined;
+      return { label: p.label, value: p.avance, displayValue: `${p.avance}%`, tooltip: tip };
     })
     .sort((a, b) => b.value - a.value);
 }
 
 export function toTypologyItems(
-  data: Array<{ name: string; pct: number; stock: number; stockValue: number }>,
+  data: Array<{
+    name: string;
+    pct: number;
+    stock: number;
+    stockValue: number;
+    projectName: string;
+  }>,
   tab: string
 ): RankingItem[] {
   return data
     .map((t) => {
       if (tab === "stock")
-        return { label: t.name, value: t.stock, displayValue: t.stock.toLocaleString("es-CL") };
+        return {
+          label: t.name,
+          value: t.stock,
+          displayValue: t.stock.toLocaleString("es-CL"),
+          tooltip: t.projectName,
+        };
       if (tab === "valor")
-        return { label: t.name, value: t.stockValue, displayValue: formatCLP(t.stockValue) };
-      return { label: t.name, value: t.pct, displayValue: `${t.pct}%` };
+        return {
+          label: t.name,
+          value: t.stockValue,
+          displayValue: formatCLP(t.stockValue),
+          tooltip: t.projectName,
+        };
+      return {
+        label: t.name,
+        value: t.pct,
+        displayValue: `${t.pct}%`,
+        tooltip: `${t.projectName}: ${t.pct}%`,
+      };
     })
     .sort((a, b) => b.value - a.value);
 }
@@ -146,27 +176,33 @@ export function toStockItems(
     produced: number;
     stock: number;
     required: number;
+    projectName: string;
+    productName: string;
   }>,
   tab: string
 ): RankingItem[] {
   return data
     .map((s) => {
+      const tip = `${s.projectName} — ${s.productName}`;
       if (tab === "producido")
         return {
           label: s.variableName,
           value: s.produced,
           displayValue: s.produced.toLocaleString("es-CL"),
+          tooltip: tip,
         };
       if (tab === "requerido")
         return {
           label: s.variableName,
           value: s.required,
           displayValue: s.required.toLocaleString("es-CL"),
+          tooltip: tip,
         };
       return {
         label: s.variableName,
         value: Math.max(s.stock, 0),
         displayValue: s.stock.toLocaleString("es-CL"),
+        tooltip: tip,
       };
     })
     .sort((a, b) => b.value - a.value);
@@ -178,6 +214,7 @@ export function toCrewItems(
     qty: number;
     m2: number;
     workTypes: string;
+    totalEntries: number;
     wtM2Breakdown: Array<{ name: string; m2: number }>;
   }>,
   tab: string
@@ -198,7 +235,13 @@ export function toCrewItems(
           tooltip: tip,
         };
       }
-      if (tab === "tipo") return { label: c.label, value: c.qty, displayValue: c.workTypes };
+      if (tab === "tipo")
+        return {
+          label: c.label,
+          value: c.qty,
+          displayValue: c.workTypes,
+          tooltip: `${c.totalEntries} trabajos realizados`,
+        };
       return { label: c.label, value: c.qty, displayValue: c.qty.toLocaleString("es-CL") };
     })
     .sort((a, b) => b.value - a.value);
@@ -213,6 +256,40 @@ export function toProgressItems(
       value: p.pct,
       displayValue: `${p.pct}%`,
     }))
+    .sort((a, b) => b.value - a.value);
+}
+
+export function toWorkTypeItems(
+  data: Array<{
+    label: string;
+    qty: number;
+    m2: number;
+    entryCount: number;
+    crewBreakdown: Array<{ name: string; m2: number; pct: number }>;
+  }>,
+  tab: string
+): RankingItem[] {
+  return data
+    .map((w) => {
+      if (tab === "m2") {
+        const tip =
+          w.crewBreakdown.length > 0
+            ? w.crewBreakdown.map((c) => `${c.name}: ${c.pct}%`).join(" · ")
+            : undefined;
+        return {
+          label: w.label,
+          value: w.m2,
+          displayValue: `${w.m2.toLocaleString("es-CL")} m²`,
+          tooltip: tip,
+        };
+      }
+      return {
+        label: w.label,
+        value: w.qty,
+        displayValue: w.qty.toLocaleString("es-CL"),
+        tooltip: `${w.entryCount} trabajos`,
+      };
+    })
     .sort((a, b) => b.value - a.value);
 }
 
@@ -271,6 +348,21 @@ export function useKpisData() {
     for (const v of effectiveVariables) m.set(v.id, v.m2 ?? 0);
     return m;
   }, [effectiveVariables]);
+
+  const productNameMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const [, prods] of effectiveProducts) for (const p of prods) m.set(p.id, p.name);
+    return m;
+  }, [effectiveProducts]);
+
+  const productProjectNameMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const [projId, prods] of effectiveProducts) {
+      const projName = projectMap.get(projId) ?? projId;
+      for (const p of prods) m.set(p.id, projName);
+    }
+    return m;
+  }, [effectiveProducts, projectMap]);
 
   const filteredProductsList = useMemo(() => {
     if (projectFilter === "all") return flatProducts;
@@ -407,6 +499,21 @@ export function useKpisData() {
     [filteredProd, filteredDisp, filteredVars, totalHouses]
   );
 
+  const enrichedStockData = useMemo(() => {
+    const varCtx = new Map<string, { projectName: string; productName: string }>();
+    for (const v of filteredVars) {
+      varCtx.set(v.id, {
+        projectName: projectMap.get(v.projectId) ?? "—",
+        productName: productNameMap.get(v.productId) ?? "—",
+      });
+    }
+    return stockData.map((s) => ({
+      ...s,
+      projectName: varCtx.get(s.variableId)?.projectName ?? "—",
+      productName: varCtx.get(s.variableId)?.productName ?? "—",
+    }));
+  }, [stockData, filteredVars, projectMap, productNameMap]);
+
   // ── Dual cumulative chart ─────────────────────────────────
   const cumulativeData = useMemo(
     () => cumulativeDual(periodProd, periodDisp),
@@ -439,11 +546,24 @@ export function useKpisData() {
       const pVars = effectiveVariables.filter((v) => v.projectId === proj.id);
       let totalReq = 0;
       let totalProdQty = 0;
+      const prodGroups = new Map<string, { name: string; produced: number; required: number }>();
       for (const v of pVars) {
         const req = v.requiredPerUnit * (proj.totalHouses ?? 0);
         totalReq += req;
-        totalProdQty += Math.min(prodByVar.get(v.id) ?? 0, req);
+        const produced = Math.min(prodByVar.get(v.id) ?? 0, req);
+        totalProdQty += produced;
+        const pn = productNameMap.get(v.productId) ?? v.productId;
+        const existing = prodGroups.get(v.productId);
+        if (existing) {
+          existing.produced += produced;
+          existing.required += req;
+        } else {
+          prodGroups.set(v.productId, { name: pn, produced, required: req });
+        }
       }
+      const typologyBreakdown = Array.from(prodGroups.values())
+        .filter((t) => t.required > 0)
+        .sort((a, b) => b.required - a.required);
       const pct = totalReq > 0 ? Math.round((totalProdQty / totalReq) * 100) : 0;
       // Total produced qty for this project (all entries, not capped)
       const prodQty = filteredProd
@@ -460,9 +580,18 @@ export function useKpisData() {
         produced: prodQty,
         invoiced: Math.round(invByProj.get(proj.id) ?? 0),
         totalDispValue: Math.round(dispVal),
+        typologyBreakdown,
       };
     });
-  }, [filteredProd, periodDisp, effectiveProjects, effectiveVariables, projectFilter, varPriceMap]);
+  }, [
+    filteredProd,
+    periodDisp,
+    effectiveProjects,
+    effectiveVariables,
+    projectFilter,
+    varPriceMap,
+    productNameMap,
+  ]);
 
   // 2. Typologies: avance % + stock qty + stock value
   const typologyRanking = useMemo(() => {
@@ -496,9 +625,17 @@ export function useKpisData() {
         pct: totalReq > 0 ? Math.round((totalProdQty / totalReq) * 100) : 0,
         stock: stkQty,
         stockValue: Math.round(stkVal),
+        projectName: productProjectNameMap.get(product.id) ?? "—",
       };
     });
-  }, [filteredProd, filteredDisp, filteredProductsList, filteredVars, varPriceMap]);
+  }, [
+    filteredProd,
+    filteredDisp,
+    filteredProductsList,
+    filteredVars,
+    varPriceMap,
+    productProjectNameMap,
+  ]);
 
   // 3. Financial: invoiced $ + uninvoiced $ per project
   const financialRanking = useMemo(() => {
@@ -525,25 +662,36 @@ export function useKpisData() {
   const crewRanking = useMemo(() => {
     const map = new Map<
       string,
-      { qty: number; m2: number; wtCount: Map<string, number>; wtM2: Map<string, number> }
+      {
+        qty: number;
+        m2: number;
+        entries: number;
+        wtCount: Map<string, number>;
+        wtM2: Map<string, number>;
+        wtEntries: Map<string, number>;
+      }
     >();
     for (const e of periodProd) {
       const key = e.crewId || "sin-cuadrilla";
       const prev = map.get(key) ?? {
         qty: 0,
         m2: 0,
+        entries: 0,
         wtCount: new Map<string, number>(),
         wtM2: new Map<string, number>(),
+        wtEntries: new Map<string, number>(),
       };
       const entryM2 = e.quantity * (varM2Map.get(e.variableId) ?? 0);
       prev.qty += e.quantity;
       prev.m2 += entryM2;
+      prev.entries += 1;
       // Track work types per crew
       const wtIds = varWorkTypeMapEffective.get(e.variableId) ?? [];
       const wtId = wtIds.length > 0 ? wtIds[0] : e.workTypeId || "sin-tipo";
       if (wtId) {
         prev.wtCount.set(wtId, (prev.wtCount.get(wtId) ?? 0) + e.quantity);
         prev.wtM2.set(wtId, (prev.wtM2.get(wtId) ?? 0) + entryM2);
+        prev.wtEntries.set(wtId, (prev.wtEntries.get(wtId) ?? 0) + 1);
       }
       map.set(key, prev);
     }
@@ -570,13 +718,57 @@ export function useKpisData() {
           qty: d.qty,
           m2: Math.round(d.m2 * 10) / 10,
           workTypes: workTypeMap.get(topWt) ?? "—",
+          totalEntries: d.entries,
           wtM2Breakdown,
         };
       })
       .sort((a, b) => b.qty - a.qty);
   }, [periodProd, crewMap, varM2Map, varWorkTypeMapEffective, workTypeMap]);
 
-  // 6. Avance: by typology % and by project %
+  // 6. Work types: qty + m² + crew breakdown
+  const workTypeRanking = useMemo(() => {
+    const map = new Map<
+      string,
+      { qty: number; m2: number; entryCount: number; crewM2: Map<string, number> }
+    >();
+    for (const e of periodProd) {
+      const wtIds = varWorkTypeMapEffective.get(e.variableId) ?? [];
+      const wtId = wtIds[0] ?? e.workTypeId ?? "sin-tipo";
+      const prev = map.get(wtId) ?? {
+        qty: 0,
+        m2: 0,
+        entryCount: 0,
+        crewM2: new Map<string, number>(),
+      };
+      const entryM2 = e.quantity * (varM2Map.get(e.variableId) ?? 0);
+      prev.qty += e.quantity;
+      prev.m2 += entryM2;
+      prev.entryCount += 1;
+      const crewKey = e.crewId || "sin-cuadrilla";
+      prev.crewM2.set(crewKey, (prev.crewM2.get(crewKey) ?? 0) + entryM2);
+      map.set(wtId, prev);
+    }
+    return Array.from(map.entries())
+      .map(([id, d]) => {
+        const crewBreakdown = Array.from(d.crewM2.entries())
+          .map(([crewId, m2]) => ({
+            name: crewMap.get(crewId) ?? "Sin cuadrilla",
+            m2: Math.round(m2 * 10) / 10,
+            pct: d.m2 > 0 ? Math.round((m2 / d.m2) * 100) : 0,
+          }))
+          .sort((a, b) => b.m2 - a.m2);
+        return {
+          label: workTypeMap.get(id) ?? id,
+          qty: d.qty,
+          m2: Math.round(d.m2 * 10) / 10,
+          entryCount: d.entryCount,
+          crewBreakdown,
+        };
+      })
+      .sort((a, b) => b.qty - a.qty);
+  }, [periodProd, varWorkTypeMapEffective, varM2Map, crewMap, workTypeMap]);
+
+  // 7. Avance: by typology % and by project %
   const progressByTypology = useMemo(() => {
     return typologyRanking.map((t) => ({
       label: t.name,
@@ -649,8 +841,9 @@ export function useKpisData() {
     projectRanking,
     typologyRanking,
     financialRanking,
-    stockData,
+    stockData: enrichedStockData,
     crewRanking,
+    workTypeRanking,
     progressByTypology,
     progressByProject,
   };

@@ -11,11 +11,12 @@ import {
 
 const COLLECTION = "billingEntries";
 
-// Valid status transitions: draft→approved, approved→paid. No reversals from paid.
+// Valid status transitions: unpaid↔paid
 const VALID_TRANSITIONS: Record<string, string[]> = {
-  draft: ["approved", "paid"],
-  approved: ["paid", "draft"],
-  paid: [],
+  draft: ["unpaid", "paid"],
+  approved: ["unpaid", "paid"],
+  unpaid: ["paid"],
+  paid: ["unpaid"],
 };
 
 export async function generateBillingReport(
@@ -167,7 +168,7 @@ export async function generateBillingReport(
       period,
       items,
       totalAmount,
-      status: "draft" as const,
+      status: "unpaid" as const,
       createdBy: userId,
       createdAt: FieldValue.serverTimestamp(),
     };
@@ -372,7 +373,7 @@ export async function generateMonthlyBillingReport(
       period,
       items,
       totalAmount,
-      status: "draft" as const,
+      status: "unpaid" as const,
       createdBy: userId,
       createdAt: FieldValue.serverTimestamp(),
     };
@@ -430,7 +431,7 @@ export async function updateBillingStatus(
     const doc = await docRef.get();
     if (!doc.exists) return { data: null, error: "Facturación no encontrada" };
 
-    const currentStatus = doc.data()?.status ?? "draft";
+    const currentStatus = doc.data()?.status ?? "unpaid";
     const allowed = VALID_TRANSITIONS[currentStatus] ?? [];
     if (!allowed.includes(status)) {
       return {

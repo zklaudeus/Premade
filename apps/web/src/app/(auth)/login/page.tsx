@@ -49,11 +49,20 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7] flex items-center justify-center px-4">
+    <div className="min-h-screen bg-[#f5f5f7] flex flex-col items-center justify-center px-4">
+      {/* Logo */}
+      <div className="mb-8">
+        <img
+          src="/premad_logo.png"
+          alt="Premad"
+          className="h-14 w-auto"
+        />
+      </div>
+
       <div className="w-full max-w-[24rem] rounded-xl bg-white p-6 shadow-sm">
         <div className="mb-6">
-          <h1 className="text-xl font-medium tracking-tight">Premad</h1>
-          <p className="text-sm text-gray-500 mt-1">Inicia sesión para continuar</p>
+          <h1 className="text-xl font-medium tracking-tight">Iniciar sesión</h1>
+          <p className="text-sm text-gray-500 mt-1">Ingresa tus credenciales para continuar</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

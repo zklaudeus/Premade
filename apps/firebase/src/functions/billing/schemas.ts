@@ -28,7 +28,7 @@ export const getBillingEntriesSchema = z.object({
 
 export const updateBillingStatusSchema = z.object({
   id: z.string().min(1),
-  status: z.enum(["draft", "approved", "paid"]),
+  status: z.enum(["unpaid", "paid"]),
 });
 
 export const deleteBillingSchema = z.object({

@@ -363,7 +363,7 @@ function billingId() {
 
 function generateBillingEntries(): BillingEntry[] {
   const entries: BillingEntry[] = [];
-  const statuses: Array<"draft" | "approved" | "paid"> = ["draft", "approved", "paid"];
+  const statuses: Array<"unpaid" | "paid"> = ["unpaid", "paid"];
   const workTypeRates: Record<string, number> = {
     "wt-fab": 3500,
     "wt-rev": 2800,
@@ -419,7 +419,7 @@ function generateBillingEntries(): BillingEntry[] {
         });
 
         const totalAmount = items.reduce((sum, item) => sum + item.subtotal, 0);
-        const status = statuses[Math.floor(rand() * statuses.length)] ?? "draft";
+        const status = statuses[Math.floor(rand() * statuses.length)] ?? "unpaid";
 
         entries.push({
           id: billingId(),

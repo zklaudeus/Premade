@@ -1,7 +1,9 @@
 "use client";
 
 import { formatCLP, formatDateShort } from "@/lib/format";
+import { buildGuideData, printGuides } from "@/lib/print-guide";
 import type { DispatchEntry } from "@premade/types";
+import { Button } from "@premade/ui/components/button";
 import {
   Drawer,
   DrawerContent,
@@ -17,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
-import { IconTruckDelivery } from "@tabler/icons-react";
+import { IconPrinter, IconTruckDelivery } from "@tabler/icons-react";
 import { useMemo } from "react";
 
 interface GuideDetailDrawerProps {
@@ -103,16 +105,31 @@ export function GuideDetailDrawer({
     <Drawer direction="right" open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="h-full w-full max-w-[30rem] ml-auto">
         <DrawerHeader>
-          <div className="flex items-center gap-2">
-            <div className="rounded-lg bg-gris p-2">
-              <IconTruckDelivery className="size-5 text-gray-500" />
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="rounded-lg bg-gris p-2">
+                <IconTruckDelivery className="size-5 text-gray-500" />
+              </div>
+              <div>
+                <DrawerTitle className="text-lg font-medium">Guía {guideNumber}</DrawerTitle>
+                <DrawerDescription className="text-sm text-gray-500 font-medium">
+                  {date ? formatDateShort(date) : ""} · {totalQty} items
+                </DrawerDescription>
+              </div>
             </div>
-            <div>
-              <DrawerTitle className="text-lg font-medium">Guía {guideNumber}</DrawerTitle>
-              <DrawerDescription className="text-sm text-gray-500 font-medium">
-                {date ? formatDateShort(date) : ""} · {totalQty} items
-              </DrawerDescription>
-            </div>
+            {guideNumber && groups.length > 0 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 cursor-pointer"
+                onClick={() => {
+                  const data = buildGuideData(guideNumber, entries, variableMap, productMap);
+                  printGuides([data]);
+                }}
+              >
+                <IconPrinter className="size-4 text-gray-500" />
+              </Button>
+            )}
           </div>
         </DrawerHeader>
 

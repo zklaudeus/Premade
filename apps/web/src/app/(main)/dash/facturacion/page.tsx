@@ -7,6 +7,7 @@ import { GuideDetailDrawer } from "@/components/GuideDetailDrawer";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { formatCLP, formatDateShort } from "@/lib/format";
+import { buildGuideData, printGuides } from "@/lib/print-guide";
 import type { Invoice } from "@premade/types";
 import { Badge } from "@premade/ui/components/badge";
 import { Button } from "@premade/ui/components/button";
@@ -161,6 +162,22 @@ export default function FacturacionPage() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  {inv.guideNumbers && inv.guideNumbers.length > 0 && (
+                    <>
+                      <DropdownMenuItem
+                        className="cursor-pointer"
+                        onClick={() => {
+                          const guides = (inv.guideNumbers ?? []).map((g) =>
+                            buildGuideData(g, dispatchEntries, variableMap, productNameMap),
+                          );
+                          printGuides(guides);
+                        }}
+                      >
+                        Imprimir guías
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
                   {st === "unpaid" ? (
                     <DropdownMenuItem
                       className="cursor-pointer"

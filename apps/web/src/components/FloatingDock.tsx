@@ -27,6 +27,11 @@ const LINKS = [
     href: "/dash/despachos",
   },
   {
+    title: "Facturación",
+    icon: <IconFileInvoice className="h-full w-full text-neutral-400" />,
+    href: "/dash/facturacion",
+  },
+  {
     title: "Cuadrillas",
     icon: <IconUsers className="h-full w-full text-neutral-400" />,
     href: "/dash/cuadrillas",
@@ -35,12 +40,7 @@ const LINKS = [
     title: "Pagos",
     icon: <IconCash className="h-full w-full text-neutral-400" />,
     href: "/dash/pagos",
-  },
-  {
-    title: "Facturación",
-    icon: <IconFileInvoice className="h-full w-full text-neutral-400" />,
-    href: "/dash/facturacion",
-  },
+  }, 
   {
     title: "KPIs",
     icon: <IconLayoutDashboard className="h-full w-full text-neutral-400" />,
