@@ -5,11 +5,12 @@ import {
   TooltipTrigger,
   Tooltip as UiTooltip,
 } from "@premade/ui/components/tooltip";
+import type { ReactNode } from "react";
 
 interface KpiCardProps {
   label: string;
   value: number | string;
-  tooltip?: string;
+  tooltip?: ReactNode;
   /** Period-over-period change as decimal (e.g. -0.23 = -23%) */
   change?: number | null;
   /** Show the change badge (controlled by parent comparison switch) */

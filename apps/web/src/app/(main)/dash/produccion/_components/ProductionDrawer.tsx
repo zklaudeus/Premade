@@ -48,7 +48,7 @@ interface ProductionDrawerProps {
   crews: Crew[];
   onUpdate: (
     id: string,
-    updates: { quantity: number; workTypeId?: string; crewId?: string },
+    updates: { quantity: number; workTypeId?: string; crewId?: string }
   ) => Promise<boolean>;
   onDelete: (id: string) => Promise<boolean>;
   onSuccess: () => void;
@@ -88,21 +88,18 @@ export function ProductionDrawer({
   const [creatingCrew, setCreatingCrew] = useState(false);
 
   // ─── Derived ──────────────────────────────────────────────
-  const activeProjects = useMemo(
-    () => projects.filter((p) => p.status === "active"),
-    [projects],
-  );
+  const activeProjects = useMemo(() => projects.filter((p) => p.status === "active"), [projects]);
   const activeCrews = useMemo(
     () => (storeCrews.length > 0 ? storeCrews : allCrews).filter((c) => c.status === "active"),
-    [storeCrews, allCrews],
+    [storeCrews, allCrews]
   );
   const effectiveWorkTypes = useMemo(
     () => (storeWorkTypes.length > 0 ? storeWorkTypes : allWorkTypes),
-    [storeWorkTypes, allWorkTypes],
+    [storeWorkTypes, allWorkTypes]
   );
   const workTypeMap = useMemo(
     () => new Map(effectiveWorkTypes.map((wt) => [wt.id, wt.name])),
-    [effectiveWorkTypes],
+    [effectiveWorkTypes]
   );
 
   // ─── Reset on open/close ──────────────────────────────────
@@ -185,7 +182,7 @@ export function ProductionDrawer({
           e.date === editEntry.date &&
           e.projectId === editEntry.projectId &&
           e.productId === editEntry.productId &&
-          e.crewId === editEntry.crewId,
+          e.crewId === editEntry.crewId
       );
       const map = new Map<string, ProductionEntry>();
       for (const e of siblings) map.set(`${e.variableId}_${e.workTypeId}`, e);
@@ -210,11 +207,11 @@ export function ProductionDrawer({
           ? {
               ...s,
               workTypes: s.workTypes.map((wt) =>
-                wt.workTypeId === workTypeId ? { ...wt, quantity: value } : wt,
+                wt.workTypeId === workTypeId ? { ...wt, quantity: value } : wt
               ),
             }
-          : s,
-      ),
+          : s
+      )
     );
   }
 
@@ -244,7 +241,7 @@ export function ProductionDrawer({
 
   // ─── Save ─────────────────────────────────────────────────
   const hasAnyQty = sections.some((s) =>
-    s.workTypes.some((wt) => (Number.parseInt(wt.quantity, 10) || 0) > 0),
+    s.workTypes.some((wt) => (Number.parseInt(wt.quantity, 10) || 0) > 0)
   );
 
   async function handleSave() {
@@ -273,7 +270,11 @@ export function ProductionDrawer({
           } else if (existing && qty <= 0) {
             deletes.push(existing.id);
           } else if (!existing && qty > 0) {
-            newItems.push({ variableId: section.variableId, workTypeId: wt.workTypeId, quantity: qty });
+            newItems.push({
+              variableId: section.variableId,
+              workTypeId: wt.workTypeId,
+              quantity: qty,
+            });
           }
         }
       }
@@ -286,7 +287,15 @@ export function ProductionDrawer({
         if (!(await onDelete(d))) allOk = false;
       }
       if (newItems.length > 0) {
-        if (!(await bulkCreateProduction({ projectId, productId, crewId, date: dateStr, items: newItems })))
+        if (
+          !(await bulkCreateProduction({
+            projectId,
+            productId,
+            crewId,
+            date: dateStr,
+            items: newItems,
+          }))
+        )
           allOk = false;
       }
 
@@ -301,7 +310,12 @@ export function ProductionDrawer({
       for (const section of sections) {
         for (const wt of section.workTypes) {
           const qty = Number.parseInt(wt.quantity, 10) || 0;
-          if (qty > 0) items.push({ variableId: section.variableId, workTypeId: wt.workTypeId, quantity: qty });
+          if (qty > 0)
+            items.push({
+              variableId: section.variableId,
+              workTypeId: wt.workTypeId,
+              quantity: qty,
+            });
         }
       }
 
@@ -311,7 +325,13 @@ export function ProductionDrawer({
         return;
       }
 
-      const success = await bulkCreateProduction({ projectId, productId, crewId, date: dateStr, items });
+      const success = await bulkCreateProduction({
+        projectId,
+        productId,
+        crewId,
+        date: dateStr,
+        items,
+      });
       setIsSubmitting(false);
       if (success) {
         onOpenChange(false);
@@ -395,7 +415,7 @@ export function ProductionDrawer({
                 {sections.map((section) => {
                   const isCollapsed = collapsedVars.has(section.variableId);
                   const filledCount = section.workTypes.filter(
-                    (wt) => (Number.parseInt(wt.quantity, 10) || 0) > 0,
+                    (wt) => (Number.parseInt(wt.quantity, 10) || 0) > 0
                   ).length;
                   return (
                     <div key={section.variableId} className="rounded-xl border border-gray-200">
@@ -407,7 +427,7 @@ export function ProductionDrawer({
                         <IconChevronDown
                           className={cn(
                             "size-4 text-gray-400 transition-transform",
-                            isCollapsed && "-rotate-90",
+                            isCollapsed && "-rotate-90"
                           )}
                         />
                         <div className="flex flex-col items-start min-w-0 flex-1">
@@ -441,7 +461,7 @@ export function ProductionDrawer({
                                   updateWorkTypeQuantity(
                                     section.variableId,
                                     wt.workTypeId,
-                                    e.target.value,
+                                    e.target.value
                                   )
                                 }
                                 className="w-20 text-center shrink-0"

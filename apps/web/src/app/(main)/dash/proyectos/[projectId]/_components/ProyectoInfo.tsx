@@ -12,7 +12,7 @@ export function ProyectoInfo({ project, onEdit }: ProyectoInfoProps) {
   return (
     <>
       <div className="flex items-center gap-3">
-        <h1 className="text-3xl font-bold tracking-tight">{project.name}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{project.name}</h1>
         <Button
           variant="ghost"
           size="icon"
@@ -24,7 +24,7 @@ export function ProyectoInfo({ project, onEdit }: ProyectoInfoProps) {
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-6 text-sm">
+      <div className="grid grid-cols-2 gap-1.5 text-sm">
         <span className="font-medium text-gray-500">
           Código: <span className="text-gray-900">{project.code}</span>
         </span>

@@ -78,8 +78,8 @@ export function Estadisticas({
 
   return (
     <>
-      <h2 className="text-lg font-medium mt-4 mb-3">Estadísticas</h2>
-      <div className="flex items-center justify-between mb-3">
+      <h2 className="text-base font-semibold mt-2 mb-2">Estadísticas</h2>
+      <div className="flex justify-between max-w-80 items-center gap-2 mb-3">
         <PeriodFilter period={period} onPeriodChange={onPeriodChange} />
         <div className="flex items-center gap-3">
           {period !== "all" && (
@@ -104,7 +104,7 @@ export function Estadisticas({
       <FilterTags filters={filters} />
 
       <TooltipProvider delayDuration={200}>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-1">
           <KpiCard
             label="Fabricados"
             value={kpis.totalProducido}

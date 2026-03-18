@@ -82,7 +82,7 @@ export function Tipologias({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium">Tipologías edificación</h2>
+        <h2 className="text-lg font-semibold">Tipologías edificación</h2>
         <Button onClick={handleCreate} className="cursor-pointer">
           + Crear tipología
         </Button>
@@ -108,162 +108,166 @@ export function Tipologias({
           </Button>
         </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-gris rounded-t-2xl">
-              <TableHead className="w-8" />
-              <TableHead>Tipología</TableHead>
-              <TableHead>Código</TableHead>
-              <TableHead>Cantidad</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {products.map((product) => {
-              const isExpanded = expandedProducts.has(product.id);
-              const pVars = varsByProduct.get(product.id) ?? [];
-              return (
-                <Fragment key={product.id}>
-                  <TableRow
-                    className="bg-white hover:bg-gray-100/50 cursor-pointer transition-colors group"
-                    onClick={() => toggleExpand(product.id)}
-                  >
-                    <TableCell className="w-8 px-2">
-                      <IconChevronDown
-                        className={`size-4 text-gray-400 transition-transform ${isExpanded ? "rotate-180" : ""}`}
-                      />
-                    </TableCell>
-                    <TableCell className="font-medium">{product.name}</TableCell>
-                    <TableCell className="font-medium text-gray-600">{product.code}</TableCell>
-                    <TableCell className="font-medium">{product.quantity}</TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-7 cursor-pointer transition-opacity"
-                            aria-label="Acciones"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <IconDots className="size-4 text-gray-400" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            className="cursor-pointer"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleEdit(product);
-                            }}
-                          >
-                            Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="cursor-pointer"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onDuplicateProduct(product);
-                            }}
-                          >
-                            Duplicar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="cursor-pointer"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onToggleStatus(product);
-                            }}
-                          >
-                            {product.status === "active" ? "Marcar completado" : "Reactivar"}
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            className="cursor-pointer text-red-600 focus:text-red-600"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteTarget(product);
-                            }}
-                          >
-                            Eliminar
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                  {isExpanded && (
-                    <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={5} className="p-0 border-b border-gray-100">
-                        {pVars.length === 0 ? (
-                          <div className="px-14 py-4 text-xs text-gray-400 font-medium">
-                            Sin componentes
-                          </div>
-                        ) : (
-                          <div className="pl-14 pr-6 py-3 bg-gray-50/50">
-                            <table className="w-full text-xs">
-                              <thead>
-                                <tr className="text-[11px] font-medium text-gray-400 border-b border-gray-100">
-                                  <th className="text-left pb-2 pr-4">Componente</th>
-                                  <th className="text-left pb-2 pr-4">Código</th>
-                                  <th className="text-right pb-2 pr-4">Req/unidad</th>
-                                  <th className="text-right pb-2 pr-4">Fabricados</th>
-                                  <th className="text-right pb-2 pr-4">Total requerido</th>
-                                  <th className="text-right pb-2">%</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {pVars.map((v) => {
-                                  const fabricated = prodByVariable.get(v.id) ?? 0;
-                                  const required = v.requiredPerUnit * product.quantity;
-                                  const pct =
-                                    required > 0
-                                      ? Math.min(100, Math.round((fabricated / required) * 100))
-                                      : 0;
-                                  return (
-                                    <tr key={v.id} className="border-t border-gray-50">
-                                      <td className="py-1.5 pr-4 font-medium text-gray-600">
-                                        {v.name}
-                                      </td>
-                                      <td className="py-1.5 pr-4 font-medium text-gray-400">
-                                        {v.code}
-                                      </td>
-                                      <td className="py-1.5 pr-4 font-medium text-right text-gray-500">
-                                        {v.requiredPerUnit}
-                                      </td>
-                                      <td className="py-1.5 pr-4 font-medium text-right text-gray-600">
-                                        {fabricated}
-                                      </td>
-                                      <td className="py-1.5 pr-4 font-medium text-right text-gray-400">
-                                        {required}
-                                      </td>
-                                      <td className="py-1.5 font-medium text-right">
-                                        <span
-                                          className={
-                                            pct >= 100
-                                              ? "text-green-700"
-                                              : pct >= 50
-                                                ? "text-amber-600"
-                                                : "text-gray-600"
-                                          }
-                                        >
-                                          {pct}%
-                                        </span>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
+        <div className="rounded-2xl bg-white border border-gray-200/50 shadow-sm overflow-hidden">
+          <Table className="table-fixed">
+            <TableHeader>
+              <TableRow className="bg-gris">
+                <TableHead className="w-8" />
+                <TableHead className="w-[35%]">Tipología</TableHead>
+                <TableHead className="w-[20%]">Código</TableHead>
+                <TableHead className="w-[15%]">Cantidad</TableHead>
+                <TableHead className="w-[20%] text-right">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {products.map((product) => {
+                const isExpanded = expandedProducts.has(product.id);
+                const pVars = varsByProduct.get(product.id) ?? [];
+                return (
+                  <Fragment key={product.id}>
+                    <TableRow
+                      className="bg-white hover:bg-gray-100/50 cursor-pointer transition-colors group"
+                      onClick={() => toggleExpand(product.id)}
+                    >
+                      <TableCell className="w-8 px-2">
+                        <IconChevronDown
+                          className={`size-4 text-gray-400 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                        />
+                      </TableCell>
+                      <TableCell className="font-medium truncate">{product.name}</TableCell>
+                      <TableCell className="font-medium text-gray-600 truncate">
+                        {product.code}
+                      </TableCell>
+                      <TableCell className="font-medium">{product.quantity}</TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-7 cursor-pointer transition-opacity"
+                              aria-label="Acciones"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <IconDots className="size-4 text-gray-400" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              className="cursor-pointer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleEdit(product);
+                              }}
+                            >
+                              Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="cursor-pointer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDuplicateProduct(product);
+                              }}
+                            >
+                              Duplicar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="cursor-pointer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleStatus(product);
+                              }}
+                            >
+                              {product.status === "active" ? "Marcar completado" : "Reactivar"}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="cursor-pointer text-red-600 focus:text-red-600"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteTarget(product);
+                              }}
+                            >
+                              Eliminar
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
-                  )}
-                </Fragment>
-              );
-            })}
-          </TableBody>
-        </Table>
+                    {isExpanded && (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={5} className="p-0 border-b border-gray-100">
+                          {pVars.length === 0 ? (
+                            <div className="px-14 py-4 text-xs text-gray-400 font-medium">
+                              Sin componentes
+                            </div>
+                          ) : (
+                            <div className="pl-8 pr-4 py-3 bg-gray-50/50 overflow-x-auto">
+                              <table className="w-full text-[11px] min-w-[320px]">
+                                <thead>
+                                  <tr className="text-[10px] font-medium text-gray-400 border-b border-gray-100">
+                                    <th className="text-left pb-2 pr-3">Componente</th>
+                                    <th className="text-left pb-2 pr-3">Código</th>
+                                    <th className="text-right pb-2 pr-3">Req</th>
+                                    <th className="text-right pb-2 pr-3">Fab.</th>
+                                    <th className="text-right pb-2 pr-3">Total</th>
+                                    <th className="text-right pb-2">%</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {pVars.map((v) => {
+                                    const fabricated = prodByVariable.get(v.id) ?? 0;
+                                    const required = v.requiredPerUnit * product.quantity;
+                                    const pct =
+                                      required > 0
+                                        ? Math.min(100, Math.round((fabricated / required) * 100))
+                                        : 0;
+                                    return (
+                                      <tr key={v.id} className="border-t border-gray-50">
+                                        <td className="py-1.5 pr-3 font-medium text-gray-600 truncate">
+                                          {v.name}
+                                        </td>
+                                        <td className="py-1.5 pr-3 font-medium text-gray-400 truncate">
+                                          {v.code}
+                                        </td>
+                                        <td className="py-1.5 pr-3 font-medium text-right text-gray-500">
+                                          {v.requiredPerUnit}
+                                        </td>
+                                        <td className="py-1.5 pr-3 font-medium text-right text-gray-600">
+                                          {fabricated}
+                                        </td>
+                                        <td className="py-1.5 pr-3 font-medium text-right text-gray-400">
+                                          {required}
+                                        </td>
+                                        <td className="py-1.5 font-medium text-right">
+                                          <span
+                                            className={
+                                              pct >= 100
+                                                ? "text-green-700"
+                                                : pct >= 50
+                                                  ? "text-amber-600"
+                                                  : "text-gray-600"
+                                            }
+                                          >
+                                            {pct}%
+                                          </span>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       )}
 
       <ProductoDrawer

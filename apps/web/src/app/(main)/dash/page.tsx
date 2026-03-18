@@ -6,7 +6,6 @@ import { EntryWizardDialog } from "@/components/EntryWizardDialog";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { format } from "date-fns";
 import { useState } from "react";
-import { DailyProductionSummary } from "./_components/DailyProductionSummary";
 import { KpiSection } from "./_components/KpiSection";
 import { UniversalChart } from "./_components/UniversalChart";
 import { useDashboardData } from "./_hooks/useDashboardData";
@@ -78,6 +77,21 @@ export default function DashPage() {
         />
       </div> */}
 
+
+<div className="max-w-4xl space-y-4 mt-14">
+
+        <KpiSection
+          loading={dataLoading}
+          rawProdEntries={effectiveProd}
+          rawDispEntries={effectiveDisp}
+          projects={effectiveProjects}
+          effectiveVariables={effectiveVariables}
+          crewMap={crewMap}
+          workTypeMap={workTypeMap}
+        />
+      </div>
+
+
       {/* Chart section */}
       <UniversalChart
         prodEntries={effectiveProd}
@@ -90,19 +104,7 @@ export default function DashPage() {
         workTypeMap={workTypeMap}
       />
 
-      {/* Narrow content zone */}
-      <div className="max-w-4xl space-y-4 mt-14">
-        <h2 className="text-3xl font-bold tracking-tight">Indicadores</h2>
-
-        <KpiSection
-          loading={dataLoading}
-          rawProdEntries={effectiveProd}
-          rawDispEntries={effectiveDisp}
-          projects={effectiveProjects}
-          effectiveVariables={effectiveVariables}
-          effectiveProducts={effectiveProducts}
-        />
-      </div>
+      
 
       {/* Dialogs */}
       <DayDetailDialog

@@ -154,7 +154,6 @@ export function WorkTypesTab({
           })}
         </div>
       )}
-      
     </div>
   );
 }

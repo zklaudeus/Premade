@@ -71,7 +71,7 @@ export function VariableDrawer({
 
   function toggleWorkType(id: string) {
     setSelectedWorkTypeIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   }
 
@@ -205,7 +205,7 @@ export function VariableDrawer({
                           "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer",
                           selected
                             ? "bg-gray-900 text-white"
-                            : "bg-gris text-gray-600 hover:bg-gray-200",
+                            : "bg-gris text-gray-600 hover:bg-gray-200"
                         )}
                       >
                         {wt.name}

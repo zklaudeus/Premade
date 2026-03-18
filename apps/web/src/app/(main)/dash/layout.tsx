@@ -7,7 +7,7 @@ import { ProjectSwitcher } from "@/components/ProjectSwitcher";
 import { useAuth } from "@/lib/AuthContext";
 import { Skeleton } from "@premade/ui/components/skeleton";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CreateProjectDialog } from "./_components/CreateProjectDialog";
 
@@ -18,7 +18,11 @@ export default function DashLayout({
 }) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
+
+  // Detect project detail pages for split-background layout
+  const isProjectDetail = /^\/dash\/proyectos\/[^/]+$/.test(pathname);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -43,8 +47,12 @@ export default function DashLayout({
   }
 
   return (
-    <div className="min-h-screen bg-white flex flex-col">
-      <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-sm border-b border-gray-100">
+    <div className={`min-h-screen flex flex-col ${isProjectDetail ? "bg-transparent" : "bg-white"}`}>
+      <header
+        className={`sticky top-0 z-30 backdrop-blur-sm border-b ${
+          isProjectDetail ? "bg-transparent border-transparent" : "bg-white/80 border-gray-100"
+        }`}
+      >
         <div className="max-w-4xl mx-auto max-md:px-6 flex items-center justify-between h-12">
           <div className="flex items-center gap-1">
             <Link href="/dash" className="cursor-pointer">
@@ -59,7 +67,13 @@ export default function DashLayout({
           </div>
         </div>
       </header>
-      <main className="max-w-4xl mx-auto max-md:px-6 px-4 py-8 flex-1 w-full">{children}</main>
+      <main
+        className={`flex-1 w-full ${
+          isProjectDetail ? "" : "max-w-4xl mx-auto max-md:px-6 px-4 py-8"
+        }`}
+      >
+        {children}
+      </main>
       <Footer />
       <CreateProjectDialog open={createProjectOpen} onOpenChange={setCreateProjectOpen} />
     </div>
