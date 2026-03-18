@@ -1,5 +1,6 @@
 "use client";
 
+import { DecimalInput } from "@/components/DecimalInput";
 import { useVariableStore } from "@/stores/variable-store";
 import { useWorkTypeStore } from "@/stores/work-type-store";
 import type { Variable } from "@premade/types";
@@ -164,13 +165,10 @@ export function VariableDrawer({
 
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Requerido por unidad</Label>
-              <Input
-                variant="gris"
-                type="number"
-                step="0.01"
+              <DecimalInput
                 placeholder="Ej: 8"
                 value={requiredPerUnit}
-                onChange={(e) => setRequiredPerUnit(e.target.value)}
+                onChange={setRequiredPerUnit}
                 min="0.01"
                 required
               />

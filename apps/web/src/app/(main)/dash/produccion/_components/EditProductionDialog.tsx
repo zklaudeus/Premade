@@ -121,9 +121,11 @@ export function EditProductionDialog({
             <Input
               variant="gris"
               type="number"
+              step={1}
               min={1}
               value={qty}
               onChange={(e) => setQty(e.target.value)}
+              onWheel={(e) => e.currentTarget.blur()}
             />
           </div>
           <div className="space-y-1.5">

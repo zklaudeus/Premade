@@ -20,7 +20,6 @@ interface CLPInputProps {
   placeholder?: string;
   required?: boolean;
   min?: number;
-  step?: string;
   disabled?: boolean;
   className?: string;
   autoFocus?: boolean;
@@ -39,7 +38,6 @@ export function CLPInput({
   placeholder = "Ej: $5.000.000",
   required,
   min,
-  step,
   disabled,
   className,
   autoFocus,
@@ -59,13 +57,14 @@ export function CLPInput({
       variant="gris"
       type={focused ? "number" : "text"}
       min={min}
-      step={step}
+      step="1"
       placeholder={placeholder}
       value={focused ? value : formatDisplay(value)}
       onChange={(e) => onChange(e.target.value)}
       onFocus={handleFocus}
       onBlur={handleBlur}
       onKeyDown={onKeyDown}
+      onWheel={(e) => e.currentTarget.blur()}
       required={required}
       disabled={disabled}
       className={className}

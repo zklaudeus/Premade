@@ -61,12 +61,12 @@ export default function ProjectDetailPage() {
         <div className="w-[52.5%] bg-gris" />
       </div>
 
-      {/* Content — centered max-w-4xl */}
-      <div className="max-w-4xl mx-auto flex flex-col md:flex-row gap-6 px-4 max-md:px-6 py-8">
+      {/* Content — strict 2-col grid */}
+      <div className="max-w-4xl mx-auto grid md:grid-cols-2 gap-6 px-4 max-md:px-6 py-8">
         {/* ── Left: Info + Stats ── */}
-        <div className="md:w-[47%] md:sticky md:top-14 md:h-[calc(100vh-5rem)] md:overflow-y-auto eliminar-scrollbar py-2">
+        <div className="md:sticky md:top-14 md:h-[calc(100vh-5rem)] md:overflow-y-auto eliminar-scrollbar py-2 min-w-0">
           <div className="space-y-5">
-            <Navegacion projectName={data.project.name} />
+           
 
             <ProyectoInfo
               project={data.project as Project}
@@ -100,7 +100,7 @@ export default function ProjectDetailPage() {
         </div>
 
         {/* ── Right: Tipologías ── */}
-        <div className="md:w-1/2 py-2">
+        <div className="min-w-0 py-2">
           <Tipologias
             projectId={data.projectId}
             products={data.effectiveProducts}

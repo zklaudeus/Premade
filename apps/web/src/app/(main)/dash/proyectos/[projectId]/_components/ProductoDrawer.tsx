@@ -1,6 +1,7 @@
 "use client";
 
 import { CLPInput } from "@/components/CLPInput";
+import { DecimalInput } from "@/components/DecimalInput";
 import { callFunction } from "@/lib/firebase/functions";
 import { useProductStore } from "@/stores/product-store";
 import { useVariableStore } from "@/stores/variable-store";
@@ -79,7 +80,7 @@ function ComponentItem({
 }: {
   row: VarRow;
   index: number;
-  allWorkTypes: { id: string; name: string }[];
+  allWorkTypes: { id: string; name: string; ratePerM2: number }[];
   onChange: (index: number, field: keyof VarRow, value: string) => void;
   onToggleWorkType: (index: number, workTypeId: string) => void;
   onCreateWorkType: (index: number, name: string, ratePerM2: number) => Promise<void>;
@@ -167,29 +168,23 @@ function ComponentItem({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs font-medium text-gray-600">Req/unidad</Label>
-              <Input
-                variant="gris"
+              <DecimalInput
                 className="!bg-white"
-                type="number"
-                step="0.01"
                 min="0.01"
                 placeholder="10"
                 value={row.requiredPerUnit}
-                onChange={(e) => onChange(index, "requiredPerUnit", e.target.value)}
+                onChange={(val) => onChange(index, "requiredPerUnit", val)}
                 required
               />
             </div>
             <div className="space-y-1">
               <Label className="text-xs font-medium text-gray-600">m² por unidad</Label>
-              <Input
-                variant="gris"
+              <DecimalInput
                 className="!bg-white"
-                type="number"
-                step="0.01"
                 min="0"
-                placeholder="Ej: 12.5"
+                placeholder="Ej: 12,5"
                 value={row.m2}
-                onChange={(e) => onChange(index, "m2", e.target.value)}
+                onChange={(val) => onChange(index, "m2", val)}
               />
             </div>
           </div>
@@ -238,6 +233,11 @@ function ComponentItem({
                       />
                     </span>
                     {wt.name}
+                    {wt.ratePerM2 > 0 && (
+                      <span className={isSelected ? "text-white/60" : "text-gray-400"}>
+                        ${wt.ratePerM2.toLocaleString("es-CL")}/m²
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -292,7 +292,7 @@ function ComponentItem({
           <button
             type="button"
             onClick={() => onRemove(index)}
-            className="flex items-center gap-1 text-xs font-medium text-red-500 hover:text-red-600 cursor-pointer transition-colors"
+            className="flex items-center gap-1 mt-6 text-xs font-medium text-red-500 hover:text-red-600 cursor-pointer transition-colors"
           >
             <IconTrash className="size-3.5" />
             Eliminar componente
@@ -367,15 +367,12 @@ function MaterialItem({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs font-medium text-gray-600">Req/unidad</Label>
-              <Input
-                variant="gris"
+              <DecimalInput
                 className="!bg-white"
-                type="number"
-                step="0.01"
                 min="0.01"
                 placeholder="10"
                 value={row.requiredPerUnit}
-                onChange={(e) => onChange(index, "requiredPerUnit", e.target.value)}
+                onChange={(val) => onChange(index, "requiredPerUnit", val)}
                 required
               />
             </div>
@@ -394,7 +391,7 @@ function MaterialItem({
           <button
             type="button"
             onClick={() => onRemove(index)}
-            className="flex items-center gap-1 text-xs font-medium text-red-500 hover:text-red-600 cursor-pointer transition-colors"
+            className="flex items-center gap-1 mt-6 text-xs font-medium text-red-500 hover:text-red-600 cursor-pointer transition-colors"
           >
             <IconTrash className="size-3.5" />
             Eliminar material
@@ -623,7 +620,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId, onSaved
 
   return (
     <Drawer direction="right" open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="h-full w-full max-w-[38rem] ml-auto">
+      <DrawerContent className="h-full w-full max-w-[36rem] ml-auto">
         <DrawerHeader>
           <DrawerTitle className="text-lg font-semibold">
             {isEditing ? "Editar tipología" : "Crear tipología"}
@@ -665,9 +662,11 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId, onSaved
                 <Input
                   variant="gris"
                   type="number"
+                  step={1}
                   placeholder="25"
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
+                  onWheel={(e) => e.currentTarget.blur()}
                   min="1"
                   required
                 />

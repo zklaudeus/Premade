@@ -538,10 +538,12 @@ export function EntryWizardDialog({
                     <Input
                       variant="gris"
                       type="number"
+                      step={1}
                       min={1}
                       placeholder="Ej: 2"
                       value={housesCount}
                       onChange={(e) => setHousesCount(e.target.value)}
+                      onWheel={(e) => e.currentTarget.blur()}
                       className="text-center text-lg"
                     />
                   </div>
@@ -672,6 +674,7 @@ export function EntryWizardDialog({
                                 <Input
                                   variant="gris"
                                   type="number"
+                                  step={1}
                                   min={0}
                                   placeholder="0"
                                   value={wt.quantity}
@@ -682,6 +685,7 @@ export function EntryWizardDialog({
                                       e.target.value
                                     )
                                   }
+                                  onWheel={(e) => e.currentTarget.blur()}
                                   className="w-20 text-center shrink-0"
                                 />
                               </div>
@@ -738,10 +742,12 @@ export function EntryWizardDialog({
                                 <Input
                                   variant="gris"
                                   type="number"
+                                  step={1}
                                   min={0}
                                   placeholder="0"
                                   value={row.quantity}
                                   onChange={(e) => updateQuantity(row.variableId, e.target.value)}
+                                  onWheel={(e) => e.currentTarget.blur()}
                                   className="w-20 text-center shrink-0"
                                 />
                               </div>
@@ -785,10 +791,12 @@ export function EntryWizardDialog({
                                 <Input
                                   variant="gris"
                                   type="number"
+                                  step={1}
                                   min={0}
                                   placeholder="0"
                                   value={row.quantity}
                                   onChange={(e) => updateQuantity(row.variableId, e.target.value)}
+                                  onWheel={(e) => e.currentTarget.blur()}
                                   className="w-20 text-center shrink-0"
                                 />
                               </div>

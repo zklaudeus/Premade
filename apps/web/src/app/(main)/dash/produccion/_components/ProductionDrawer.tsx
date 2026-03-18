@@ -454,6 +454,7 @@ export function ProductionDrawer({
                               <Input
                                 variant="gris"
                                 type="number"
+                                step={1}
                                 min={0}
                                 placeholder="0"
                                 value={wt.quantity}
@@ -464,6 +465,7 @@ export function ProductionDrawer({
                                     e.target.value
                                   )
                                 }
+                                onWheel={(e) => e.currentTarget.blur()}
                                 className="w-20 text-center shrink-0"
                               />
                             </div>

@@ -90,7 +90,6 @@ export function WorkTypesTab({
                         onChange={setEditingRateValue}
                         placeholder="Ej: $3.500"
                         min={1}
-                        step="any"
                         className="w-24 text-sm"
                         disabled={savingRate}
                         autoFocus

@@ -86,7 +86,6 @@ export function WorkTypeDialog({
                 onChange={setRatePerM2}
                 placeholder="Ej: $3.500"
                 min={1}
-                step="1"
                 required
               />
               <p className="text-xs text-gray-400">Se usa para calcular el pago a las cuadrillas</p>

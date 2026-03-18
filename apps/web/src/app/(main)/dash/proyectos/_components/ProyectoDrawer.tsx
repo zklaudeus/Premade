@@ -176,10 +176,12 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
                 <Input
                   variant="gris"
                   type="number"
+                  step={1}
                   min={0}
                   placeholder="Ej: 100"
                   value={purchaseOrderQty}
                   onChange={(e) => setPurchaseOrderQty(e.target.value)}
+                  onWheel={(e) => e.currentTarget.blur()}
                 />
               </div>
               <div className="space-y-1.5">

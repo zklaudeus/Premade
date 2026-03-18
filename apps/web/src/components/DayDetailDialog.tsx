@@ -360,9 +360,11 @@ function ExpandedDetail({
             <Input
               variant="gris"
               type="number"
+              step={1}
               min={1}
               value={editQty}
               onChange={(e) => setEditQty(e.target.value)}
+              onWheel={(e) => e.currentTarget.blur()}
               className="w-24 text-center text-sm"
               autoFocus
             />
