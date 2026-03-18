@@ -120,7 +120,7 @@ export default function KPIsPage() {
   const etaDisplay = etaDays === null ? "—" : etaDays === 0 ? "Listo" : `${etaDays} días`;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 overflow-x-hidden">
       <h1 className="text-3xl font-bold tracking-tight">KPIs</h1>
 
       {/* Filters */}
