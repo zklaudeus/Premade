@@ -300,19 +300,21 @@ export function useProjectDetailData(projectId: string) {
       quantity: product.quantity,
     });
     if (newId) {
-      for (const v of effectiveVarsByProduct.get(product.id) ?? []) {
-        await createVariable({
-          projectId,
-          productId: newId,
-          name: v.name,
-          code: v.code,
-          requiredPerUnit: v.requiredPerUnit,
-          m2: v.m2,
-          price: v.price,
-          unit: v.unit,
-          workTypeIds: v.workTypeIds ?? [],
-        });
-      }
+      await Promise.all(
+        (effectiveVarsByProduct.get(product.id) ?? []).map((v) =>
+          createVariable({
+            projectId,
+            productId: newId,
+            name: v.name,
+            code: v.code,
+            requiredPerUnit: v.requiredPerUnit,
+            m2: v.m2,
+            price: v.price,
+            unit: v.unit,
+            workTypeIds: v.workTypeIds ?? [],
+          })
+        )
+      );
       toast.success("Tipología duplicada");
       loadVariables();
     }

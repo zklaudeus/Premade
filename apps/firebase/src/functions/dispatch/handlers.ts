@@ -136,14 +136,15 @@ export async function bulkCreateDispatch(
         return { data: null, error: "Este producto no tiene paneles configurados" };
       }
 
-      // Stock validation for each variable first
-      for (const varDoc of varsSnap.docs) {
-        const variable = varDoc.data();
-        const qty = (variable.requiredPerUnit ?? 0) * houses;
-        if (qty <= 0) continue;
-        const stockErr = await checkStock(projectId, varDoc.id, qty);
-        if (stockErr) return { data: null, error: stockErr };
-      }
+      // Stock validation for each variable (parallel for speed)
+      const stockItems = varsSnap.docs
+        .map((d) => ({ id: d.id, qty: (d.data().requiredPerUnit ?? 0) * houses }))
+        .filter((s) => s.qty > 0);
+      const stockResults = await Promise.all(
+        stockItems.map((s) => checkStock(projectId, s.id, s.qty))
+      );
+      const firstErr = stockResults.find((r) => r !== null);
+      if (firstErr) return { data: null, error: firstErr };
 
       const batch = db.batch();
       for (const varDoc of varsSnap.docs) {
@@ -184,11 +185,12 @@ export async function bulkCreateDispatch(
       };
     }
 
-    // Stock validation for each item
-    for (const item of items) {
-      const stockErr = await checkStock(projectId, item.variableId, item.quantity);
-      if (stockErr) return { data: null, error: stockErr };
-    }
+    // Stock validation for each item (parallel for speed)
+    const itemStockResults = await Promise.all(
+      items.map((item) => checkStock(projectId, item.variableId, item.quantity))
+    );
+    const firstItemErr = itemStockResults.find((r) => r !== null);
+    if (firstItemErr) return { data: null, error: firstItemErr };
 
     const batch = db.batch();
     for (const item of items) {

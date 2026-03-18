@@ -91,33 +91,38 @@ export default function ProyectosPage() {
         );
         const origProducts = productsResp.data ?? [];
 
-        for (const prod of origProducts) {
-          const newProdId = await createProduct({
-            projectId: newProjectId,
-            name: prod.name,
-            code: prod.code,
-            quantity: prod.quantity,
-            price: prod.price,
-          });
-          if (!newProdId) continue;
-          const varsResp = await callFunction<import("@premade/types").Variable[]>(
-            "getVariablesByProductFn",
-            { projectId: project.id, productId: prod.id }
-          );
-          for (const v of varsResp.data ?? []) {
-            await createVariable({
+        // Duplicate all products + variables in parallel
+        await Promise.all(
+          origProducts.map(async (prod) => {
+            const newProdId = await createProduct({
               projectId: newProjectId,
-              productId: newProdId,
-              name: v.name,
-              code: v.code,
-              requiredPerUnit: v.requiredPerUnit,
-              m2: v.m2 ?? 0,
-              price: v.price ?? 0,
-              unit: v.unit,
-              workTypeIds: v.workTypeIds ?? [],
+              name: prod.name,
+              code: prod.code,
+              quantity: prod.quantity,
+              price: prod.price,
             });
-          }
-        }
+            if (!newProdId) return;
+            const varsResp = await callFunction<import("@premade/types").Variable[]>(
+              "getVariablesByProductFn",
+              { projectId: project.id, productId: prod.id }
+            );
+            await Promise.all(
+              (varsResp.data ?? []).map((v) =>
+                createVariable({
+                  projectId: newProjectId,
+                  productId: newProdId,
+                  name: v.name,
+                  code: v.code,
+                  requiredPerUnit: v.requiredPerUnit,
+                  m2: v.m2 ?? 0,
+                  price: v.price ?? 0,
+                  unit: v.unit,
+                  workTypeIds: v.workTypeIds ?? [],
+                })
+              )
+            );
+          })
+        );
         toast.success("Proyecto duplicado con todas sus tipologías y componentes");
         fetchProjects();
       } catch (err) {

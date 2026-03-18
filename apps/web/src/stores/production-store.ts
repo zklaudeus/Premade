@@ -93,7 +93,7 @@ export const useProductionStore = create<ProductionStore>()(
         }
         toast.success("Producción registrada");
         await get().fetchEntries(get()._lastFilters);
-        if (get().dashEntries.length > 0) get().fetchDashEntries();
+        if (get().dashEntries.length > 0) await get().fetchDashEntries();
         return true;
       } catch (err) {
         console.error("[production-store] createEntry:", err);
@@ -114,7 +114,7 @@ export const useProductionStore = create<ProductionStore>()(
         }
         toast.success(`${response.data?.count ?? 0} registros creados`);
         await get().fetchEntries(get()._lastFilters);
-        if (get().dashEntries.length > 0) get().fetchDashEntries();
+        if (get().dashEntries.length > 0) await get().fetchDashEntries();
         return true;
       } catch (err) {
         console.error("[production-store] bulkCreateEntries:", err);

@@ -563,46 +563,48 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
       productId = newId;
     }
 
-    // 2. Save components — create/update/delete
+    // 2. Save components — create/update/delete (parallel for speed)
     const activeRows = varRows.filter((r) => !r.deleted);
     const deletedRows = varRows.filter((r) => r.deleted && r.id);
 
-    // Delete removed components
-    for (const row of deletedRows) {
-      if (row.id) {
-        await deleteVariable({ projectId, productId, variableId: row.id });
-      }
-    }
+    // Delete removed components in parallel
+    await Promise.all(
+      deletedRows
+        .filter((row) => row.id)
+        .map((row) => deleteVariable({ projectId, productId, variableId: row.id as string }))
+    );
 
-    // Create or update each component (build clean payloads — no null/undefined)
-    for (const row of activeRows) {
-      const reqPerUnit = Number.parseFloat(row.requiredPerUnit);
-      if (!row.name || !row.code || Number.isNaN(reqPerUnit)) continue;
+    // Create or update each component in parallel
+    await Promise.all(
+      activeRows
+        .filter((row) => {
+          const reqPerUnit = Number.parseFloat(row.requiredPerUnit);
+          return row.name && row.code && !Number.isNaN(reqPerUnit);
+        })
+        .map((row) => {
+          const reqPerUnit = Number.parseFloat(row.requiredPerUnit);
+          const m2Val = row.m2 ? Number.parseFloat(row.m2) : 0;
+          const priceVal = row.price ? Number.parseFloat(row.price) : 0;
+          const isMaterial = row.kind === "material";
 
-      const m2Val = row.m2 ? Number.parseFloat(row.m2) : 0;
-      const priceVal = row.price ? Number.parseFloat(row.price) : 0;
-      const isMaterial = row.kind === "material";
+          const base = {
+            projectId,
+            productId,
+            kind: row.kind,
+            name: row.name,
+            code: row.code,
+            requiredPerUnit: reqPerUnit,
+            unit: "mt2",
+            workTypeIds: isMaterial ? [] : row.workTypeIds,
+            ...(isMaterial ? {} : m2Val > 0 ? { m2: m2Val } : {}),
+            ...(priceVal > 0 ? { price: priceVal } : {}),
+          };
 
-      // Build payload without undefined/null to avoid Firebase serialization issues
-      const base = {
-        projectId,
-        productId,
-        kind: row.kind,
-        name: row.name,
-        code: row.code,
-        requiredPerUnit: reqPerUnit,
-        unit: "mt2",
-        workTypeIds: isMaterial ? [] : row.workTypeIds,
-        ...(isMaterial ? {} : m2Val > 0 ? { m2: m2Val } : {}),
-        ...(priceVal > 0 ? { price: priceVal } : {}),
-      };
-
-      if (row.id) {
-        await updateVariable({ ...base, variableId: row.id });
-      } else {
-        await createVariable(base);
-      }
-    }
+          return row.id
+            ? updateVariable({ ...base, variableId: row.id })
+            : createVariable(base);
+        })
+    );
 
     setIsSubmitting(false);
     onOpenChange(false);

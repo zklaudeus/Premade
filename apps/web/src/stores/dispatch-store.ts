@@ -95,7 +95,7 @@ export const useDispatchStore = create<DispatchStore>()(
         }
         toast.success("Despacho registrado");
         await get().fetchEntries(get()._lastFilters);
-        if (get().dashEntries.length > 0) get().fetchDashEntries();
+        if (get().dashEntries.length > 0) await get().fetchDashEntries();
         return true;
       } catch (err) {
         console.error("[dispatch-store] createEntry:", err);
@@ -113,7 +113,7 @@ export const useDispatchStore = create<DispatchStore>()(
         }
         toast.success(`${response.data?.count ?? 0} despachos registrados`);
         await get().fetchEntries(get()._lastFilters);
-        if (get().dashEntries.length > 0) get().fetchDashEntries();
+        if (get().dashEntries.length > 0) await get().fetchDashEntries();
         return true;
       } catch (err) {
         console.error("[dispatch-store] bulkCreateEntries:", err);
