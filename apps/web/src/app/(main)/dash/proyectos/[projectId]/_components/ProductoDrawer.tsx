@@ -412,12 +412,15 @@ interface ProductoDrawerProps {
   onSaved?: () => void;
 }
 
-export function ProductoDrawer({ open, onOpenChange, product, projectId, onSaved }: ProductoDrawerProps) {
+export function ProductoDrawer({
+  open,
+  onOpenChange,
+  product,
+  projectId,
+  onSaved,
+}: ProductoDrawerProps) {
   const { createProduct, updateProduct } = useProductStore();
-  const {
-    variables: existingVariables,
-    fetchVariables,
-  } = useVariableStore();
+  const { variables: existingVariables, fetchVariables } = useVariableStore();
   const { workTypes, fetchWorkTypes, createWorkType } = useWorkTypeStore();
 
   const [isSubmitting, setIsSubmitting] = useState(false);

@@ -5,6 +5,9 @@ export interface BillingEntry {
   /** @deprecated — old per-project model. New entries omit this. */
   projectId?: string;
   crewId: string;
+  /** Worker this report belongs to (per-worker model) */
+  workerId?: string;
+  workerName?: string;
   /** Human-readable period e.g. "2026-01-01 — 2026-01-31" (legacy) */
   period: string;
   /** Month in "YYYY-MM" format (new model) */
@@ -38,6 +41,11 @@ export interface GenerateBillingRequest {
 
 export interface GenerateMonthlyBillingRequest {
   crewId: string;
+  month: string;
+}
+
+export interface GenerateWorkerBillingRequest {
+  workerId: string;
   month: string;
 }
 

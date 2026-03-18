@@ -62,7 +62,7 @@ export function DecimalInput({
       const cleaned = raw.replace(/[^0-9.,-]/g, "");
       onChange(normalise(cleaned));
     },
-    [onChange],
+    [onChange]
   );
 
   // Prevent non-numeric keys (allow navigation, backspace, etc.)

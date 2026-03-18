@@ -21,7 +21,22 @@ export {
 } from "./functions/products/index.ts";
 
 // Crews
-export { createCrewFn, getCrewsFn, updateCrewFn, deleteCrewFn } from "./functions/crews/index.ts";
+export {
+  createCrewFn,
+  getCrewsFn,
+  updateCrewFn,
+  deleteCrewFn,
+  addCrewMemberFn,
+  removeCrewMemberFn,
+} from "./functions/crews/index.ts";
+
+// Workers
+export {
+  createWorkerFn,
+  getWorkersFn,
+  updateWorkerFn,
+  deleteWorkerFn,
+} from "./functions/workers/index.ts";
 
 // Production
 export {
@@ -45,6 +60,7 @@ export {
 export {
   generateBillingReportFn,
   generateMonthlyBillingFn,
+  generateWorkerBillingFn,
   getBillingEntriesFn,
   updateBillingStatusFn,
   deleteBillingEntryFn,

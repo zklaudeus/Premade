@@ -1,0 +1,255 @@
+import type { AnalyticsPeriod } from "@/components/PeriodFilter";
+import { PERIOD_LABELS } from "@/components/PeriodFilter";
+import { formatCLP } from "./format";
+import type { PrintDocumentOptions, PrintSection } from "./print-template";
+import { openPrintWindow } from "./print-template";
+
+// ─── Types ──────────────────────────────────────────────────
+
+export interface KpiPrintData {
+  period: AnalyticsPeriod;
+  /** Core KPI values */
+  avanceGlobal: number;
+  stock: number;
+  dispatchRatio: number;
+  velocity: number;
+  etaDays: number | null;
+  totalInvoicedValue: number;
+  totalUninvoicedValue: number;
+  stockValue: number;
+  /** Period totals */
+  totalProd: number;
+  totalDisp: number;
+  /** Rankings */
+  projectRanking: Array<{
+    label: string;
+    avance: number;
+    produced: number;
+    dispatched: number;
+    invoiced: number;
+    totalDispValue: number;
+  }>;
+  typologyRanking: Array<{ name: string; pct: number; stock: number; stockValue: number }>;
+  crewRanking: Array<{ label: string; qty: number; m2: number }>;
+  financialRanking: Array<{ label: string; invoiced: number; uninvoiced: number }>;
+  workTypeRanking: Array<{ label: string; qty: number; m2: number }>;
+  workerRanking: Array<{ label: string; m2: number }>;
+}
+
+// ─── Helpers ────────────────────────────────────────────────
+
+function periodLabel(p: AnalyticsPeriod): string {
+  return PERIOD_LABELS[p] ?? p;
+}
+
+function fmtNum(n: number): string {
+  return n.toLocaleString("es-CL");
+}
+
+// ─── Print ──────────────────────────────────────────────────
+
+export function printKpiReport(data: KpiPrintData) {
+  const today = new Date();
+  const dateStr = today.toLocaleDateString("es-CL", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+
+  const etaDisplay =
+    data.etaDays === null ? "—" : data.etaDays === 0 ? "Listo" : `${data.etaDays} días`;
+
+  const meta = [
+    { label: "Período", value: periodLabel(data.period) },
+    { label: "Generado", value: dateStr },
+  ];
+
+  // ── 1. Resumen ejecutivo ──────────────────────────────────
+  const kpiSection: PrintSection = {
+    title: "Resumen ejecutivo",
+    columns: [{ header: "Indicador" }, { header: "Valor", align: "right" }],
+    rows: [
+      { cells: ["Avance global", `${data.avanceGlobal}%`] },
+      { cells: ["Producción período", fmtNum(data.totalProd)] },
+      { cells: ["Despachos período", fmtNum(data.totalDisp)] },
+      { cells: ["Stock acumulado", fmtNum(data.stock)] },
+      { cells: ["Ratio despacho", `${data.dispatchRatio}%`] },
+      { cells: ["Velocidad", `${data.velocity} comp/día`] },
+      { cells: ["ETA proyecto", etaDisplay] },
+    ],
+  };
+
+  // ── 2. Financiero general ─────────────────────────────────
+  const financialSummary: PrintSection = {
+    title: "Resumen financiero",
+    columns: [{ header: "Concepto" }, { header: "Monto", align: "right" }],
+    rows: [
+      { cells: ["Facturado", formatCLP(data.totalInvoicedValue)] },
+      { cells: ["Sin facturar", formatCLP(data.totalUninvoicedValue)] },
+      { cells: ["Valor en stock", formatCLP(data.stockValue)] },
+      {
+        cells: ["Total despachado", formatCLP(data.totalInvoicedValue + data.totalUninvoicedValue)],
+        isSummary: true,
+      },
+    ],
+  };
+
+  // ── 3. Proyectos — avance + producido + despachado + facturado
+  const topProjects = data.projectRanking.slice(0, 10);
+  const projectSection: PrintSection | null =
+    topProjects.length > 0
+      ? {
+          title: "Avance por proyecto",
+          columns: [
+            { header: "Proyecto" },
+            { header: "Avance", align: "right" },
+            { header: "Producido", align: "right" },
+            { header: "Despachado", align: "right" },
+            { header: "Facturado", align: "right" },
+            { header: "Sin facturar", align: "right" },
+          ],
+          rows: topProjects.map((p) => {
+            const sinFacturar = p.totalDispValue - p.invoiced;
+            return {
+              cells: [
+                p.label,
+                `${p.avance}%`,
+                fmtNum(p.produced),
+                fmtNum(p.dispatched),
+                formatCLP(p.invoiced),
+                formatCLP(Math.max(sinFacturar, 0)),
+              ],
+            };
+          }),
+        }
+      : null;
+
+  // ── 4. Tipologías — avance + stock + valor
+  const topTypologies = data.typologyRanking.slice(0, 10);
+  const typologySection: PrintSection | null =
+    topTypologies.length > 0
+      ? {
+          title: "Tipologías",
+          columns: [
+            { header: "Tipología" },
+            { header: "Avance", align: "right" },
+            { header: "Stock", align: "right" },
+            { header: "Valor stock", align: "right" },
+          ],
+          rows: topTypologies.map((t) => ({
+            cells: [t.name, `${t.pct}%`, fmtNum(t.stock), formatCLP(t.stockValue)],
+          })),
+        }
+      : null;
+
+  // ── 5. Tipos de trabajo — m² producidos
+  const topWorkTypes = data.workTypeRanking.slice(0, 10);
+  const workTypeSection: PrintSection | null =
+    topWorkTypes.length > 0
+      ? {
+          title: "Producción por tipo de trabajo",
+          columns: [
+            { header: "Tipo de trabajo" },
+            { header: "Componentes", align: "right" },
+            { header: "m²", align: "right" },
+          ],
+          rows: topWorkTypes.map((w) => ({
+            cells: [w.label, fmtNum(w.qty), `${fmtNum(w.m2)} m²`],
+          })),
+        }
+      : null;
+
+  // ── 6. Cuadrillas
+  const topCrews = data.crewRanking.slice(0, 10);
+  const crewSection: PrintSection | null =
+    topCrews.length > 0
+      ? {
+          title: "Rendimiento por cuadrilla",
+          columns: [
+            { header: "Cuadrilla" },
+            { header: "Componentes", align: "right" },
+            { header: "m²", align: "right" },
+          ],
+          rows: topCrews.map((c) => ({
+            cells: [c.label, fmtNum(c.qty), `${fmtNum(c.m2)} m²`],
+          })),
+        }
+      : null;
+
+  // ── 7. Trabajadores — m² producidos
+  const topWorkers = data.workerRanking.slice(0, 10);
+  const workerSection: PrintSection | null =
+    topWorkers.length > 0
+      ? {
+          title: "Rendimiento por trabajador",
+          columns: [{ header: "Trabajador" }, { header: "m² producidos", align: "right" }],
+          rows: topWorkers.map((w) => ({
+            cells: [w.label, `${fmtNum(w.m2)} m²`],
+          })),
+        }
+      : null;
+
+  // ── 8. Financiero por proyecto
+  const topFinancial = data.financialRanking.slice(0, 10);
+  const financialByProject: PrintSection | null =
+    topFinancial.length > 0
+      ? {
+          title: "Detalle financiero por proyecto",
+          columns: [
+            { header: "Proyecto" },
+            { header: "Facturado", align: "right" },
+            { header: "Sin facturar", align: "right" },
+            { header: "Total", align: "right" },
+          ],
+          rows: topFinancial.map((f) => ({
+            cells: [
+              f.label,
+              formatCLP(f.invoiced),
+              formatCLP(f.uninvoiced),
+              formatCLP(f.invoiced + f.uninvoiced),
+            ],
+          })),
+        }
+      : null;
+
+  // ── Totals ────────────────────────────────────────────────
+  const totalInv = data.financialRanking.reduce((s, f) => s + f.invoiced, 0);
+  const totalUninv = data.financialRanking.reduce((s, f) => s + f.uninvoiced, 0);
+
+  const totals =
+    totalInv + totalUninv > 0
+      ? [
+          { label: "Total facturado", value: formatCLP(totalInv) },
+          { label: "Sin facturar", value: formatCLP(totalUninv) },
+          { label: "Valor en stock", value: formatCLP(data.stockValue) },
+          {
+            label: "Total despachado",
+            value: formatCLP(totalInv + totalUninv),
+            bold: true,
+          },
+        ]
+      : undefined;
+
+  // ── Build document ────────────────────────────────────────
+  const sections: PrintSection[] = [
+    kpiSection,
+    financialSummary,
+    projectSection,
+    typologySection,
+    workTypeSection,
+    crewSection,
+    workerSection,
+    financialByProject,
+  ].filter((s): s is PrintSection => s !== null);
+
+  const page: PrintDocumentOptions = {
+    documentType: "Informe KPI",
+    documentNumber: periodLabel(data.period),
+    date: dateStr,
+    meta,
+    sections,
+    totals,
+  };
+
+  openPrintWindow([page]);
+}

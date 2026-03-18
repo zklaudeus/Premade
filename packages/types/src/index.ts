@@ -37,9 +37,19 @@ export type {
 // Crews
 export type {
   Crew,
+  CrewMember,
   CreateCrewRequest,
   UpdateCrewRequest,
+  AddCrewMemberRequest,
+  RemoveCrewMemberRequest,
 } from "./crews";
+
+// Workers
+export type {
+  Worker,
+  CreateWorkerRequest,
+  UpdateWorkerRequest,
+} from "./workers";
 
 // Work Types
 export type {

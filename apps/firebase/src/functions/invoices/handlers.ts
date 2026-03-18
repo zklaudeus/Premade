@@ -104,7 +104,7 @@ export async function createInvoice(
     }
 
     const subtotal = items.reduce((s, i) => s + i.total, 0);
-    const taxAmount = Math.round(subtotal * (taxRate / 100));
+    const taxAmount = Math.round(subtotal * ((taxRate ?? 19) / 100));
     const total = subtotal + taxAmount;
 
     const docRef = db.collection(COLLECTION).doc();

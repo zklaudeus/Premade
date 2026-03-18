@@ -50,17 +50,10 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-[#f5f5f7] flex flex-col items-center justify-center px-4">
-      
-
       <div className="w-full max-w-[24rem] rounded-xl bg-white p-6 shadow-sm">
-
         <div className="mb-4 flex justify-center">
-        <img
-          src="/premad_logo.png"
-          alt="Premad"
-          className="h-16 w-auto"
-        />
-      </div>
+          <img src="/premad_logo.png" alt="Premad" className="h-16 w-auto" />
+        </div>
 
         <div className="mb-4">
           <h1 className="text-xl font-medium tracking-tight">Iniciar sesión</h1>

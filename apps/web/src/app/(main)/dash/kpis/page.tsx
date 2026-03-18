@@ -6,9 +6,17 @@ import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { PeriodFilter } from "@/components/PeriodFilter";
 import { formatCLP, formatDateShort } from "@/lib/format";
+import { printKpiReport } from "@/lib/print-kpis";
+import { Button } from "@premade/ui/components/button";
 import { Label } from "@premade/ui/components/label";
 import { Switch } from "@premade/ui/components/switch";
-import { TooltipProvider } from "@premade/ui/components/tooltip";
+import {
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+  Tooltip as UiTooltip,
+} from "@premade/ui/components/tooltip";
+import { IconPrinter } from "@tabler/icons-react";
 import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { RankingCard } from "./_components/RankingCard";
@@ -20,6 +28,7 @@ import {
   toStockItems,
   toTypologyItems,
   toWorkTypeItems,
+  toWorkerItems,
   useKpisData,
 } from "./_hooks/useKpisData";
 
@@ -77,6 +86,8 @@ export default function KPIsPage() {
     changeDispRatio,
     changeVelocity,
     changeInvoiced,
+    totalProd,
+    totalDisp,
     cumulativeData,
     projectRanking,
     typologyRanking,
@@ -86,6 +97,7 @@ export default function KPIsPage() {
     workTypeRanking,
     progressByTypology,
     progressByProject,
+    workerRanking,
   } = useKpisData();
 
   // ── Tab states for ranking cards ──────────────────────────
@@ -110,6 +122,7 @@ export default function KPIsPage() {
     progressTab === "proyecto"
       ? toProgressItems(progressByProject)
       : toProgressItems(progressByTypology);
+  const workerItems = toWorkerItems(workerRanking);
 
   // ── Chart ticks ───────────────────────────────────────────
   const firstDate = cumulativeData[0]?.date || "";
@@ -120,34 +133,71 @@ export default function KPIsPage() {
   const etaDisplay = etaDays === null ? "—" : etaDays === 0 ? "Listo" : `${etaDays} días`;
 
   return (
-    <div className="space-y-8 overflow-x-hidden">
-      <h1 className="text-3xl font-bold tracking-tight">KPIs</h1>
-
-      {/* Filters */}
-      <div className="flex items-center justify-between">
-        <PeriodFilter period={period} onPeriodChange={setPeriod} />
-        <div className="flex items-center gap-3">
-          {period !== "all" && (
-            <div className="flex items-center gap-2">
-              <Switch
-                id="kpi-compare"
-                checked={showComparison}
-                onCheckedChange={setShowComparison}
-              />
-              <Label
-                htmlFor="kpi-compare"
-                className="text-[10px] font-medium text-gray-500 cursor-pointer"
+    <TooltipProvider delayDuration={200}>
+      <div className="space-y-8 overflow-x-hidden">
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-bold tracking-tight">KPIs</h1>
+          <UiTooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-9 cursor-pointer"
+                onClick={() =>
+                  printKpiReport({
+                    period,
+                    avanceGlobal,
+                    stock,
+                    dispatchRatio,
+                    velocity,
+                    etaDays,
+                    totalInvoicedValue,
+                    totalUninvoicedValue,
+                    stockValue,
+                    totalProd,
+                    totalDisp,
+                    projectRanking,
+                    typologyRanking,
+                    crewRanking,
+                    financialRanking,
+                    workTypeRanking,
+                    workerRanking,
+                  })
+                }
               >
-                Comparar
-              </Label>
-            </div>
-          )}
-          <FilterDropdown filters={filterDefs} />
+                <IconPrinter className="size-5 text-gray-500" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Imprimir informe KPI</p>
+            </TooltipContent>
+          </UiTooltip>
         </div>
-      </div>
 
-      {/* KPI Grid — 8 cards, gerente-focused */}
-      <TooltipProvider delayDuration={200}>
+        {/* Filters */}
+        <div className="flex items-center justify-between">
+          <PeriodFilter period={period} onPeriodChange={setPeriod} />
+          <div className="flex items-center gap-3">
+            {period !== "all" && (
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="kpi-compare"
+                  checked={showComparison}
+                  onCheckedChange={setShowComparison}
+                />
+                <Label
+                  htmlFor="kpi-compare"
+                  className="text-[10px] font-medium text-gray-500 cursor-pointer"
+                >
+                  Comparar
+                </Label>
+              </div>
+            )}
+            <FilterDropdown filters={filterDefs} />
+          </div>
+        </div>
+
+        {/* KPI Grid — 8 cards, gerente-focused */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
           <KpiCard
             label="Avance global"
@@ -196,143 +246,148 @@ export default function KPIsPage() {
             tooltip="Días estimados para terminar al ritmo actual"
           />
         </div>
-      </TooltipProvider>
 
-      {/* Cumulative chart — 2 lines: producción + despacho */}
-      {cumulativeData.length > 0 && (
-        <div className="space-y-3">
-          <h2 className="text-xl font-medium">Producción vs Despacho</h2>
-          <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] px-4 w-screen">
-            <div className="h-[280px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={cumulativeData}
-                  margin={{ top: 10, right: 10, left: 10, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="kpiProdGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#a855f7" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="#a855f7" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="kpiDispGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.15} />
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                  <XAxis
-                    dataKey="date"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11, fill: "#666666" }}
-                    ticks={xTicks}
-                    interval="preserveStartEnd"
-                    tickFormatter={formatDateShort}
-                  />
-                  <Tooltip
-                    content={<ChartTooltip />}
-                    labelFormatter={(label) => formatDateShort(String(label))}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="production"
-                    name="Producción"
-                    stroke="#a855f7"
-                    strokeWidth={2}
-                    fill="url(#kpiProdGrad)"
-                    dot={false}
-                    activeDot={{ r: 4, fill: "#a855f7" }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="dispatch"
-                    name="Despacho"
-                    stroke="#3b82f6"
-                    strokeWidth={2}
-                    fill="url(#kpiDispGrad)"
-                    dot={false}
-                    activeDot={{ r: 4, fill: "#3b82f6" }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+        {/* Cumulative chart — 2 lines: producción + despacho */}
+        {cumulativeData.length > 0 && (
+          <div className="space-y-3">
+            <h2 className="text-xl font-medium">Producción vs Despacho</h2>
+            <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] px-4 w-screen">
+              <div className="h-[280px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={cumulativeData}
+                    margin={{ top: 10, right: 10, left: 10, bottom: 0 }}
+                  >
+                    <defs>
+                      <linearGradient id="kpiProdGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#a855f7" stopOpacity={0.25} />
+                        <stop offset="95%" stopColor="#a855f7" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="kpiDispGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.15} />
+                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                    <XAxis
+                      dataKey="date"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: "#666666" }}
+                      ticks={xTicks}
+                      interval="preserveStartEnd"
+                      tickFormatter={formatDateShort}
+                    />
+                    <Tooltip
+                      content={<ChartTooltip />}
+                      labelFormatter={(label) => formatDateShort(String(label))}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="production"
+                      name="Producción"
+                      stroke="#a855f7"
+                      strokeWidth={2}
+                      fill="url(#kpiProdGrad)"
+                      dot={false}
+                      activeDot={{ r: 4, fill: "#a855f7" }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="dispatch"
+                      name="Despacho"
+                      stroke="#3b82f6"
+                      strokeWidth={2}
+                      fill="url(#kpiDispGrad)"
+                      dot={false}
+                      activeDot={{ r: 4, fill: "#3b82f6" }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+            {/* Legend */}
+            <div className="flex items-center gap-4 px-1">
+              <div className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-purple-500" />
+                <span className="text-xs font-medium text-gray-600">Producción</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-blue-500" />
+                <span className="text-xs font-medium text-gray-600">Despacho</span>
+              </div>
             </div>
           </div>
-          {/* Legend */}
-          <div className="flex items-center gap-4 px-1">
-            <div className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-purple-500" />
-              <span className="text-xs font-medium text-gray-600">Producción</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-blue-500" />
-              <span className="text-xs font-medium text-gray-600">Despacho</span>
-            </div>
-          </div>
+        )}
+
+        {/* Analytics ranking cards — 3×2 grid */}
+        <div className="grid md:grid-cols-2 gap-4">
+          <RankingCard
+            title="Proyectos"
+            tabs={PROJECT_TABS}
+            activeTab={projectTab}
+            onTabChange={setProjectTab}
+            items={projectItems}
+            maxValue={projectTab === "avance" ? 100 : undefined}
+            emptyMessage="Sin proyectos registrados"
+          />
+          <RankingCard
+            title="Tipologías"
+            tabs={TYPOLOGY_TABS}
+            activeTab={typologyTab}
+            onTabChange={setTypologyTab}
+            items={typologyItems}
+            maxValue={typologyTab === "avance" ? 100 : undefined}
+            emptyMessage="Sin tipologías registradas"
+          />
+          <RankingCard
+            title="Financiero"
+            tabs={FINANCIAL_TABS}
+            activeTab={financialTab}
+            onTabChange={setFinancialTab}
+            items={financialItems}
+            emptyMessage="Sin despachos en el período"
+          />
+          <RankingCard
+            title="Componentes"
+            tabs={STOCK_TABS}
+            activeTab={stockTab}
+            onTabChange={setStockTab}
+            items={stockItems}
+            emptyMessage="Sin componentes registrados"
+          />
+          <RankingCard
+            title="Cuadrillas"
+            tabs={CREW_TABS}
+            activeTab={crewTab}
+            onTabChange={setCrewTab}
+            items={crewItems}
+            emptyMessage="Sin cuadrillas con producción"
+          />
+          <RankingCard
+            title="Trabajos"
+            tabs={WORK_TYPE_TABS}
+            activeTab={workTypeTab}
+            onTabChange={setWorkTypeTab}
+            items={workTypeItems}
+            emptyMessage="Sin trabajos registrados"
+          />
+          <RankingCard
+            title="Avance"
+            tabs={PROGRESS_TABS}
+            activeTab={progressTab}
+            onTabChange={setProgressTab}
+            items={progressItems}
+            maxValue={100}
+            emptyMessage="Sin datos de avance"
+          />
+          <RankingCard
+            title="Trabajadores"
+            items={workerItems}
+            emptyMessage="Sin trabajadores con producción"
+          />
         </div>
-      )}
-
-      {/* Analytics ranking cards — 3×2 grid */}
-      <div className="grid md:grid-cols-2 gap-4">
-        <RankingCard
-          title="Proyectos"
-          tabs={PROJECT_TABS}
-          activeTab={projectTab}
-          onTabChange={setProjectTab}
-          items={projectItems}
-          maxValue={projectTab === "avance" ? 100 : undefined}
-          emptyMessage="Sin proyectos registrados"
-        />
-        <RankingCard
-          title="Tipologías"
-          tabs={TYPOLOGY_TABS}
-          activeTab={typologyTab}
-          onTabChange={setTypologyTab}
-          items={typologyItems}
-          maxValue={typologyTab === "avance" ? 100 : undefined}
-          emptyMessage="Sin tipologías registradas"
-        />
-        <RankingCard
-          title="Financiero"
-          tabs={FINANCIAL_TABS}
-          activeTab={financialTab}
-          onTabChange={setFinancialTab}
-          items={financialItems}
-          emptyMessage="Sin despachos en el período"
-        />
-        <RankingCard
-          title="Componentes"
-          tabs={STOCK_TABS}
-          activeTab={stockTab}
-          onTabChange={setStockTab}
-          items={stockItems}
-          emptyMessage="Sin componentes registrados"
-        />
-        <RankingCard
-          title="Cuadrillas"
-          tabs={CREW_TABS}
-          activeTab={crewTab}
-          onTabChange={setCrewTab}
-          items={crewItems}
-          emptyMessage="Sin cuadrillas con producción"
-        />
-        <RankingCard
-          title="Trabajos"
-          tabs={WORK_TYPE_TABS}
-          activeTab={workTypeTab}
-          onTabChange={setWorkTypeTab}
-          items={workTypeItems}
-          emptyMessage="Sin trabajos registrados"
-        />
-        <RankingCard
-          title="Avance"
-          tabs={PROGRESS_TABS}
-          activeTab={progressTab}
-          onTabChange={setProgressTab}
-          items={progressItems}
-          maxValue={100}
-          emptyMessage="Sin datos de avance"
-        />
       </div>
-    </div>
+    </TooltipProvider>
   );
 }

@@ -1,6 +1,7 @@
 import type { FunctionResponse, ProductionEntry } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
+import { stripUndefined } from "../../lib/utils.ts";
 import {
   bulkCreateProductionEntrySchema,
   createProductionEntrySchema,
@@ -66,7 +67,7 @@ export async function createProductionEntry(
     const docRef = db.collection(COLLECTION).doc();
     const entry = {
       id: docRef.id,
-      ...parsed.data,
+      ...stripUndefined(parsed.data),
       createdBy: userId,
       createdAt: FieldValue.serverTimestamp(),
     };
@@ -221,7 +222,7 @@ export async function updateProductionEntry(
     }
 
     // If quantity reduced, check it won't cause negative stock
-    if (updates.quantity !== undefined) {
+    if (updates.quantity != null) {
       const current = doc.data();
       const reduction = (current?.quantity ?? 0) - updates.quantity;
       if (reduction > 0) {
@@ -252,7 +253,7 @@ export async function updateProductionEntry(
       }
     }
 
-    await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
+    await docRef.update({ ...stripUndefined(updates), updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
     return {
       data: { ...updated.data(), id: updated.id } as unknown as ProductionEntry,

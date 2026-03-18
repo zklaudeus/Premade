@@ -16,7 +16,6 @@ export default function DashPage() {
     effectiveProjects,
     effectiveProd,
     effectiveDisp,
-    effectiveProducts,
     effectiveVariables,
     crewMap,
     projectMap,
@@ -67,11 +66,7 @@ export default function DashPage() {
         />
       </div>
 
-     
-
-
-<div className="max-w-4xl space-y-4 mt-14">
-
+      <div className="max-w-4xl space-y-4 mt-14">
         <KpiSection
           loading={dataLoading}
           rawProdEntries={effectiveProd}
@@ -82,7 +77,6 @@ export default function DashPage() {
           workTypeMap={workTypeMap}
         />
       </div>
-
 
       {/* Chart section */}
       <UniversalChart
@@ -95,8 +89,6 @@ export default function DashPage() {
         crewMap={crewMap}
         workTypeMap={workTypeMap}
       />
-
-      
 
       {/* Dialogs */}
       <DayDetailDialog

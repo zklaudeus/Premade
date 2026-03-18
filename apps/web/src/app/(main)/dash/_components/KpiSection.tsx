@@ -5,10 +5,10 @@ import { useCountUp, useInView } from "@/lib/hooks/useCountUp";
 import type { DispatchEntry, ProductionEntry, Project } from "@premade/types";
 import { Skeleton } from "@premade/ui/components/skeleton";
 import {
-  Tooltip as UiTooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
+  Tooltip as UiTooltip,
 } from "@premade/ui/components/tooltip";
 import { format } from "date-fns";
 import { useMemo } from "react";
@@ -45,18 +45,21 @@ export function KpiSection({
   // ── Work type map per variable ────────────────────────────
   const varWtMap = useMemo(
     () => new Map(effectiveVariables.map((v) => [v.id, v.workTypeIds ?? []])),
-    [effectiveVariables],
+    [effectiveVariables]
   );
 
   // ── Project map ───────────────────────────────────────────
-  const projectMap = useMemo(
-    () => new Map(projects.map((p) => [p.id, p.name])),
-    [projects],
-  );
+  const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
 
   // ── Today entries ─────────────────────────────────────────
-  const todayProd = useMemo(() => rawProdEntries.filter((e) => e.date === today), [rawProdEntries, today]);
-  const todayDisp = useMemo(() => rawDispEntries.filter((e) => e.date === today), [rawDispEntries, today]);
+  const todayProd = useMemo(
+    () => rawProdEntries.filter((e) => e.date === today),
+    [rawProdEntries, today]
+  );
+  const todayDisp = useMemo(
+    () => rawDispEntries.filter((e) => e.date === today),
+    [rawDispEntries, today]
+  );
 
   // ── KPI 1: Producido hoy ──────────────────────────────────
   const producidoHoy = useMemo(() => todayProd.reduce((s, e) => s + e.quantity, 0), [todayProd]);
@@ -71,8 +74,11 @@ export function KpiSection({
 
   // ── KPI 2: m² trabajados hoy ──────────────────────────────
   const m2Hoy = useMemo(
-    () => Math.round(todayProd.reduce((s, e) => s + e.quantity * (varM2Map.get(e.variableId) ?? 0), 0) * 100) / 100,
-    [todayProd, varM2Map],
+    () =>
+      Math.round(
+        todayProd.reduce((s, e) => s + e.quantity * (varM2Map.get(e.variableId) ?? 0), 0) * 100
+      ) / 100,
+    [todayProd, varM2Map]
   );
   const m2ByWorkType = useMemo(() => {
     const m = new Map<string, number>();
@@ -109,7 +115,10 @@ export function KpiSection({
 
   // ── Cuadrillas hoy ────────────────────────────────────────
   const crewData = useMemo(() => {
-    const map = new Map<string, { components: number; m2: number; byWt: Map<string, { qty: number; m2: number }> }>();
+    const map = new Map<
+      string,
+      { components: number; m2: number; byWt: Map<string, { qty: number; m2: number }> }
+    >();
     for (const e of todayProd) {
       const cur = map.get(e.crewId) ?? { components: 0, m2: 0, byWt: new Map() };
       const m2 = varM2Map.get(e.variableId) ?? 0;
@@ -163,41 +172,50 @@ export function KpiSection({
     );
   }
 
-  const prodTooltip = prodByTypology.length > 0 ? (
-    <div className="space-y-0.5">
-      <p className="font-medium text-[10px] text-white/70 mb-1">Por proyecto</p>
-      {prodByTypology.map(([name, qty]) => (
-        <div key={name} className="flex justify-between gap-3">
-          <span className="truncate">{name}</span>
-          <span className="tabular-nums shrink-0">{qty}</span>
-        </div>
-      ))}
-    </div>
-  ) : "Sin producción hoy";
+  const prodTooltip =
+    prodByTypology.length > 0 ? (
+      <div className="space-y-0.5">
+        <p className="font-medium text-[10px] text-white/70 mb-1">Por proyecto</p>
+        {prodByTypology.map(([name, qty]) => (
+          <div key={name} className="flex justify-between gap-3">
+            <span className="truncate">{name}</span>
+            <span className="tabular-nums shrink-0">{qty}</span>
+          </div>
+        ))}
+      </div>
+    ) : (
+      "Sin producción hoy"
+    );
 
-  const m2Tooltip = m2ByWorkType.length > 0 ? (
-    <div className="space-y-0.5">
-      <p className="font-medium text-[10px] text-white/70 mb-1">Por tipo de trabajo</p>
-      {m2ByWorkType.map(([name, val]) => (
-        <div key={name} className="flex justify-between gap-3">
-          <span className="truncate">{name}</span>
-          <span className="tabular-nums shrink-0">{val} m²</span>
-        </div>
-      ))}
-    </div>
-  ) : "Sin m² hoy";
+  const m2Tooltip =
+    m2ByWorkType.length > 0 ? (
+      <div className="space-y-0.5">
+        <p className="font-medium text-[10px] text-white/70 mb-1">Por tipo de trabajo</p>
+        {m2ByWorkType.map(([name, val]) => (
+          <div key={name} className="flex justify-between gap-3">
+            <span className="truncate">{name}</span>
+            <span className="tabular-nums shrink-0">{val} m²</span>
+          </div>
+        ))}
+      </div>
+    ) : (
+      "Sin m² hoy"
+    );
 
-  const dispTooltip = dispByProject.length > 0 ? (
-    <div className="space-y-0.5">
-      <p className="font-medium text-[10px] text-white/70 mb-1">Por proyecto</p>
-      {dispByProject.map(([name, qty]) => (
-        <div key={name} className="flex justify-between gap-3">
-          <span className="truncate">{name}</span>
-          <span className="tabular-nums shrink-0">{qty}</span>
-        </div>
-      ))}
-    </div>
-  ) : "Sin despachos hoy";
+  const dispTooltip =
+    dispByProject.length > 0 ? (
+      <div className="space-y-0.5">
+        <p className="font-medium text-[10px] text-white/70 mb-1">Por proyecto</p>
+        {dispByProject.map(([name, qty]) => (
+          <div key={name} className="flex justify-between gap-3">
+            <span className="truncate">{name}</span>
+            <span className="tabular-nums shrink-0">{qty}</span>
+          </div>
+        ))}
+      </div>
+    ) : (
+      "Sin despachos hoy"
+    );
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -225,11 +243,15 @@ export function KpiSection({
                   </TooltipTrigger>
                   <TooltipContent side="bottom" className="max-w-[14rem] text-[10px]">
                     <div className="space-y-0.5">
-                      <p className="font-medium text-[10px] text-white/70 mb-1">Desglose trabajos</p>
+                      <p className="font-medium text-[10px] text-white/70 mb-1">
+                        Desglose trabajos
+                      </p>
                       {row.byWt.map((wt) => (
                         <div key={wt.name} className="flex justify-between gap-3">
                           <span className="truncate">{wt.name}</span>
-                          <span className="tabular-nums shrink-0">{wt.qty} · {wt.m2} m²</span>
+                          <span className="tabular-nums shrink-0">
+                            {wt.qty} · {wt.m2} m²
+                          </span>
                         </div>
                       ))}
                     </div>

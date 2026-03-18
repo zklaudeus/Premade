@@ -47,7 +47,9 @@ export default function DashLayout({
   }
 
   return (
-    <div className={`min-h-screen flex flex-col ${isProjectDetail ? "bg-transparent" : "bg-white"}`}>
+    <div
+      className={`min-h-screen flex flex-col ${isProjectDetail ? "bg-transparent" : "bg-white"}`}
+    >
       <header
         className={`sticky top-0 z-30 backdrop-blur-sm border-b ${
           isProjectDetail ? "bg-transparent border-transparent" : "bg-white/80 border-gray-100"

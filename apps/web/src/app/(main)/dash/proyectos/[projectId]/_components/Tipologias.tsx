@@ -115,10 +115,18 @@ export function Tipologias({
             <TableHeader>
               <TableRow className="bg-gris">
                 <TableHead className="w-8" />
-                <TableHead className={`w-[35%] ${expanded ? "text-sm" : "text-xs"}`}>Tipología</TableHead>
-                <TableHead className={`w-[20%] ${expanded ? "text-sm" : "text-xs"}`}>Código</TableHead>
-                <TableHead className={`w-[15%] ${expanded ? "text-sm" : "text-xs"}`}>Cantidad</TableHead>
-                <TableHead className={`w-[20%] text-right ${expanded ? "text-sm" : "text-xs"}`}>Acciones</TableHead>
+                <TableHead className={`w-[35%] ${expanded ? "text-sm" : "text-xs"}`}>
+                  Tipología
+                </TableHead>
+                <TableHead className={`w-[20%] ${expanded ? "text-sm" : "text-xs"}`}>
+                  Código
+                </TableHead>
+                <TableHead className={`w-[15%] ${expanded ? "text-sm" : "text-xs"}`}>
+                  Cantidad
+                </TableHead>
+                <TableHead className={`w-[20%] text-right ${expanded ? "text-sm" : "text-xs"}`}>
+                  Acciones
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -205,9 +213,13 @@ export function Tipologias({
                             </div>
                           ) : (
                             <div className="pl-8 pr-4 py-3 bg-gray-50/50 overflow-x-auto">
-                              <table className={`w-full min-w-[320px] ${expanded ? "text-xs" : "text-[10px]"}`}>
+                              <table
+                                className={`w-full min-w-[320px] ${expanded ? "text-xs" : "text-[10px]"}`}
+                              >
                                 <thead>
-                                  <tr className={`${expanded ? "text-[11px]" : "text-[9px]"} font-medium text-gray-400 border-b border-gray-100`}>
+                                  <tr
+                                    className={`${expanded ? "text-[11px]" : "text-[9px]"} font-medium text-gray-400 border-b border-gray-100`}
+                                  >
                                     <th className="text-left pb-2 pr-3">Componente</th>
                                     <th className="text-left pb-2 pr-3">Código</th>
                                     <th className="text-right pb-2 pr-3">Req</th>

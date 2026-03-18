@@ -38,20 +38,22 @@ export async function callFunction<T>(name: string, data?: unknown): Promise<Fun
     const code = firebaseError?.code ?? "";
     const message = firebaseError?.message ?? String(err);
 
-    // Log the real error for debugging in production
-    console.error(`[callFunction] "${name}" failed:`, { code, message, data });
+    // Log the real error for debugging
+    console.error(`[callFunction] "${name}" failed:`, JSON.stringify({ code, message }));
+    console.error("[callFunction] raw error:", err);
 
-    // Retry once on unauthenticated — token might have expired mid-session
-    if (code === "functions/unauthenticated" || code === "functions/not-found") {
-      if (code === "functions/unauthenticated" && auth.currentUser) {
-        try {
-          await auth.currentUser.getIdToken(/* forceRefresh */ true);
-          const fn = httpsCallable<unknown, FunctionResponse<T>>(functions, name);
-          const result = await fn(data ?? {});
-          return result.data;
-        } catch (retryErr) {
-          console.error(`[callFunction] Retry "${name}" also failed:`, retryErr);
-        }
+    // Retry once on auth errors or empty errors (stale emulator token)
+    const shouldRetry =
+      code === "functions/unauthenticated" || code === "functions/not-found" || (!code && !message); // empty error = likely stale token after emulator restart
+
+    if (shouldRetry && auth.currentUser) {
+      try {
+        await auth.currentUser.getIdToken(/* forceRefresh */ true);
+        const retryFn = httpsCallable<unknown, FunctionResponse<T>>(functions, name);
+        const result = await retryFn(data ?? {});
+        return result.data;
+      } catch (retryErr) {
+        console.error(`[callFunction] Retry "${name}" also failed:`, retryErr);
       }
     }
 

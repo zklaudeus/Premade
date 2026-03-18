@@ -212,7 +212,7 @@ export default function FacturacionPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, updateStatus, expandedInvoiceId]
+    [projectMap, updateStatus, expandedInvoiceId, dispatchEntries, variableMap, productNameMap]
   );
 
   // ─── Loading ──────────────────────────────────────────────

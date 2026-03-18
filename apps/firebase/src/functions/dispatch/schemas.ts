@@ -9,11 +9,11 @@ export const createDispatchEntrySchema = z.object({
   date: dateStr,
   quantity: z.number().positive("Debe ser mayor a 0"),
   dispatchMode: z.enum(["complete", "panels"]).optional().default("panels"),
-  housesDispatched: z.number().optional(),
-  destination: z.string().optional(),
-  guideNumber: z.string().optional(),
-  invoiced: z.boolean().optional().default(false),
-  notes: z.string().optional(),
+  housesDispatched: z.number().nullable().optional(),
+  destination: z.string().nullable().optional(),
+  guideNumber: z.string().nullable().optional(),
+  invoiced: z.boolean().nullable().optional().default(false),
+  notes: z.string().nullable().optional(),
 });
 
 const bulkDispatchItem = z.object({
@@ -26,20 +26,20 @@ export const bulkCreateDispatchSchema = z.object({
   productId: z.string().min(1),
   date: dateStr,
   mode: z.enum(["complete", "panels"]),
-  houses: z.number().positive().optional(),
-  items: z.array(bulkDispatchItem).optional(),
-  destination: z.string().optional(),
-  guideNumber: z.string().optional(),
-  invoiced: z.boolean().optional().default(false),
-  notes: z.string().optional(),
+  houses: z.number().positive().nullable().optional(),
+  items: z.array(bulkDispatchItem).nullable().optional(),
+  destination: z.string().nullable().optional(),
+  guideNumber: z.string().nullable().optional(),
+  invoiced: z.boolean().nullable().optional().default(false),
+  notes: z.string().nullable().optional(),
 });
 
 export const updateDispatchEntrySchema = z.object({
   entryId: z.string().min(1),
-  quantity: z.number().positive("Debe ser mayor a 0").optional(),
-  destination: z.string().optional(),
-  guideNumber: z.string().optional(),
-  notes: z.string().optional(),
+  quantity: z.number().positive("Debe ser mayor a 0").nullable().optional(),
+  destination: z.string().nullable().optional(),
+  guideNumber: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
 });
 
 export const deleteDispatchEntrySchema = z.object({
@@ -47,7 +47,7 @@ export const deleteDispatchEntrySchema = z.object({
 });
 
 export const getDispatchEntriesSchema = z.object({
-  projectId: z.string().optional(),
-  startDate: dateStr.optional(),
-  endDate: dateStr.optional(),
+  projectId: z.string().nullable().optional(),
+  startDate: dateStr.nullable().optional(),
+  endDate: dateStr.nullable().optional(),
 });

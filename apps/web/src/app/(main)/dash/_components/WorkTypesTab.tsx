@@ -31,7 +31,7 @@ export function WorkTypesTab({
   onUpdateRate,
   onEdit,
   onDelete,
-  onCreate,
+  onCreate: _onCreate,
 }: Props) {
   const [editingRateId, setEditingRateId] = useState<string | null>(null);
   const [editingRateValue, setEditingRateValue] = useState("");
@@ -72,7 +72,7 @@ export function WorkTypesTab({
             return (
               <div
                 key={wt.id}
-                className="flex items-center justify-between group rounded-lg border border-gray-200 px-4 py-3"
+                className="flex items-center justify-between group rounded-xl bg-gris px-4 py-3"
               >
                 <div className="flex flex-col gap-0.5 min-w-0">
                   <span className="text-sm font-medium text-gray-800">{wt.name}</span>
@@ -90,7 +90,7 @@ export function WorkTypesTab({
                         onChange={setEditingRateValue}
                         placeholder="Ej: $3.500"
                         min={1}
-                        className="w-24 text-sm"
+                        className="w-24 text-sm !bg-white"
                         disabled={savingRate}
                         autoFocus
                         onKeyDown={(e) => {

@@ -20,10 +20,15 @@ export const generateMonthlyBillingSchema = z.object({
   month: monthStr,
 });
 
+export const generateWorkerBillingSchema = z.object({
+  workerId: z.string().min(1),
+  month: monthStr,
+});
+
 export const getBillingEntriesSchema = z.object({
-  projectId: z.string().optional(),
-  crewId: z.string().optional(),
-  month: z.string().optional(),
+  projectId: z.string().nullable().optional(),
+  crewId: z.string().nullable().optional(),
+  month: z.string().nullable().optional(),
 });
 
 export const updateBillingStatusSchema = z.object({

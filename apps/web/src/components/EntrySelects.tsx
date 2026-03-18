@@ -128,12 +128,7 @@ interface CrewSelectProps {
   };
 }
 
-export function CrewSelect({
-  crews,
-  value,
-  onValueChange,
-  inlineCreate,
-}: CrewSelectProps) {
+export function CrewSelect({ crews, value, onValueChange, inlineCreate }: CrewSelectProps) {
   // If no crews and inline creation is enabled, show input instead
   if (crews.length === 0 && inlineCreate) {
     return (

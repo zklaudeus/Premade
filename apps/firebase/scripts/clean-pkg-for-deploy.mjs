@@ -21,18 +21,18 @@ copyFileSync(pkgPath, bakPath);
 
 // 2. Read, strip devDependencies + workspace:* deps, write clean version
 const pkg = JSON.parse(readFileSync(pkgPath, "utf-8"));
-delete pkg.devDependencies;
+pkg.devDependencies = undefined;
 
 // Remove any workspace:* references from dependencies
 if (pkg.dependencies) {
   for (const [name, version] of Object.entries(pkg.dependencies)) {
     if (typeof version === "string" && version.startsWith("workspace:")) {
-      delete pkg.dependencies[name];
+      pkg.dependencies[name] = undefined;
       console.log(`  removed workspace dep: ${name}`);
     }
   }
 }
 
-writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
 
 console.log("✔ package.json cleaned for deploy (workspace refs removed)");

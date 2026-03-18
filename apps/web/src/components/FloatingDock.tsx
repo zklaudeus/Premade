@@ -40,7 +40,7 @@ const LINKS = [
     title: "Pagos",
     icon: <IconCash className="h-full w-full text-neutral-400" />,
     href: "/dash/pagos",
-  }, 
+  },
   {
     title: "KPIs",
     icon: <IconLayoutDashboard className="h-full w-full text-neutral-400" />,

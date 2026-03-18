@@ -18,7 +18,7 @@ import {
 import { TooltipProvider } from "@premade/ui/components/tooltip";
 import { IconDots, IconHammer } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ProductionDrawer } from "./_components/ProductionDrawer";
 import { useProduccionData } from "./_hooks/useProduccionData";
 
@@ -67,10 +67,10 @@ export default function ProduccionPage() {
     setDrawerOpen(true);
   }
 
-  function openEditDrawer(entry: ProductionEntry) {
+  const openEditDrawer = useCallback((entry: ProductionEntry) => {
     setEditEntry(entry);
     setDrawerOpen(true);
-  }
+  }, []);
 
   // ─── Handlers ─────────────────────────────────────────────
   async function handleDeleteConfirm() {
@@ -175,7 +175,7 @@ export default function ProduccionPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap, workTypeMap]
+    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap, workTypeMap, openEditDrawer]
   );
 
   // ─── Loading ──────────────────────────────────────────────

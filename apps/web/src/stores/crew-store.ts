@@ -1,5 +1,10 @@
 import { callFunction } from "@/lib/firebase/functions";
-import type { CreateCrewRequest, Crew, UpdateCrewRequest } from "@premade/types";
+import type {
+  AddCrewMemberRequest,
+  CreateCrewRequest,
+  Crew,
+  UpdateCrewRequest,
+} from "@premade/types";
 import { toast } from "sonner";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
@@ -12,6 +17,8 @@ interface CrewStore {
   createCrew: (data: CreateCrewRequest) => Promise<boolean>;
   updateCrew: (data: UpdateCrewRequest) => Promise<boolean>;
   deleteCrew: (id: string) => Promise<boolean>;
+  addCrewMember: (data: AddCrewMemberRequest) => Promise<boolean>;
+  removeCrewMember: (crewId: string, workerId: string) => Promise<boolean>;
   reset: () => void;
 }
 
@@ -93,5 +100,39 @@ export const useCrewStore = create<CrewStore>()(
     },
 
     reset: () => set({ crews: [], loading: false, error: null }),
+
+    addCrewMember: async (data) => {
+      try {
+        const response = await callFunction<Crew>("addCrewMemberFn", data);
+        if (response.error) {
+          toast.error(response.error);
+          return false;
+        }
+        toast.success("Trabajador agregado a la cuadrilla");
+        await get().fetchCrews();
+        return true;
+      } catch (err) {
+        console.error("[crew-store] addCrewMember:", err);
+        toast.error("Error al agregar miembro");
+        return false;
+      }
+    },
+
+    removeCrewMember: async (crewId, workerId) => {
+      try {
+        const response = await callFunction<Crew>("removeCrewMemberFn", { crewId, workerId });
+        if (response.error) {
+          toast.error(response.error);
+          return false;
+        }
+        toast.success("Trabajador quitado de la cuadrilla");
+        await get().fetchCrews();
+        return true;
+      } catch (err) {
+        console.error("[crew-store] removeCrewMember:", err);
+        toast.error("Error al quitar miembro");
+        return false;
+      }
+    },
   }))
 );

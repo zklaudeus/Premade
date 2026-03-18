@@ -187,7 +187,7 @@ export default function DespachosPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, effectiveProductMap, effectiveVariableMap, updateEntry]
+    [projectMap, effectiveProductMap, effectiveVariableMap]
   );
 
   // ─── Loading ──────────────────────────────────────────────

@@ -1,6 +1,7 @@
 import type { FunctionResponse, WorkType } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
+import { stripUndefined } from "../../lib/utils.ts";
 import { createWorkTypeSchema, deleteWorkTypeSchema, updateWorkTypeSchema } from "./schemas.ts";
 
 const COLLECTION = "workTypes";
@@ -57,7 +58,7 @@ export async function updateWorkType(
     const doc = await docRef.get();
     if (!doc.exists) return { data: null, error: "Tipo de trabajo no encontrado" };
 
-    await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
+    await docRef.update({ ...stripUndefined(updates), updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
     return { data: { ...updated.data(), id: updated.id } as unknown as WorkType, error: null };
   } catch (err) {

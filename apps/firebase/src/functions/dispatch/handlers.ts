@@ -1,6 +1,7 @@
 import type { DispatchEntry, FunctionResponse } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
+import { stripUndefined } from "../../lib/utils.ts";
 import {
   bulkCreateDispatchSchema,
   createDispatchEntrySchema,
@@ -80,7 +81,7 @@ export async function createDispatchEntry(
     const docRef = db.collection(COLLECTION).doc();
     const entry = {
       id: docRef.id,
-      ...parsed.data,
+      ...stripUndefined(parsed.data),
       invoiced: parsed.data.invoiced ?? false,
       createdBy: userId,
       createdAt: FieldValue.serverTimestamp(),
@@ -263,7 +264,7 @@ export async function updateDispatchEntry(data: unknown): Promise<FunctionRespon
     }
 
     // If quantity changed, validate stock
-    if (updates.quantity !== undefined) {
+    if (updates.quantity != null) {
       const current = doc.data();
       const diff = updates.quantity - (current?.quantity ?? 0);
       if (diff > 0) {
@@ -272,7 +273,7 @@ export async function updateDispatchEntry(data: unknown): Promise<FunctionRespon
       }
     }
 
-    await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
+    await docRef.update({ ...stripUndefined(updates), updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
     return { data: { ...updated.data(), id: updated.id } as unknown as DispatchEntry, error: null };
   } catch (err) {

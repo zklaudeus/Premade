@@ -32,7 +32,7 @@ export interface DateRange {
 
 // ─── Labels ─────────────────────────────────────────────────
 
-const PERIOD_LABELS: Record<AnalyticsPeriod, string> = {
+export const PERIOD_LABELS: Record<AnalyticsPeriod, string> = {
   today: "Hoy",
   yesterday: "Ayer",
   "this-week": "Esta semana",

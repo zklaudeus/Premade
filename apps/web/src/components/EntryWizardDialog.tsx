@@ -20,12 +20,12 @@ import {
   IconHome,
   IconTruckDelivery,
 } from "@tabler/icons-react";
-import { CrewSelect, ProductSelect, ProjectSelect } from "./EntrySelects";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AnimatedDialog } from "./AnimatedDialog";
+import { CrewSelect, ProductSelect, ProjectSelect } from "./EntrySelects";
 
 type EntryType = "produccion" | "despacho";
 type DispatchMode = "complete" | "panels";

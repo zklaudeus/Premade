@@ -2,6 +2,7 @@ import { useBillingStore } from "@/stores/billing-store";
 import { useCrewStore } from "@/stores/crew-store";
 import { useMockData } from "@/stores/mock-store";
 import { useProjectStore } from "@/stores/project-store";
+import { useWorkerStore } from "@/stores/worker-store";
 import { useEffect, useMemo, useState } from "react";
 
 export const STATUS_CONFIG = {
@@ -16,11 +17,13 @@ export function usePagosData() {
     generating,
     fetchEntries,
     generateMonthlyReport,
+    generateWorkerReport,
     updateStatus,
     deleteEntry,
   } = useBillingStore();
   const { projects, fetchProjects } = useProjectStore();
   const { crews, fetchCrews } = useCrewStore();
+  const { workers, fetchWorkers } = useWorkerStore();
   const { hasMock, mockData } = useMockData();
 
   const [crewFilter, setCrewFilter] = useState("all");
@@ -30,7 +33,8 @@ export function usePagosData() {
   useEffect(() => {
     fetchProjects();
     fetchCrews();
-  }, [fetchProjects, fetchCrews]);
+    fetchWorkers();
+  }, [fetchProjects, fetchCrews, fetchWorkers]);
 
   useEffect(() => {
     const filters: Record<string, string> = {};
@@ -64,6 +68,12 @@ export function usePagosData() {
     return m;
   }, [effectiveCrews]);
 
+  const workerMap = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const w of workers) m[w.id] = w.name;
+    return m;
+  }, [workers]);
+
   const totalAmount = useMemo(
     () => effectiveEntries.reduce((s, e) => s + e.totalAmount, 0),
     [effectiveEntries]
@@ -82,14 +92,17 @@ export function usePagosData() {
     generating,
     effectiveEntries,
     effectiveCrews,
+    workers,
     projectMap,
     crewMap,
+    workerMap,
     totalAmount,
     crewFilter,
     setCrewFilter,
     statusFilter,
     setStatusFilter,
     generateMonthlyReport,
+    generateWorkerReport,
     updateStatus,
     deleteEntry,
     refreshEntries,

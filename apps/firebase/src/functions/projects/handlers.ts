@@ -1,6 +1,7 @@
 import type { FunctionResponse, Project } from "@premade/types";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../lib/firebase.ts";
+import { stripUndefined } from "../../lib/utils.ts";
 import { createProjectSchema, deleteProjectSchema, updateProjectSchema } from "./schemas.ts";
 
 const COLLECTION = "projects";
@@ -95,7 +96,7 @@ export async function updateProject(
     }
 
     await docRef.update({
-      ...updates,
+      ...stripUndefined(updates),
       updatedAt: FieldValue.serverTimestamp(),
     });
 

@@ -10,7 +10,7 @@ export const createProductionEntrySchema = z.object({
   workTypeId: z.string().min(1, "Tipo de trabajo requerido"),
   date: dateStr,
   quantity: z.number().positive("Debe ser mayor a 0"),
-  notes: z.string().optional(),
+  notes: z.string().nullable().optional(),
 });
 
 const bulkItem = z.object({
@@ -25,15 +25,15 @@ export const bulkCreateProductionEntrySchema = z.object({
   crewId: z.string().min(1),
   date: dateStr,
   items: z.array(bulkItem).min(1, "Debe incluir al menos una variable"),
-  notes: z.string().optional(),
+  notes: z.string().nullable().optional(),
 });
 
 export const updateProductionEntrySchema = z.object({
   entryId: z.string().min(1),
-  quantity: z.number().positive("Debe ser mayor a 0").optional(),
-  workTypeId: z.string().min(1).optional(),
-  crewId: z.string().min(1).optional(),
-  notes: z.string().optional(),
+  quantity: z.number().positive("Debe ser mayor a 0").nullable().optional(),
+  workTypeId: z.string().min(1).nullable().optional(),
+  crewId: z.string().min(1).nullable().optional(),
+  notes: z.string().nullable().optional(),
 });
 
 export const deleteProductionEntrySchema = z.object({
@@ -41,8 +41,8 @@ export const deleteProductionEntrySchema = z.object({
 });
 
 export const getProductionEntriesSchema = z.object({
-  projectId: z.string().optional(),
-  crewId: z.string().optional(),
-  startDate: dateStr.optional(),
-  endDate: dateStr.optional(),
+  projectId: z.string().nullable().optional(),
+  crewId: z.string().nullable().optional(),
+  startDate: dateStr.nullable().optional(),
+  endDate: dateStr.nullable().optional(),
 });

@@ -63,21 +63,26 @@ export default function PagosPage() {
     generating,
     effectiveEntries,
     effectiveCrews,
+    workers,
     projectMap,
     crewMap,
+    workerMap,
     totalAmount,
     crewFilter,
     setCrewFilter,
     statusFilter,
     setStatusFilter,
     generateMonthlyReport,
+    generateWorkerReport,
     updateStatus,
     deleteEntry,
     refreshEntries,
   } = usePagosData();
 
   // ─── UI state ─────────────────────────────────────────────
+  const [reportType, setReportType] = useState<"crew" | "worker">("crew");
   const [genCrewId, setGenCrewId] = useState("");
+  const [genWorkerId, setGenWorkerId] = useState("");
   const [genMonth, setGenMonth] = useState(CURRENT_MONTH_NUM);
 
   const [selectedEntry, setSelectedEntry] = useState<BillingEntry | null>(null);
@@ -90,14 +95,22 @@ export default function PagosPage() {
 
   // ─── Handlers ─────────────────────────────────────────────
   async function handleGenerate() {
-    if (!genCrewId || !genMonth) return;
-    const success = await generateMonthlyReport({
-      crewId: genCrewId,
-      month: `${CURRENT_YEAR}-${genMonth}`,
-    });
+    if (!genMonth) return;
+    const monthValue = `${CURRENT_YEAR}-${genMonth}`;
+
+    let success = false;
+    if (reportType === "worker") {
+      if (!genWorkerId) return;
+      success = await generateWorkerReport({ workerId: genWorkerId, month: monthValue });
+      if (success) setGenWorkerId("");
+    } else {
+      if (!genCrewId) return;
+      success = await generateMonthlyReport({ crewId: genCrewId, month: monthValue });
+      if (success) setGenCrewId("");
+    }
+
     if (success) {
       refreshEntries();
-      setGenCrewId("");
       setGenMonth(CURRENT_MONTH_NUM);
     }
   }
@@ -121,6 +134,19 @@ export default function PagosPage() {
         cell: ({ row }) => (
           <span className="font-medium">{crewMap[row.original.crewId] ?? row.original.crewId}</span>
         ),
+      },
+      {
+        id: "worker",
+        header: "Trabajador",
+        cell: ({ row }) => {
+          const w = row.original;
+          if (!w.workerId) return <span className="text-gray-400 font-medium">—</span>;
+          return (
+            <span className="font-medium">
+              {w.workerName ?? workerMap[w.workerId] ?? w.workerId}
+            </span>
+          );
+        },
       },
       {
         accessorKey: "period",
@@ -223,7 +249,7 @@ export default function PagosPage() {
         enableSorting: false,
       },
     ],
-    [crewMap]
+    [crewMap, workerMap]
   );
 
   // ─── Loading ──────────────────────────────────────────────
@@ -233,29 +259,70 @@ export default function PagosPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold tracking-tight">Pagos Cuadrillas</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Pagos</h1>
       </div>
 
       {/* Generate Report Card */}
       <Card className="mb-6">
         <CardContent className="pt-4">
           <p className="text-sm text-gray-500 font-medium mb-4">Generar informe mensual</p>
+
+          {/* Report type toggle */}
+          <div className="flex gap-2 mb-4">
+            <Button
+              variant={reportType === "crew" ? "default" : "gris"}
+              size="sm"
+              className="cursor-pointer rounded-full"
+              onClick={() => setReportType("crew")}
+            >
+              Por cuadrilla
+            </Button>
+            <Button
+              variant={reportType === "worker" ? "default" : "gris"}
+              size="sm"
+              className="cursor-pointer rounded-full"
+              onClick={() => setReportType("worker")}
+            >
+              Por trabajador
+            </Button>
+          </div>
+
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
-              <Select value={genCrewId} onValueChange={setGenCrewId}>
-                <SelectTrigger variant="gris">
-                  <SelectValue placeholder="Seleccionar cuadrilla" />
-                </SelectTrigger>
-                <SelectContent>
-                  {effectiveCrews.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {reportType === "crew" ? (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
+                <Select value={genCrewId} onValueChange={setGenCrewId}>
+                  <SelectTrigger variant="gris">
+                    <SelectValue placeholder="Seleccionar cuadrilla" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {effectiveCrews.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-gray-600">Trabajador</Label>
+                <Select value={genWorkerId} onValueChange={setGenWorkerId}>
+                  <SelectTrigger variant="gris">
+                    <SelectValue placeholder="Seleccionar trabajador" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {workers
+                      .filter((w) => w.status === "active")
+                      .map((w) => (
+                        <SelectItem key={w.id} value={w.id}>
+                          {w.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Mes</Label>
               <Select value={genMonth} onValueChange={setGenMonth}>
@@ -274,7 +341,9 @@ export default function PagosPage() {
             <div className="flex items-end">
               <Button
                 onClick={handleGenerate}
-                disabled={generating || !genCrewId || !genMonth}
+                disabled={
+                  generating || !genMonth || (reportType === "crew" ? !genCrewId : !genWorkerId)
+                }
                 className="cursor-pointer w-full"
               >
                 {generating ? (
@@ -338,6 +407,7 @@ export default function PagosPage() {
         onClose={() => setSelectedEntry(null)}
         projectMap={projectMap}
         crewMap={crewMap}
+        workerMap={workerMap}
       />
 
       {/* Status change confirmation */}

@@ -14,7 +14,6 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { ProyectoDrawer } from "../_components/ProyectoDrawer";
 import { Estadisticas } from "./_components/Estadisticas";
-import { Navegacion } from "./_components/Navegacion";
 import { ProyectoInfo } from "./_components/ProyectoInfo";
 import { Tipologias } from "./_components/Tipologias";
 import { useProjectDetailData } from "./_hooks/useProjectDetailData";
@@ -89,39 +88,37 @@ export default function ProjectDetailPage() {
             className="md:sticky md:top-14 md:h-[calc(100vh-5rem)] md:overflow-y-auto eliminar-scrollbar py-2 min-w-0 overflow-hidden transition-opacity duration-500 ease-in-out"
             style={{ opacity: expanded ? 0 : 1 }}
           >
-              <div className="space-y-5">
-               
+            <div className="space-y-5">
+              <ProyectoInfo
+                project={data.project as Project}
+                onEdit={() => setEditProjectOpen(true)}
+              />
 
-                <ProyectoInfo
-                  project={data.project as Project}
-                  onEdit={() => setEditProjectOpen(true)}
-                />
+              <div className="h-px my-6 bg-gray-100" />
 
-                <div className="h-px my-6 bg-gray-100" />
-
-                <Estadisticas
-                  period={data.period}
-                  onPeriodChange={data.setPeriod}
-                  showComparison={data.showComparison}
-                  onShowComparisonChange={data.setShowComparison}
-                  statsProductFilter={data.statsProductFilter}
-                  statsVariableFilter={data.statsVariableFilter}
-                  onStatsProductChange={data.handleStatsProductChange}
-                  onStatsVariableChange={data.setStatsVariableFilter}
-                  statsProductOptions={data.statsProductOptions}
-                  statsVariableOptions={data.statsVariableOptions}
-                  kpis={data.projectKpis}
-                  changeProd={data.changeProd}
-                  changeDisp={data.changeDisp}
-                  changeStock={data.changeStock}
-                  effectiveProducts={data.effectiveProducts}
-                  effectiveVars={data.effectiveVars}
-                  effectiveVarsByProduct={data.effectiveVarsByProduct}
-                  totalCasasFab={data.totalCasasFab}
-                  totalCasasObj={data.totalCasasObj}
-                />
-              </div>
+              <Estadisticas
+                period={data.period}
+                onPeriodChange={data.setPeriod}
+                showComparison={data.showComparison}
+                onShowComparisonChange={data.setShowComparison}
+                statsProductFilter={data.statsProductFilter}
+                statsVariableFilter={data.statsVariableFilter}
+                onStatsProductChange={data.handleStatsProductChange}
+                onStatsVariableChange={data.setStatsVariableFilter}
+                statsProductOptions={data.statsProductOptions}
+                statsVariableOptions={data.statsVariableOptions}
+                kpis={data.projectKpis}
+                changeProd={data.changeProd}
+                changeDisp={data.changeDisp}
+                changeStock={data.changeStock}
+                effectiveProducts={data.effectiveProducts}
+                effectiveVars={data.effectiveVars}
+                effectiveVarsByProduct={data.effectiveVarsByProduct}
+                totalCasasFab={data.totalCasasFab}
+                totalCasasObj={data.totalCasasObj}
+              />
             </div>
+          </div>
 
           {/* ── Right: Tipologías ── */}
           <div className="min-w-0 py-2">

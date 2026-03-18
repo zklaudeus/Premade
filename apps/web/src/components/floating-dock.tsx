@@ -1,12 +1,6 @@
 "use client";
 import { cn } from "@premade/ui/lib/utils";
-import {
-  AnimatePresence,
-  motion,
-  useMotionValue,
-  useSpring,
-  useTransform,
-} from "motion/react";
+import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { useRef, useState } from "react";
 
 export type DockColor = "claro" | "oscuro";
@@ -37,15 +31,15 @@ function FloatingDockDesktop({
   color: DockColor;
 }) {
   const isDark = color === "oscuro";
-  const mouseX = useMotionValue(Infinity);
+  const mouseX = useMotionValue(Number.POSITIVE_INFINITY);
   return (
     <motion.div
       onMouseMove={(e) => mouseX.set(e.pageX)}
-      onMouseLeave={() => mouseX.set(Infinity)}
+      onMouseLeave={() => mouseX.set(Number.POSITIVE_INFINITY)}
       className={cn(
         "mx-auto flex h-[3.2rem] items-end gap-3 rounded-2xl px-3.5 pb-2.5",
         isDark ? "bg-neutral-900" : "bg-gray-50",
-        className,
+        className
       )}
     >
       {items.map((item) => (
@@ -93,7 +87,7 @@ function IconContainer({
         onMouseLeave={() => setHovered(false)}
         className={cn(
           "relative flex aspect-square items-center justify-center rounded-full",
-          isDark ? "bg-neutral-700" : "bg-gray-200",
+          isDark ? "bg-neutral-700" : "bg-gray-200"
         )}
       >
         <AnimatePresence>
@@ -106,7 +100,7 @@ function IconContainer({
                 "absolute -top-8 left-1/2 w-fit rounded-md border px-2 py-0.5 text-xs font-medium whitespace-pre",
                 isDark
                   ? "border-neutral-600 bg-neutral-800 text-neutral-200"
-                  : "border-gray-200 bg-gray-100 text-neutral-700",
+                  : "border-gray-200 bg-gray-100 text-neutral-700"
               )}
             >
               {title}

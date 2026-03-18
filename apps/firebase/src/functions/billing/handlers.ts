@@ -5,6 +5,7 @@ import {
   deleteBillingSchema,
   generateBillingSchema,
   generateMonthlyBillingSchema,
+  generateWorkerBillingSchema,
   getBillingEntriesSchema,
   updateBillingStatusSchema,
 } from "./schemas.ts";
@@ -298,11 +299,7 @@ export async function generateMonthlyBillingReport(
     // Load variable details for all projects
     const variableDetails = new Map<string, { name: string; m2: number; workTypeIds: string[] }>();
     for (const pid of projectIds) {
-      const productsSnap = await db
-        .collection("projects")
-        .doc(pid)
-        .collection("products")
-        .get();
+      const productsSnap = await db.collection("projects").doc(pid).collection("products").get();
       const varSnapPromises = productsSnap.docs.map((pdoc) =>
         pdoc.ref.collection("variables").get()
       );
@@ -386,6 +383,251 @@ export async function generateMonthlyBillingReport(
   } catch (err) {
     console.error("generateMonthlyBillingReport error:", err);
     return { data: null, error: "Error al generar informe mensual" };
+  }
+}
+
+/**
+ * Generate a monthly billing report for a single worker.
+ * Finds the worker's crew, filters production entries to only those
+ * dated within the worker's active membership periods, and credits
+ * the full crew quantity (no division) for each matching entry.
+ */
+export async function generateWorkerBillingReport(
+  data: unknown,
+  userId: string
+): Promise<FunctionResponse<BillingEntry>> {
+  const parsed = generateWorkerBillingSchema.safeParse(data);
+  if (!parsed.success) {
+    return { data: null, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const { workerId, month } = parsed.data;
+  const [yearStr, monthStr] = month.split("-");
+  const year = Number.parseInt(yearStr!, 10);
+  const mon = Number.parseInt(monthStr!, 10);
+  const startDate = `${month}-01`;
+  const lastDay = new Date(year, mon, 0).getDate();
+  const endDate = `${month}-${String(lastDay).padStart(2, "0")}`;
+
+  const MONTH_NAMES = [
+    "Enero",
+    "Febrero",
+    "Marzo",
+    "Abril",
+    "Mayo",
+    "Junio",
+    "Julio",
+    "Agosto",
+    "Septiembre",
+    "Octubre",
+    "Noviembre",
+    "Diciembre",
+  ];
+  const period = `${MONTH_NAMES[mon - 1]} ${year}`;
+
+  try {
+    // Verify worker exists
+    const workerDoc = await db.collection("workers").doc(workerId).get();
+    if (!workerDoc.exists) {
+      return { data: null, error: "Trabajador no encontrado" };
+    }
+    const workerName = workerDoc.data()?.name ?? "Trabajador";
+
+    // Check for duplicate (same worker + month)
+    const existingSnap = await db
+      .collection(COLLECTION)
+      .where("workerId", "==", workerId)
+      .where("month", "==", month)
+      .limit(1)
+      .get();
+    if (!existingSnap.empty) {
+      return { data: null, error: "Ya existe un informe para este trabajador y mes" };
+    }
+
+    // Find which crew this worker belongs to and collect their membership periods
+    const crewsSnap = await db.collection("crews").where("status", "==", "active").get();
+    let crewId: string | null = null;
+    let membershipPeriods: Array<{ startDate: string; endDate?: string }> = [];
+
+    for (const crewDoc of crewsSnap.docs) {
+      const crew = crewDoc.data();
+      const members: Array<{ workerId: string; startDate: string; endDate?: string }> =
+        crew.members ?? [];
+
+      // Collect all membership periods for this worker that overlap with the month
+      const periods = members.filter(
+        (m) =>
+          m.workerId === workerId &&
+          m.startDate <= endDate &&
+          (!m.endDate || m.endDate >= startDate)
+      );
+
+      if (periods.length > 0) {
+        crewId = crewDoc.id;
+        membershipPeriods = periods.map((p) => ({
+          startDate: p.startDate,
+          endDate: p.endDate,
+        }));
+        break;
+      }
+    }
+
+    if (!crewId) {
+      return { data: null, error: "El trabajador no está asignado a ninguna cuadrilla activa" };
+    }
+
+    // Get crew's production entries for the month (cross-project)
+    const productionSnap = await db
+      .collection("productionEntries")
+      .where("crewId", "==", crewId)
+      .where("date", ">=", startDate)
+      .where("date", "<=", endDate)
+      .get();
+
+    if (productionSnap.empty) {
+      return { data: null, error: "No hay registros de producción para este período" };
+    }
+
+    // Collect all project IDs involved
+    const projectIds = new Set<string>();
+    for (const doc of productionSnap.docs) {
+      projectIds.add(doc.data().projectId);
+    }
+
+    // Load project names
+    const projectNameMap = new Map<string, string>();
+    const projectDocs = await Promise.all(
+      [...projectIds].map((pid) => db.collection("projects").doc(pid).get())
+    );
+    for (const pdoc of projectDocs) {
+      if (pdoc.exists) projectNameMap.set(pdoc.id, pdoc.data()?.name ?? pdoc.id);
+    }
+
+    // Helper: check if a date falls within any of the worker's membership periods
+    const isWorkerActiveOn = (date: string): boolean =>
+      membershipPeriods.some((p) => date >= p.startDate && (!p.endDate || date <= p.endDate));
+
+    // Aggregate by projectId + variableId + workTypeId — only entries where worker was active
+    const aggMap = new Map<
+      string,
+      { projectId: string; variableId: string; workTypeId?: string; quantity: number }
+    >();
+    for (const doc of productionSnap.docs) {
+      const entry = doc.data();
+      // Skip entries on dates when the worker was NOT an active member
+      if (!isWorkerActiveOn(entry.date)) continue;
+
+      const key = `${entry.projectId}__${entry.variableId}__${entry.workTypeId ?? "none"}`;
+      const existing = aggMap.get(key);
+      if (existing) {
+        existing.quantity += entry.quantity;
+      } else {
+        aggMap.set(key, {
+          projectId: entry.projectId,
+          variableId: entry.variableId,
+          workTypeId: entry.workTypeId,
+          quantity: entry.quantity,
+        });
+      }
+    }
+
+    if (aggMap.size === 0) {
+      return {
+        data: null,
+        error: "No hay producción en las fechas en que el trabajador estuvo activo",
+      };
+    }
+
+    // Load variable details for all projects
+    const variableDetails = new Map<string, { name: string; m2: number; workTypeIds: string[] }>();
+    for (const pid of projectIds) {
+      const productsSnap = await db.collection("projects").doc(pid).collection("products").get();
+      const varSnapPromises = productsSnap.docs.map((pdoc) =>
+        pdoc.ref.collection("variables").get()
+      );
+      const varSnaps = await Promise.all(varSnapPromises);
+      for (const varsSnap of varSnaps) {
+        for (const varDoc of varsSnap.docs) {
+          const v = varDoc.data();
+          variableDetails.set(varDoc.id, {
+            name: v.name,
+            m2: v.m2 ?? 0,
+            workTypeIds: v.workTypeIds ?? [],
+          });
+        }
+      }
+    }
+
+    // Load work type rates
+    const workTypesSnap = await db.collection("workTypes").get();
+    const workTypeRateMap = new Map<string, number>();
+    for (const wtDoc of workTypesSnap.docs) {
+      workTypeRateMap.set(wtDoc.id, wtDoc.data().ratePerM2 ?? 0);
+    }
+
+    // Build billing items — full quantity (already filtered by worker's active dates)
+    const items: Array<{
+      variableId: string;
+      variableName: string;
+      projectId: string;
+      projectName: string;
+      quantity: number;
+      m2: number;
+      ratePerM2: number;
+      subtotal: number;
+    }> = [];
+
+    let totalAmount = 0;
+    for (const [_key, agg] of aggMap) {
+      const details = variableDetails.get(agg.variableId);
+      const m2 = details?.m2 ?? 0;
+
+      let ratePerM2 = 0;
+      if (agg.workTypeId && workTypeRateMap.has(agg.workTypeId)) {
+        ratePerM2 = workTypeRateMap.get(agg.workTypeId) ?? 0;
+      } else if (details?.workTypeIds?.length) {
+        const firstWt = details.workTypeIds[0];
+        if (firstWt) ratePerM2 = workTypeRateMap.get(firstWt) ?? 0;
+      }
+
+      // Full crew quantity for entries during worker's active dates (no division)
+      const subtotal = agg.quantity * m2 * ratePerM2;
+      items.push({
+        variableId: agg.variableId,
+        variableName: details?.name ?? "Variable desconocida",
+        projectId: agg.projectId,
+        projectName: projectNameMap.get(agg.projectId) ?? agg.projectId,
+        quantity: agg.quantity,
+        m2,
+        ratePerM2,
+        subtotal: Math.round(subtotal),
+      });
+      totalAmount += Math.round(subtotal);
+    }
+
+    const docRef = db.collection(COLLECTION).doc();
+    const billingEntry = {
+      id: docRef.id,
+      crewId,
+      workerId,
+      workerName,
+      month,
+      period,
+      items,
+      totalAmount,
+      status: "unpaid" as const,
+      createdBy: userId,
+      createdAt: FieldValue.serverTimestamp(),
+    };
+
+    await docRef.set(billingEntry);
+    return {
+      data: { ...billingEntry, createdAt: new Date() } as unknown as BillingEntry,
+      error: null,
+    };
+  } catch (err) {
+    console.error("generateWorkerBillingReport error:", err);
+    return { data: null, error: "Error al generar informe del trabajador" };
   }
 }
 

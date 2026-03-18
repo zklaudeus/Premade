@@ -1,10 +1,20 @@
 /**
- * Wrapper: arranca emuladores y luego crea el usuario seed automáticamente.
+ * Wrapper: compila TS, arranca emuladores y luego crea el usuario seed automáticamente.
  * Cross-platform (Windows + Unix).
  */
-import { spawn } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 
 const isWin = process.platform === "win32";
+
+// 0. Build TypeScript before starting emulators
+console.log("🔨 Compilando funciones...");
+try {
+  execSync("npx tsc", { stdio: "inherit", shell: true });
+  console.log("✅ Funciones compiladas");
+} catch {
+  console.error("❌ Error compilando funciones");
+  process.exit(1);
+}
 
 // 1. Spawn firebase emulators
 const emulators = spawn(

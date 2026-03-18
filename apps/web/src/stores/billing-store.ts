@@ -16,6 +16,11 @@ export interface GenerateMonthlyReportRequest {
   month: string;
 }
 
+export interface GenerateWorkerReportRequest {
+  workerId: string;
+  month: string;
+}
+
 interface GetBillingFilters {
   projectId?: string;
   crewId?: string;
@@ -31,6 +36,7 @@ interface BillingStore {
   fetchEntries: (filters?: GetBillingFilters) => Promise<void>;
   generateReport: (data: GenerateReportRequest) => Promise<boolean>;
   generateMonthlyReport: (data: GenerateMonthlyReportRequest) => Promise<boolean>;
+  generateWorkerReport: (data: GenerateWorkerReportRequest) => Promise<boolean>;
   updateStatus: (id: string, status: "unpaid" | "paid") => Promise<boolean>;
   deleteEntry: (id: string) => Promise<boolean>;
   reset: () => void;
@@ -98,6 +104,26 @@ export const useBillingStore = create<BillingStore>()(
       } catch (err) {
         console.error("[billing-store] generateMonthlyReport:", err);
         toast.error("Error al generar informe mensual");
+        return false;
+      } finally {
+        set({ generating: false });
+      }
+    },
+
+    generateWorkerReport: async (data) => {
+      set({ generating: true });
+      try {
+        const response = await callFunction<BillingEntry>("generateWorkerBillingFn", data);
+        if (response.error) {
+          toast.error(response.error);
+          return false;
+        }
+        toast.success("Informe del trabajador generado");
+        await get().fetchEntries(get()._lastFilters);
+        return true;
+      } catch (err) {
+        console.error("[billing-store] generateWorkerReport:", err);
+        toast.error("Error al generar informe del trabajador");
         return false;
       } finally {
         set({ generating: false });

@@ -2,8 +2,9 @@ import type { FilterDef } from "@/components/FilterDropdown";
 import { type AnalyticsPeriod, filterByPeriod, getDateRange } from "@/components/PeriodFilter";
 import { formatCLP } from "@/lib/format";
 import { calculateStock } from "@/lib/kpi-calculations";
+import { useWorkerStore } from "@/stores/worker-store";
 import type { DispatchEntry, ProductionEntry } from "@premade/types";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDashboardData } from "../../_hooks/useDashboardData";
 
 // ─── Types ──────────────────────────────────────────────────
@@ -259,6 +260,29 @@ export function toProgressItems(
     .sort((a, b) => b.value - a.value);
 }
 
+export function toWorkerItems(
+  data: Array<{
+    label: string;
+    m2: number;
+    crewBreakdown: Array<{ name: string; m2: number }>;
+  }>
+): RankingItem[] {
+  return data
+    .map((w) => {
+      const tip =
+        w.crewBreakdown.length > 0
+          ? w.crewBreakdown.map((c) => `${c.name}: ${c.m2.toLocaleString("es-CL")} m²`).join(" · ")
+          : undefined;
+      return {
+        label: w.label,
+        value: w.m2,
+        displayValue: `${w.m2.toLocaleString("es-CL")} m²`,
+        tooltip: tip,
+      };
+    })
+    .sort((a, b) => b.value - a.value);
+}
+
 export function toWorkTypeItems(
   data: Array<{
     label: string;
@@ -310,6 +334,12 @@ export function useKpisData() {
     workTypeMap,
     varWorkTypeMapEffective,
   } = useDashboardData();
+
+  const { workers, fetchWorkers } = useWorkerStore();
+
+  useEffect(() => {
+    fetchWorkers();
+  }, [fetchWorkers]);
 
   const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
   const [showComparison, setShowComparison] = useState(false);
@@ -785,6 +815,51 @@ export function useKpisData() {
     }));
   }, [projectRanking]);
 
+  // 8. Worker ranking: m² attributed based on crew membership dates
+  const workerRanking = useMemo(() => {
+    const workerMap = new Map<string, string>();
+    for (const w of workers) workerMap.set(w.id, w.name);
+
+    // Build a map: workerId → { m2, crewM2: Map<crewName, m2> }
+    const map = new Map<string, { m2: number; crewM2: Map<string, number> }>();
+
+    for (const crew of effectiveCrews) {
+      const members = crew.members ?? [];
+      if (members.length === 0) continue;
+
+      // Get production entries for this crew in the period
+      const crewEntries = periodProd.filter((e) => e.crewId === crew.id);
+
+      for (const entry of crewEntries) {
+        const entryM2 = entry.quantity * (varM2Map.get(entry.variableId) ?? 0);
+        if (entryM2 === 0) continue;
+
+        // Find which workers were active on this entry's date
+        for (const m of members) {
+          // endDate is inclusive (last active day)
+          const isActive = entry.date >= m.startDate && (!m.endDate || entry.date <= m.endDate);
+          if (!isActive) continue;
+
+          const prev = map.get(m.workerId) ?? { m2: 0, crewM2: new Map() };
+          prev.m2 += entryM2;
+          const crewName = crew.name;
+          prev.crewM2.set(crewName, (prev.crewM2.get(crewName) ?? 0) + entryM2);
+          map.set(m.workerId, prev);
+        }
+      }
+    }
+
+    return Array.from(map.entries())
+      .map(([workerId, d]) => ({
+        label: workerMap.get(workerId) ?? "Desconocido",
+        m2: Math.round(d.m2 * 10) / 10,
+        crewBreakdown: Array.from(d.crewM2.entries())
+          .map(([name, m2]) => ({ name, m2: Math.round(m2 * 10) / 10 }))
+          .sort((a, b) => b.m2 - a.m2),
+      }))
+      .sort((a, b) => b.m2 - a.m2);
+  }, [workers, effectiveCrews, periodProd, varM2Map]);
+
   // ── Filter definitions ────────────────────────────────────
   const filterDefs = useMemo<FilterDef[]>(
     () => [
@@ -835,6 +910,9 @@ export function useKpisData() {
     changeDispRatio,
     changeVelocity,
     changeInvoiced,
+    // Totals (period-filtered)
+    totalProd,
+    totalDisp,
     // Chart
     cumulativeData,
     // Rankings
@@ -846,5 +924,6 @@ export function useKpisData() {
     workTypeRanking,
     progressByTypology,
     progressByProject,
+    workerRanking,
   };
 }

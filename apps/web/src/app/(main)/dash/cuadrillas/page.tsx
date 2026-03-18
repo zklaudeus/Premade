@@ -4,12 +4,14 @@ import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { PeriodFilter } from "@/components/PeriodFilter";
 import { formatCLP } from "@/lib/format";
+import { useCrewStore } from "@/stores/crew-store";
+import { useWorkerStore } from "@/stores/worker-store";
 import type { Crew, WorkType } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import { Separator } from "@premade/ui/components/separator";
 import { Skeleton } from "@premade/ui/components/skeleton";
 import { TooltipProvider } from "@premade/ui/components/tooltip";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DeleteWorkTypeDialog } from "../_components/DeleteWorkTypeDialog";
 import { WorkTypeDialog } from "../_components/WorkTypeDialog";
@@ -18,6 +20,7 @@ import { CrewDetailDrawer } from "./_components/CrewDetailDrawer";
 import { CrewTable } from "./_components/CrewTable";
 import { CuadrillaDialog } from "./_components/CuadrillaDialog";
 import { DeleteCuadrillaDialog } from "./_components/DeleteCuadrillaDialog";
+import { PersonalSection } from "./_components/PersonalSection";
 import { useCuadrillasData } from "./_hooks/useCuadrillasData";
 
 export default function CuadrillasPage() {
@@ -44,9 +47,27 @@ export default function CuadrillasPage() {
     updateWorkType,
   } = useCuadrillasData();
 
+  // ─── Workers ────────────────────────────────────────────────
+  const {
+    workers,
+    loading: workersLoading,
+    fetchWorkers,
+    createWorker,
+    updateWorker: updateWorkerFn,
+    deleteWorker: deleteWorkerFn,
+  } = useWorkerStore();
+  const { addCrewMember, removeCrewMember } = useCrewStore();
+
+  useEffect(() => {
+    fetchWorkers();
+  }, [fetchWorkers]);
+
   // ─── Cuadrilla dialogs ────────────────────────────────────
   const [cuadrillaDialogOpen, setCuadrillaDialogOpen] = useState(false);
-  const [editingCrew, setEditingCrew] = useState<Crew | null>(null);
+  const [editingCrewId, setEditingCrewId] = useState<string | null>(null);
+  const editingCrew = editingCrewId
+    ? (effectiveCrews.find((c) => c.id === editingCrewId) ?? null)
+    : null;
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingCrew, setDeletingCrew] = useState<Crew | null>(null);
 
@@ -75,7 +96,7 @@ export default function CuadrillasPage() {
         <h1 className="text-3xl font-bold tracking-tight">Cuadrillas</h1>
         <Button
           onClick={() => {
-            setEditingCrew(null);
+            setEditingCrewId(null);
             setCuadrillaDialogOpen(true);
           }}
           className="cursor-pointer"
@@ -145,7 +166,7 @@ export default function CuadrillasPage() {
               setDetailOpen(true);
             }}
             onEdit={(c) => {
-              setEditingCrew(c as Crew);
+              setEditingCrewId(c.id);
               setCuadrillaDialogOpen(true);
             }}
             onDelete={(c) => {
@@ -165,7 +186,7 @@ export default function CuadrillasPage() {
               </p>
               <Button
                 onClick={() => {
-                  setEditingCrew(null);
+                  setEditingCrewId(null);
                   setCuadrillaDialogOpen(true);
                 }}
                 className="cursor-pointer"
@@ -178,7 +199,7 @@ export default function CuadrillasPage() {
             <button
               type="button"
               onClick={() => {
-                setEditingCrew(null);
+                setEditingCrewId(null);
                 setCuadrillaDialogOpen(true);
               }}
               className="text-sm font-medium text-gray-500 hover:text-gray-700 hover:underline cursor-pointer transition-colors"
@@ -196,7 +217,6 @@ export default function CuadrillasPage() {
         <div className="flex items-center justify-between mb-2">
           <h2 className="text-3xl font-bold">Tipos de trabajo</h2>
           <Button
-            variant="outline"
             onClick={() => {
               setEditingWorkType(null);
               setWorkTypeDialogOpen(true);
@@ -229,6 +249,27 @@ export default function CuadrillasPage() {
         />
       </div>
 
+      {/* Separator + Personal */}
+      <Separator className="bg-gray-200" />
+
+      <div className="mt-14">
+        <PersonalSection
+          crews={effectiveCrews}
+          workers={workers}
+          workersLoading={workersLoading}
+          onCreateWorker={createWorker}
+          onUpdateWorker={updateWorkerFn}
+          onDeleteWorker={deleteWorkerFn}
+          onAddMember={async (crewId, workerId) => {
+            const today = new Date().toISOString().slice(0, 10);
+            await addCrewMember({ crewId, workerId, startDate: today });
+          }}
+          onRemoveMember={async (crewId, workerId) => {
+            await removeCrewMember(crewId, workerId);
+          }}
+        />
+      </div>
+
       {/* Dialogs */}
       <CrewDetailDrawer
         open={detailOpen}
@@ -244,6 +285,14 @@ export default function CuadrillasPage() {
         open={cuadrillaDialogOpen}
         onOpenChange={setCuadrillaDialogOpen}
         crew={editingCrew}
+        workers={workers}
+        onAddMember={async (crewId, workerId) => {
+          const today = new Date().toISOString().slice(0, 10);
+          await addCrewMember({ crewId, workerId, startDate: today });
+        }}
+        onRemoveMember={async (crewId, workerId) => {
+          await removeCrewMember(crewId, workerId);
+        }}
       />
       <DeleteCuadrillaDialog
         open={deleteDialogOpen}
