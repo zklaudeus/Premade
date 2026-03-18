@@ -1,6 +1,7 @@
 "use client";
 
 import { CLPInput } from "@/components/CLPInput";
+import { callFunction } from "@/lib/firebase/functions";
 import { useProductStore } from "@/stores/product-store";
 import { useVariableStore } from "@/stores/variable-store";
 import { useWorkTypeStore } from "@/stores/work-type-store";
@@ -419,9 +420,6 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId, onSaved
   const {
     variables: existingVariables,
     fetchVariables,
-    createVariable,
-    updateVariable,
-    deleteVariable,
   } = useVariableStore();
   const { workTypes, fetchWorkTypes, createWorkType } = useWorkTypeStore();
 
@@ -564,7 +562,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId, onSaved
       productId = newId;
     }
 
-    // 2. Save components — create/update/delete (parallel for speed)
+    // 2. Save components — create/update/delete (parallel, direct CF calls — one toast at the end)
     const activeRows = varRows.filter((r) => !r.deleted);
     const deletedRows = varRows.filter((r) => r.deleted && r.id);
 
@@ -572,11 +570,13 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId, onSaved
     await Promise.all(
       deletedRows
         .filter((row) => row.id)
-        .map((row) => deleteVariable({ projectId, productId, variableId: row.id as string }))
+        .map((row) =>
+          callFunction("deleteVariableFn", { projectId, productId, variableId: row.id })
+        )
     );
 
     // Create or update each component in parallel
-    await Promise.all(
+    const results = await Promise.all(
       activeRows
         .filter((row) => {
           const reqPerUnit = Number.parseFloat(row.requiredPerUnit);
@@ -602,10 +602,16 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId, onSaved
           };
 
           return row.id
-            ? updateVariable({ ...base, variableId: row.id })
-            : createVariable(base);
+            ? callFunction("updateVariableFn", { ...base, variableId: row.id })
+            : callFunction("createVariableFn", base);
         })
     );
+
+    // Only toast on variable errors (product toast already shown by the store)
+    const firstError = results.find((r) => r.error);
+    if (firstError?.error) {
+      toast.error(firstError.error);
+    }
 
     setIsSubmitting(false);
     onSaved?.();
