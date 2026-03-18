@@ -82,7 +82,7 @@ export function Tipologias({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Tipologías edificación</h2>
+        <h2 className="text-base font-semibold">Tipologías edificación</h2>
         <Button onClick={handleCreate} className="cursor-pointer">
           + Crear tipología
         </Button>
@@ -109,14 +109,14 @@ export function Tipologias({
         </div>
       ) : (
         <div className="rounded-2xl bg-white border border-gray-200/50 shadow-sm overflow-hidden">
-          <Table className="table-fixed">
+          <Table className="table-fixed text-xs">
             <TableHeader>
               <TableRow className="bg-gris">
                 <TableHead className="w-8" />
-                <TableHead className="w-[35%]">Tipología</TableHead>
-                <TableHead className="w-[20%]">Código</TableHead>
-                <TableHead className="w-[15%]">Cantidad</TableHead>
-                <TableHead className="w-[20%] text-right">Acciones</TableHead>
+                <TableHead className="w-[35%] text-xs">Tipología</TableHead>
+                <TableHead className="w-[20%] text-xs">Código</TableHead>
+                <TableHead className="w-[15%] text-xs">Cantidad</TableHead>
+                <TableHead className="w-[20%] text-right text-xs">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -129,7 +129,7 @@ export function Tipologias({
                       className="bg-white hover:bg-gray-100/50 cursor-pointer transition-colors group"
                       onClick={() => toggleExpand(product.id)}
                     >
-                      <TableCell className="w-8 px-2">
+                      <TableCell className="w-6 px-2">
                         <IconChevronDown
                           className={`size-4 text-gray-400 transition-transform ${isExpanded ? "rotate-180" : ""}`}
                         />
@@ -203,9 +203,9 @@ export function Tipologias({
                             </div>
                           ) : (
                             <div className="pl-8 pr-4 py-3 bg-gray-50/50 overflow-x-auto">
-                              <table className="w-full text-[11px] min-w-[320px]">
+                              <table className="w-full text-[10px] min-w-[320px]">
                                 <thead>
-                                  <tr className="text-[10px] font-medium text-gray-400 border-b border-gray-100">
+                                  <tr className="text-[9px] font-medium text-gray-400 border-b border-gray-100">
                                     <th className="text-left pb-2 pr-3">Componente</th>
                                     <th className="text-left pb-2 pr-3">Código</th>
                                     <th className="text-right pb-2 pr-3">Req</th>

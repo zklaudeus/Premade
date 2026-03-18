@@ -18,14 +18,8 @@
     "lint": "biome check ."
   },
   "dependencies": {
-    "@premade/types": "workspace:*",
     "firebase-admin": "^13.6.1",
     "firebase-functions": "^7.1.1",
     "zod": "^4.3.6"
-  },
-  "devDependencies": {
-    "@premade/typescript-config": "workspace:*",
-    "firebase-tools": "^15.6.0",
-    "typescript": "^5.7.0"
   }
 }
