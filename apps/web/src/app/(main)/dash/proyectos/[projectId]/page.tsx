@@ -64,7 +64,7 @@ export default function ProjectDetailPage() {
       {/* Content — centered max-w-4xl */}
       <div className="max-w-4xl mx-auto flex flex-col md:flex-row gap-6 px-4 max-md:px-6 py-8">
         {/* ── Left: Info + Stats ── */}
-        <div className="md:w-1/2 md:sticky md:top-14 md:h-[calc(100vh-5rem)] md:overflow-y-auto eliminar-scrollbar py-2">
+        <div className="md:w-[47%] md:sticky md:top-14 md:h-[calc(100vh-5rem)] md:overflow-y-auto eliminar-scrollbar py-2">
           <div className="space-y-5">
             <Navegacion projectName={data.project.name} />
 
@@ -73,7 +73,7 @@ export default function ProjectDetailPage() {
               onEdit={() => setEditProjectOpen(true)}
             />
 
-            <div className="h-px bg-gray-100" />
+            <div className="h-px my-6 bg-gray-100" />
 
             <Estadisticas
               period={data.period}
