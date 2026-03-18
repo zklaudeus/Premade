@@ -411,9 +411,10 @@ interface ProductoDrawerProps {
   onOpenChange: (open: boolean) => void;
   product: Product | null;
   projectId: string;
+  onSaved?: () => void;
 }
 
-export function ProductoDrawer({ open, onOpenChange, product, projectId }: ProductoDrawerProps) {
+export function ProductoDrawer({ open, onOpenChange, product, projectId, onSaved }: ProductoDrawerProps) {
   const { createProduct, updateProduct } = useProductStore();
   const {
     variables: existingVariables,
@@ -607,6 +608,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId }: Produ
     );
 
     setIsSubmitting(false);
+    onSaved?.();
     onOpenChange(false);
   }
 

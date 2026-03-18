@@ -278,6 +278,7 @@ export function Tipologias({
         }}
         product={editingProduct}
         projectId={projectId}
+        onSaved={onDrawerClose}
       />
 
       <DeleteConfirmDialog
