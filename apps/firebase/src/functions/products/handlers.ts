@@ -126,6 +126,20 @@ export async function updateProduct(
       return { data: null, error: "Producto no encontrado" };
     }
 
+    // Code uniqueness check on update
+    if (updates.code) {
+      const existing = await productsCollection(projectId)
+        .where("code", "==", updates.code)
+        .limit(1)
+        .get();
+      if (!existing.empty && existing.docs[0]?.id !== productId) {
+        return {
+          data: null,
+          error: `Ya existe un producto con código "${updates.code}" en este proyecto`,
+        };
+      }
+    }
+
     await docRef.update({ ...updates, updatedAt: FieldValue.serverTimestamp() });
     const updated = await docRef.get();
     return { data: { ...updated.data(), id: updated.id } as unknown as Product, error: null };
@@ -237,10 +251,17 @@ export async function updateVariable(
 
   const { projectId, productId, variableId, ...rawUpdates } = parsed.data;
 
-  // Strip null values (arrive as null when undefined is JSON-serialized)
-  const updates = Object.fromEntries(
-    Object.entries(rawUpdates).filter(([, v]) => v !== null && v !== undefined)
-  );
+  // Convert null values to FieldValue.delete() so they are actually removed from Firestore,
+  // and strip undefined values (not provided)
+  const updates: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(rawUpdates)) {
+    if (value === undefined) continue;
+    if (value === null) {
+      updates[key] = FieldValue.delete();
+    } else {
+      updates[key] = value;
+    }
+  }
 
   try {
     const docRef = variablesCollection(projectId, productId).doc(variableId);

@@ -82,6 +82,18 @@ export async function updateProject(
       return { data: null, error: "Proyecto no encontrado" };
     }
 
+    // Code uniqueness check on update
+    if (updates.code) {
+      const existing = await db
+        .collection(COLLECTION)
+        .where("code", "==", updates.code)
+        .limit(1)
+        .get();
+      if (!existing.empty && existing.docs[0]?.id !== id) {
+        return { data: null, error: `Ya existe un proyecto con código "${updates.code}"` };
+      }
+    }
+
     await docRef.update({
       ...updates,
       updatedAt: FieldValue.serverTimestamp(),

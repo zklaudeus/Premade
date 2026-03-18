@@ -74,14 +74,30 @@ export async function deleteCrew(
     const doc = await docRef.get();
     if (!doc.exists) return { data: null, error: "Cuadrilla no encontrada" };
 
-    // Cascade delete: remove production & billing entries referencing this crew
-    const [prodSnap, billSnap] = await Promise.all([
-      db.collection("productionEntries").where("crewId", "==", parsed.data.id).get(),
-      db.collection("billingEntries").where("crewId", "==", parsed.data.id).get(),
-    ]);
-    const cascadeRefs = [...prodSnap.docs.map((d) => d.ref), ...billSnap.docs.map((d) => d.ref)];
-    for (let i = 0; i < cascadeRefs.length; i += 400) {
-      const chunk = cascadeRefs.slice(i, i + 400);
+    // Block deletion if crew has production entries (would corrupt stock)
+    const prodSnap = await db
+      .collection("productionEntries")
+      .where("crewId", "==", parsed.data.id)
+      .limit(1)
+      .get();
+    if (!prodSnap.empty) {
+      return {
+        data: null,
+        error:
+          "No se puede eliminar: esta cuadrilla tiene registros de producción. Desactívala en su lugar.",
+      };
+    }
+
+    // Safe to delete: no production entries, clean up unpaid billing only
+    const billSnap = await db
+      .collection("billingEntries")
+      .where("crewId", "==", parsed.data.id)
+      .get();
+    const unpaidRefs = billSnap.docs
+      .filter((d) => d.data().status !== "paid")
+      .map((d) => d.ref);
+    for (let i = 0; i < unpaidRefs.length; i += 400) {
+      const chunk = unpaidRefs.slice(i, i + 400);
       const batch = db.batch();
       for (const ref of chunk) batch.delete(ref);
       await batch.commit();

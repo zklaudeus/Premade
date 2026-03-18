@@ -12,14 +12,15 @@ import {
 const COLLECTION = "productionEntries";
 const MAX_BATCH_SIZE = 400;
 
-/** Validate that project, product, variable, and crew exist */
+/** Validate that project, product, variable, crew, and workType exist */
 async function validateFKs(
   projectId: string,
   productId: string,
   variableId: string,
-  crewId: string
+  crewId: string,
+  workTypeId?: string
 ): Promise<string | null> {
-  const [projectDoc, varDoc, crewDoc] = await Promise.all([
+  const checks: Promise<FirebaseFirestore.DocumentSnapshot>[] = [
     db.collection("projects").doc(projectId).get(),
     db
       .collection("projects")
@@ -30,10 +31,15 @@ async function validateFKs(
       .doc(variableId)
       .get(),
     db.collection("crews").doc(crewId).get(),
-  ]);
-  if (!projectDoc.exists) return "Proyecto no encontrado";
-  if (!varDoc.exists) return "Variable no encontrada";
-  if (!crewDoc.exists) return "Cuadrilla no encontrada";
+  ];
+  if (workTypeId) {
+    checks.push(db.collection("workTypes").doc(workTypeId).get());
+  }
+  const results = await Promise.all(checks);
+  if (!results[0]?.exists) return "Proyecto no encontrado";
+  if (!results[1]?.exists) return "Variable no encontrada";
+  if (!results[2]?.exists) return "Cuadrilla no encontrada";
+  if (workTypeId && !results[3]?.exists) return "Tipo de trabajo no encontrado";
   return null;
 }
 
@@ -47,12 +53,13 @@ export async function createProductionEntry(
   }
 
   try {
-    // FK validation
+    // FK validation (including workTypeId)
     const fkErr = await validateFKs(
       parsed.data.projectId,
       parsed.data.productId,
       parsed.data.variableId,
-      parsed.data.crewId
+      parsed.data.crewId,
+      parsed.data.workTypeId
     );
     if (fkErr) return { data: null, error: fkErr };
 
@@ -90,7 +97,7 @@ export async function bulkCreateProductionEntries(
       };
     }
 
-    // FK validation: check project, crew, and each variable exist
+    // FK validation: check project, crew, each variable, and workTypeIds exist
     const [projectDoc, crewDoc] = await Promise.all([
       db.collection("projects").doc(projectId).get(),
       db.collection("crews").doc(crewId).get(),
@@ -98,6 +105,7 @@ export async function bulkCreateProductionEntries(
     if (!projectDoc.exists) return { data: null, error: "Proyecto no encontrado" };
     if (!crewDoc.exists) return { data: null, error: "Cuadrilla no encontrada" };
 
+    // Validate variables exist
     const varChecks = await Promise.all(
       items.map((item) =>
         db
@@ -115,6 +123,19 @@ export async function bulkCreateProductionEntries(
       const item = items[i];
       if (check && !check.exists) {
         return { data: null, error: `Variable "${item?.variableId}" no encontrada` };
+      }
+    }
+
+    // Validate workTypeIds exist
+    const uniqueWtIds = [...new Set(items.map((it) => it.workTypeId))];
+    if (uniqueWtIds.length > 0) {
+      const wtChecks = await Promise.all(
+        uniqueWtIds.map((wtId) => db.collection("workTypes").doc(wtId).get())
+      );
+      for (let i = 0; i < wtChecks.length; i++) {
+        if (!wtChecks[i]?.exists) {
+          return { data: null, error: `Tipo de trabajo "${uniqueWtIds[i]}" no encontrado` };
+        }
       }
     }
 
@@ -187,6 +208,16 @@ export async function updateProductionEntry(
     const doc = await docRef.get();
     if (!doc.exists) {
       return { data: null, error: "Registro no encontrado" };
+    }
+
+    // FK validation for updated references
+    if (updates.crewId) {
+      const crewDoc = await db.collection("crews").doc(updates.crewId).get();
+      if (!crewDoc.exists) return { data: null, error: "Cuadrilla no encontrada" };
+    }
+    if (updates.workTypeId) {
+      const wtDoc = await db.collection("workTypes").doc(updates.workTypeId).get();
+      if (!wtDoc.exists) return { data: null, error: "Tipo de trabajo no encontrado" };
     }
 
     // If quantity reduced, check it won't cause negative stock

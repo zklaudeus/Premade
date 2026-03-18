@@ -17,7 +17,7 @@ export const updateProjectSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(100).optional(),
   code: z.string().min(1).max(20).optional(),
-  client: z.string().min(1).max(100).optional(),
+  client: z.string().max(100).optional(),
   status: z.enum(["active", "paused", "completed"]).optional(),
   totalHouses: z.number().int().positive().optional(),
   purchaseOrderQty: z.number().int().nonnegative().optional(),

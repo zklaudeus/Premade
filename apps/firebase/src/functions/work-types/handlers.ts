@@ -93,6 +93,26 @@ export async function deleteWorkType(
       };
     }
 
+    // Check for variables that reference this work type in their workTypeIds
+    const allProjects = await db.collection("projects").get();
+    for (const projectDoc of allProjects.docs) {
+      const productsSnap = await projectDoc.ref.collection("products").get();
+      for (const productDoc of productsSnap.docs) {
+        const varsSnap = await productDoc.ref
+          .collection("variables")
+          .where("workTypeIds", "array-contains", parsed.data.id)
+          .limit(1)
+          .get();
+        if (!varsSnap.empty) {
+          return {
+            data: null,
+            error:
+              "No se puede eliminar: hay componentes que usan este tipo de trabajo. Quita la referencia primero.",
+          };
+        }
+      }
+    }
+
     await docRef.delete();
     return { data: { success: true }, error: null };
   } catch (err) {

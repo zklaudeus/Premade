@@ -39,7 +39,6 @@ export const updateDispatchEntrySchema = z.object({
   quantity: z.number().positive("Debe ser mayor a 0").optional(),
   destination: z.string().optional(),
   guideNumber: z.string().optional(),
-  invoiced: z.boolean().optional(),
   notes: z.string().optional(),
 });
 
