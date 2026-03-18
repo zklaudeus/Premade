@@ -32,7 +32,6 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [client, setClient] = useState("");
-  const [totalHouses, setTotalHouses] = useState("");
   const [purchaseOrderQty, setPurchaseOrderQty] = useState("");
   const [purchaseOrderPrice, setPurchaseOrderPrice] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -46,7 +45,6 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
       setName(project.name);
       setCode(project.code);
       setClient(project.client);
-      setTotalHouses(project.totalHouses ? String(project.totalHouses) : "");
       setPurchaseOrderQty(project.purchaseOrderQty ? String(project.purchaseOrderQty) : "");
       setPurchaseOrderPrice(project.purchaseOrderPrice ? String(project.purchaseOrderPrice) : "");
       setStartDate(project.startDate);
@@ -55,7 +53,6 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
       setName("");
       setCode("");
       setClient("");
-      setTotalHouses("");
       setPurchaseOrderQty("");
       setPurchaseOrderPrice("");
       setStartDate("");
@@ -73,12 +70,6 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
       return;
     }
 
-    const houses = totalHouses ? Number.parseInt(totalHouses, 10) : undefined;
-    if (totalHouses && (Number.isNaN(houses) || (houses !== undefined && houses <= 0))) {
-      toast.error("Ingresa un número de casas válido");
-      setIsSubmitting(false);
-      return;
-    }
     const poQty = purchaseOrderQty ? Number.parseInt(purchaseOrderQty, 10) : undefined;
     if (purchaseOrderQty && (Number.isNaN(poQty) || (poQty !== undefined && poQty < 0))) {
       toast.error("Ingresa una cantidad de OC válida");
@@ -105,7 +96,6 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
         name: name.trim(),
         code: code.trim(),
         ...(client.trim() && { client: client.trim() }),
-        ...(houses && { totalHouses: houses }),
         ...(poQty !== undefined && { purchaseOrderQty: poQty }),
         ...(poPrice !== undefined && { purchaseOrderPrice: poPrice }),
         ...(startDate && { startDate }),
@@ -116,7 +106,6 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
         name: name.trim(),
         code: code.trim(),
         ...(client.trim() && { client: client.trim() }),
-        ...(houses && { totalHouses: houses }),
         ...(poQty !== undefined && { purchaseOrderQty: poQty }),
         ...(poPrice !== undefined && { purchaseOrderPrice: poPrice }),
         ...(startDate && { startDate }),
@@ -176,20 +165,6 @@ export function ProyectoDrawer({ open, onOpenChange, project }: ProyectoDrawerPr
                 placeholder="Ej: Constructora Norte"
                 value={client}
                 onChange={(e) => setClient(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">
-                Total de casas <span className="text-gray-400">(opcional)</span>
-              </Label>
-              <Input
-                variant="gris"
-                type="number"
-                placeholder="Ej: 50"
-                value={totalHouses}
-                onChange={(e) => setTotalHouses(e.target.value)}
-                min="1"
               />
             </div>
 

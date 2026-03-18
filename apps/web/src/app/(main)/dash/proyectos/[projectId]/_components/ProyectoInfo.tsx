@@ -1,6 +1,12 @@
 import { formatCLP } from "@/lib/format";
 import type { Project } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@premade/ui/components/tooltip";
 import { IconPencil } from "@tabler/icons-react";
 
 interface ProyectoInfoProps {
@@ -13,15 +19,22 @@ export function ProyectoInfo({ project, onEdit }: ProyectoInfoProps) {
     <>
       <div className="flex items-center gap-3">
         <h1 className="text-2xl font-bold tracking-tight">{project.name}</h1>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8 cursor-pointer"
-          onClick={onEdit}
-          aria-label="Editar proyecto"
-        >
-          <IconPencil className="size-4 text-gray-500" />
-        </Button>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 cursor-pointer"
+                onClick={onEdit}
+                aria-label="Editar proyecto"
+              >
+                <IconPencil className="size-4 text-gray-500" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Editar proyecto</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
       </div>
 
       <div className="grid grid-cols-2 gap-1.5 text-sm">
@@ -31,11 +44,6 @@ export function ProyectoInfo({ project, onEdit }: ProyectoInfoProps) {
         {project.client && (
           <span className="font-medium text-gray-500">
             Cliente: <span className="text-gray-900">{project.client}</span>
-          </span>
-        )}
-        {project.totalHouses > 0 && (
-          <span className="font-medium text-gray-500">
-            Tipologías: <span className="text-gray-900">{project.totalHouses}</span>
           </span>
         )}
         {project.purchaseOrderQty ? (

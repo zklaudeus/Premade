@@ -77,7 +77,6 @@ export default function ProyectosPage() {
           name: `${project.name} (copia)`,
           code: `${project.code}-copia`,
           client: project.client,
-          totalHouses: project.totalHouses,
           purchaseOrderQty: project.purchaseOrderQty,
           purchaseOrderPrice: project.purchaseOrderPrice,
           startDate: project.startDate,
@@ -154,7 +153,6 @@ export default function ProyectosPage() {
           return <Badge variant={s.variant}>{s.label}</Badge>;
         },
       },
-      { accessorKey: "totalHouses", header: "Casas" },
       {
         id: "actions",
         header: "",

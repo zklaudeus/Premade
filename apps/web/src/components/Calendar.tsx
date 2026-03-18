@@ -23,6 +23,12 @@ import {
   startOfWeek,
   subMonths,
 } from "date-fns";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@premade/ui/components/tooltip";
 import { es } from "date-fns/locale";
 
 import { useState } from "react";
@@ -115,6 +121,9 @@ export function Calendar({
           >
             Hoy
           </button>
+          <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
           <button
             type="button"
             onClick={onRegister}
@@ -122,6 +131,10 @@ export function Calendar({
           >
             <IconPlus className="size-4" strokeWidth={2.5} />
           </button>
+          </TooltipTrigger>
+            <TooltipContent>Registrar hoy</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
         </div>
       </div>
 

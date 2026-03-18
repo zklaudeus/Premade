@@ -31,7 +31,6 @@ export function CreateProjectDialog({
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [client, setClient] = useState("");
-  const [totalHouses, setTotalHouses] = useState("");
   const [purchaseOrderQty, setPurchaseOrderQty] = useState("");
   const [purchaseOrderPrice, setPurchaseOrderPrice] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -42,7 +41,6 @@ export function CreateProjectDialog({
       setName("");
       setCode("");
       setClient("");
-      setTotalHouses("");
       setPurchaseOrderQty("");
       setPurchaseOrderPrice("");
       setStartDate("");
@@ -60,12 +58,6 @@ export function CreateProjectDialog({
       return;
     }
 
-    const houses = totalHouses ? Number.parseInt(totalHouses, 10) : undefined;
-    if (totalHouses && (Number.isNaN(houses) || (houses !== undefined && houses <= 0))) {
-      toast.error("Ingresa un número de casas válido");
-      setIsSubmitting(false);
-      return;
-    }
     const poQty = purchaseOrderQty ? Number.parseInt(purchaseOrderQty, 10) : undefined;
     if (purchaseOrderQty && (Number.isNaN(poQty) || (poQty !== undefined && poQty < 0))) {
       toast.error("Ingresa una cantidad de OC válida");
@@ -88,7 +80,6 @@ export function CreateProjectDialog({
       name: name.trim(),
       code: code.trim(),
       client: client.trim(),
-      ...(houses && { totalHouses: houses }),
       ...(poQty !== undefined && { purchaseOrderQty: poQty }),
       ...(poPrice !== undefined && { purchaseOrderPrice: poPrice }),
       ...(startDate && { startDate }),
@@ -140,19 +131,6 @@ export function CreateProjectDialog({
                 value={client}
                 onChange={(e) => setClient(e.target.value)}
                 required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-gray-600">
-                Total de casas <span className="text-gray-400">(opcional)</span>
-              </Label>
-              <Input
-                variant="gris"
-                type="number"
-                min={1}
-                placeholder="Ej: 50"
-                value={totalHouses}
-                onChange={(e) => setTotalHouses(e.target.value)}
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
