@@ -623,7 +623,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId, onSaved
 
   return (
     <Drawer direction="right" open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="h-full w-full max-w-[36rem] ml-auto">
+      <DrawerContent className="h-full w-full max-w-[38rem] ml-auto">
         <DrawerHeader>
           <DrawerTitle className="text-lg font-semibold">
             {isEditing ? "Editar tipología" : "Crear tipología"}
@@ -720,7 +720,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId, onSaved
                 <button
                   type="button"
                   onClick={addComponent}
-                  className="mt-2 w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-300 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                  className="mt-2 w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-900 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <IconPlus className="size-4 text-gray-400" />
                   <span className="text-xs font-medium text-gray-400">Agregar componente</span>
@@ -743,7 +743,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId, onSaved
                   <button
                     type="button"
                     onClick={addMaterial}
-                    className="w-full py-8 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-300 transition-colors cursor-pointer flex flex-col items-center gap-2"
+                    className="w-full py-8 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-900 transition-colors cursor-pointer flex flex-col items-center gap-2"
                   >
                     <IconPlus className="size-5 text-gray-400" />
                     <span className="text-sm font-medium text-gray-400">
@@ -771,7 +771,7 @@ export function ProductoDrawer({ open, onOpenChange, product, projectId, onSaved
                 <button
                   type="button"
                   onClick={addMaterial}
-                  className="mt-2 w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-300 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                  className="mt-2 w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-900 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <IconPlus className="size-4 text-gray-400" />
                   <span className="text-xs font-medium text-gray-400">Agregar material</span>
