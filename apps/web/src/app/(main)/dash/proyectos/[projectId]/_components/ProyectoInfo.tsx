@@ -17,8 +17,8 @@ interface ProyectoInfoProps {
 export function ProyectoInfo({ project, onEdit }: ProyectoInfoProps) {
   return (
     <>
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">{project.name}</h1>
+      <div className="flex items-center gap-3 min-w-0">
+        <h1 className="text-xl font-bold tracking-tight w-44">{project.name}</h1>
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -37,7 +37,7 @@ export function ProyectoInfo({ project, onEdit }: ProyectoInfoProps) {
         </TooltipProvider>
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 text-sm">
+      <div className="flex flex-wrap gap-x-6 gap-y-1.5 text-sm">
         <span className="font-medium text-gray-500">
           Código: <span className="text-gray-900">{project.code}</span>
         </span>
