@@ -34,6 +34,7 @@ interface TipologiasProps {
   onDeleteProduct: (p: Product) => Promise<void>;
   onDuplicateProduct: (p: Product) => Promise<void>;
   onDrawerClose: () => void;
+  onUpdateProductVariables: (productId: string, variables: Variable[]) => void;
 }
 
 export function Tipologias({
@@ -47,6 +48,7 @@ export function Tipologias({
   onDeleteProduct,
   onDuplicateProduct,
   onDrawerClose,
+  onUpdateProductVariables,
 }: TipologiasProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -293,6 +295,7 @@ export function Tipologias({
         product={editingProduct}
         projectId={projectId}
         onSaved={onDrawerClose}
+        onUpdateProductVariables={onUpdateProductVariables}
       />
 
       <DeleteConfirmDialog

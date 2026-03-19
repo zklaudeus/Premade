@@ -130,6 +130,20 @@ export function useProjectDetailData(projectId: string) {
     setVariablesByProduct(new Map(entries));
   }, [projectId, isMockProject, products]);
 
+  // Optimistic update: instantly set variables for a product, then background-sync
+  const updateProductVariables = useCallback(
+    (productId: string, variables: Variable[]) => {
+      setVariablesByProduct((prev) => {
+        const next = new Map(prev);
+        next.set(productId, variables);
+        return next;
+      });
+      // Background re-fetch to sync with server (silent, no UI delay)
+      loadVariables();
+    },
+    [loadVariables],
+  );
+
   useEffect(() => {
     loadVariables();
   }, [loadVariables]);
@@ -328,6 +342,7 @@ export function useProjectDetailData(projectId: string) {
     productsLoading,
     isMockProject,
     loadVariables,
+    updateProductVariables,
 
     // Products & variables
     effectiveProducts,

@@ -410,6 +410,7 @@ interface ProductoDrawerProps {
   product: Product | null;
   projectId: string;
   onSaved?: () => void;
+  onUpdateProductVariables?: (productId: string, variables: Variable[]) => void;
 }
 
 export function ProductoDrawer({
@@ -418,6 +419,7 @@ export function ProductoDrawer({
   product,
   projectId,
   onSaved,
+  onUpdateProductVariables,
 }: ProductoDrawerProps) {
   const { createProduct, updateProduct } = useProductStore();
   const { variables: existingVariables, fetchVariables } = useVariableStore();
@@ -611,6 +613,14 @@ export function ProductoDrawer({
     const firstError = results.find((r) => r.error);
     if (firstError?.error) {
       toast.error(firstError.error);
+    }
+
+    // Optimistic update — push saved variables to parent immediately
+    if (onUpdateProductVariables) {
+      const savedVars = results
+        .filter((r) => r.data)
+        .map((r) => r.data as Variable);
+      onUpdateProductVariables(productId, savedVars);
     }
 
     setIsSubmitting(false);

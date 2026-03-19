@@ -155,6 +155,7 @@ export default function ProjectDetailPage() {
               onDeleteProduct={data.handleDeleteProduct}
               onDuplicateProduct={data.handleDuplicateProduct}
               onDrawerClose={data.loadVariables}
+              onUpdateProductVariables={data.updateProductVariables}
             />
           </div>
         </div>
