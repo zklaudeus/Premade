@@ -36,6 +36,7 @@ interface DayDetailDialogProps {
   projectMap: Map<string, string>;
   productMap: Map<string, string>;
   variableMap: Map<string, string>;
+  variableCodeMap: Map<string, string>;
   crewMap: Map<string, string>;
   workTypeMap: Map<string, string>;
   onAddEntry: () => void;
@@ -56,6 +57,7 @@ export function DayDetailDialog({
   projectMap,
   productMap,
   variableMap,
+  variableCodeMap,
   crewMap,
   workTypeMap,
   onAddEntry,
@@ -130,6 +132,7 @@ export function DayDetailDialog({
                   projectMap={projectMap}
                   productMap={productMap}
                   variableMap={variableMap}
+                  variableCodeMap={variableCodeMap}
                   crewMap={crewMap}
                   workTypeMap={workTypeMap}
                   onChanged={onEntriesChanged}
@@ -150,6 +153,7 @@ function EntryRow({
   projectMap,
   productMap,
   variableMap,
+  variableCodeMap,
   crewMap,
   workTypeMap,
   onChanged,
@@ -158,6 +162,7 @@ function EntryRow({
   projectMap: Map<string, string>;
   productMap: Map<string, string>;
   variableMap: Map<string, string>;
+  variableCodeMap: Map<string, string>;
   crewMap: Map<string, string>;
   workTypeMap: Map<string, string>;
   onChanged: () => void;
@@ -169,6 +174,7 @@ function EntryRow({
   const projectName = projectMap.get(entry.projectId) ?? "—";
   const productName = productMap.get(entry.productId) ?? "—";
   const variableName = variableMap.get(entry.variableId) ?? "—";
+  const variableCode = variableCodeMap.get(entry.variableId) ?? "";
   const crewName = isProd ? (crewMap.get((entry as ProductionEntry).crewId) ?? "—") : null;
 
   return (
@@ -184,7 +190,10 @@ function EntryRow({
         ) : (
           <IconTruckDelivery className="size-4 text-sky-500 shrink-0" strokeWidth={1.8} />
         )}
-        <span className="text-sm font-medium text-gray-600 truncate flex-1">{variableName}</span>
+        <span className="text-sm font-medium text-gray-600 truncate flex-1">
+          {variableName}
+          {variableCode && <span className="text-gray-400 ml-1">{variableCode}</span>}
+        </span>
         <span className="text-sm font-medium tabular-nums">{entry.quantity}</span>
       </button>
 
@@ -195,6 +204,7 @@ function EntryRow({
           projectName={projectName}
           productName={productName}
           variableName={variableName}
+          variableCode={variableCode}
           crewName={crewName}
           workTypeMap={workTypeMap}
           onChanged={onChanged}
@@ -212,6 +222,7 @@ function ExpandedDetail({
   projectName,
   productName,
   variableName,
+  variableCode,
   crewName,
   workTypeMap,
   onChanged,
@@ -221,6 +232,7 @@ function ExpandedDetail({
   projectName: string;
   productName: string;
   variableName: string;
+  variableCode: string;
   crewName: string | null;
   workTypeMap: Map<string, string>;
   onChanged: () => void;
@@ -299,7 +311,10 @@ function ExpandedDetail({
         </div>
         <div>
           <span className="font-medium text-gray-500">Componente</span>
-          <p className="font-medium text-gray-900 truncate">{variableName}</p>
+          <p className="font-medium text-gray-900 truncate">
+            {variableName}
+            {variableCode && <span className="text-gray-400 ml-1">{variableCode}</span>}
+          </p>
         </div>
         {crewName && (
           <div>

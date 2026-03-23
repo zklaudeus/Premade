@@ -97,8 +97,11 @@ export async function generateBillingReport(
       .collection("products")
       .get();
 
-    // Collect variable details (name, m2, workTypeIds)
-    const variableDetails = new Map<string, { name: string; m2: number; workTypeIds: string[] }>();
+    // Collect variable details (name, code, m2, workTypeIds)
+    const variableDetails = new Map<
+      string,
+      { name: string; code: string; m2: number; workTypeIds: string[] }
+    >();
     const varSnapPromises = productsSnap.docs.map((productDoc) =>
       productDoc.ref.collection("variables").get()
     );
@@ -108,6 +111,7 @@ export async function generateBillingReport(
         const v = varDoc.data();
         variableDetails.set(varDoc.id, {
           name: v.name,
+          code: v.code ?? "",
           m2: v.m2 ?? 0,
           workTypeIds: v.workTypeIds ?? [],
         });
@@ -126,6 +130,7 @@ export async function generateBillingReport(
     const items: Array<{
       variableId: string;
       variableName: string;
+      variableCode: string;
       quantity: number;
       m2: number;
       ratePerM2: number;
@@ -153,6 +158,7 @@ export async function generateBillingReport(
       items.push({
         variableId,
         variableName: details?.name ?? "Variable desconocida",
+        variableCode: details?.code ?? "",
         quantity: agg.quantity,
         m2,
         ratePerM2,
@@ -297,7 +303,10 @@ export async function generateMonthlyBillingReport(
     }
 
     // Load variable details for all projects
-    const variableDetails = new Map<string, { name: string; m2: number; workTypeIds: string[] }>();
+    const variableDetails = new Map<
+      string,
+      { name: string; code: string; m2: number; workTypeIds: string[] }
+    >();
     for (const pid of projectIds) {
       const productsSnap = await db.collection("projects").doc(pid).collection("products").get();
       const varSnapPromises = productsSnap.docs.map((pdoc) =>
@@ -309,6 +318,7 @@ export async function generateMonthlyBillingReport(
           const v = varDoc.data();
           variableDetails.set(varDoc.id, {
             name: v.name,
+            code: v.code ?? "",
             m2: v.m2 ?? 0,
             workTypeIds: v.workTypeIds ?? [],
           });
@@ -327,6 +337,7 @@ export async function generateMonthlyBillingReport(
     const items: Array<{
       variableId: string;
       variableName: string;
+      variableCode: string;
       projectId: string;
       projectName: string;
       quantity: number;
@@ -352,6 +363,7 @@ export async function generateMonthlyBillingReport(
       items.push({
         variableId: agg.variableId,
         variableName: details?.name ?? "Variable desconocida",
+        variableCode: details?.code ?? "",
         projectId: agg.projectId,
         projectName: projectNameMap.get(agg.projectId) ?? agg.projectId,
         quantity: agg.quantity,
@@ -539,7 +551,10 @@ export async function generateWorkerBillingReport(
     }
 
     // Load variable details for all projects
-    const variableDetails = new Map<string, { name: string; m2: number; workTypeIds: string[] }>();
+    const variableDetails = new Map<
+      string,
+      { name: string; code: string; m2: number; workTypeIds: string[] }
+    >();
     for (const pid of projectIds) {
       const productsSnap = await db.collection("projects").doc(pid).collection("products").get();
       const varSnapPromises = productsSnap.docs.map((pdoc) =>
@@ -551,6 +566,7 @@ export async function generateWorkerBillingReport(
           const v = varDoc.data();
           variableDetails.set(varDoc.id, {
             name: v.name,
+            code: v.code ?? "",
             m2: v.m2 ?? 0,
             workTypeIds: v.workTypeIds ?? [],
           });
@@ -569,6 +585,7 @@ export async function generateWorkerBillingReport(
     const items: Array<{
       variableId: string;
       variableName: string;
+      variableCode: string;
       projectId: string;
       projectName: string;
       quantity: number;
@@ -595,6 +612,7 @@ export async function generateWorkerBillingReport(
       items.push({
         variableId: agg.variableId,
         variableName: details?.name ?? "Variable desconocida",
+        variableCode: details?.code ?? "",
         projectId: agg.projectId,
         projectName: projectNameMap.get(agg.projectId) ?? agg.projectId,
         quantity: agg.quantity,

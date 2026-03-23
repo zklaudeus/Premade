@@ -32,6 +32,7 @@ export default function ProduccionPage() {
     crewMap,
     effectiveProductMap,
     effectiveVariableMap,
+    effectiveVariableCodeMap,
     workTypeMap,
     kpis,
     projectFilter,
@@ -114,11 +115,16 @@ export default function ProduccionPage() {
       {
         accessorKey: "variableId",
         header: "Componente",
-        cell: ({ row }) => (
-          <span className="text-gray-600">
-            {effectiveVariableMap[row.original.variableId] ?? "—"}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const name = effectiveVariableMap[row.original.variableId] ?? "—";
+          const code = effectiveVariableCodeMap[row.original.variableId];
+          return (
+            <span className="text-gray-600">
+              {name}
+              {code && <span className="text-gray-400 ml-1.5">{code}</span>}
+            </span>
+          );
+        },
       },
       {
         accessorKey: "workTypeId",
@@ -175,7 +181,15 @@ export default function ProduccionPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap, workTypeMap, openEditDrawer]
+    [
+      projectMap,
+      crewMap,
+      effectiveProductMap,
+      effectiveVariableMap,
+      effectiveVariableCodeMap,
+      workTypeMap,
+      openEditDrawer,
+    ]
   );
 
   // ─── Loading ──────────────────────────────────────────────

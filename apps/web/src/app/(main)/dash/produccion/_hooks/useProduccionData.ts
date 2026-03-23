@@ -44,8 +44,11 @@ export function useProduccionData() {
   }, [workTypes]);
 
   const entryProjectIds = useMemo(() => entries.map((e) => e.projectId), [entries]);
-  const { productMap: hookProductMap, variableMap: hookVariableMap } =
-    useProductVariableMaps(entryProjectIds);
+  const {
+    productMap: hookProductMap,
+    variableMap: hookVariableMap,
+    variableCodeMap: hookVariableCodeMap,
+  } = useProductVariableMaps(entryProjectIds);
 
   // ─── Effective data (merge mock) ──────────────────────────
   const effectiveEntries = useMemo(
@@ -90,6 +93,16 @@ export function useProduccionData() {
     }
     return base;
   }, [hookVariableMap, hasMock, mockData]);
+
+  const effectiveVariableCodeMap = useMemo(() => {
+    const base = { ...hookVariableCodeMap };
+    if (hasMock && mockData) {
+      for (const v of mockData.allVariables) {
+        if (v.code) base[v.id] = v.code;
+      }
+    }
+    return base;
+  }, [hookVariableCodeMap, hasMock, mockData]);
 
   // ─── Cascading filters ────────────────────────────────────
   function handleProjectFilterChange(value: string) {
@@ -253,6 +266,7 @@ export function useProduccionData() {
     crewMap,
     effectiveProductMap,
     effectiveVariableMap,
+    effectiveVariableCodeMap,
     workTypeMap,
     // KPIs
     kpis,

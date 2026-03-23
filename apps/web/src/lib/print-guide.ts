@@ -21,7 +21,7 @@ interface GuideData {
 export function buildGuideData(
   guideNumber: string,
   entries: DispatchEntry[],
-  variableMap: Record<string, { name: string; price: number }>,
+  variableMap: Record<string, { name: string; code?: string; price: number }>,
   productMap: Record<string, string>
 ): GuideData {
   const guideEntries = entries.filter((e) => e.guideNumber === guideNumber);

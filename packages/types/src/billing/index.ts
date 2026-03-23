@@ -23,6 +23,7 @@ export interface BillingEntry {
 export interface BillingItem {
   variableId: string;
   variableName: string;
+  variableCode?: string;
   /** Project this item belongs to (new monthly model) */
   projectId?: string;
   projectName?: string;

@@ -20,6 +20,7 @@ interface EditDispatchDialogProps {
   onClose: () => void;
   productMap: Record<string, string>;
   variableMap: Record<string, string>;
+  variableCodeMap: Record<string, string>;
   onSave: (
     id: string,
     updates: { quantity: number; destination: string; guideNumber: string }
@@ -32,6 +33,7 @@ export function EditDispatchDialog({
   onClose,
   productMap,
   variableMap,
+  variableCodeMap,
   onSave,
   onSuccess,
 }: EditDispatchDialogProps) {
@@ -68,6 +70,9 @@ export function EditDispatchDialog({
             <div className="bg-gris rounded-xl px-3 py-2">
               <p className="text-xs font-medium text-gray-500">
                 {productMap[entry.productId] ?? "—"} / {variableMap[entry.variableId] ?? "—"}
+                {variableCodeMap[entry.variableId] && (
+                  <span className="text-gray-400 ml-1">{variableCodeMap[entry.variableId]}</span>
+                )}
               </p>
               <p className="text-xs text-gray-400">{formatDateShort(entry.date)}</p>
             </div>

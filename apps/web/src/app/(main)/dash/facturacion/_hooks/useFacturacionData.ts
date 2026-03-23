@@ -25,9 +25,9 @@ export function useFacturacionData() {
 
   const [projectFilter, setProjectFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [variableMap, setVariableMap] = useState<Record<string, { name: string; price: number }>>(
-    {}
-  );
+  const [variableMap, setVariableMap] = useState<
+    Record<string, { name: string; code: string; price: number }>
+  >({});
   const [productNameMap, setProductNameMap] = useState<Record<string, string>>({});
 
   // ─── Initial fetch ────────────────────────────────────────
@@ -47,7 +47,7 @@ export function useFacturacionData() {
   // ─── Variable data for price resolution ───────────────────
   const loadVariableData = useCallback(async () => {
     const projectIds = [...new Set(dispatchEntries.map((e) => e.projectId))];
-    const vMap: Record<string, { name: string; price: number }> = {};
+    const vMap: Record<string, { name: string; code: string; price: number }> = {};
     const pMap: Record<string, string> = {};
     try {
       const productResults = await Promise.all(
@@ -71,7 +71,8 @@ export function useFacturacionData() {
         )
       );
       for (const vars of varResults) {
-        for (const v of vars) vMap[v.id] = { name: v.name, price: v.price ?? 0 };
+        for (const v of vars)
+          vMap[v.id] = { name: v.name, code: v.code ?? "", price: v.price ?? 0 };
       }
     } catch (err) {
       console.error("[facturacion] loadVariableData:", err);

@@ -70,8 +70,8 @@ describe("STATUS_CONFIG", () => {
 
     expect(config).toHaveProperty("unpaid");
     expect(config).toHaveProperty("paid");
-    expect(config.unpaid.label).toBe("Pendiente");
-    expect(config.paid.label).toBe("Pagado");
+    expect(config.unpaid!.label).toBe("Pendiente");
+    expect(config.paid!.label).toBe("Pagado");
   });
 
   it("does NOT include legacy statuses (approved, draft)", () => {

@@ -174,6 +174,7 @@ export function toFinancialItems(
 export function toStockItems(
   data: Array<{
     variableName: string;
+    variableCode?: string;
     produced: number;
     stock: number;
     required: number;
@@ -185,22 +186,23 @@ export function toStockItems(
   return data
     .map((s) => {
       const tip = `${s.projectName} — ${s.productName}`;
+      const label = s.variableCode ? `${s.variableName} ${s.variableCode}` : s.variableName;
       if (tab === "producido")
         return {
-          label: s.variableName,
+          label,
           value: s.produced,
           displayValue: s.produced.toLocaleString("es-CL"),
           tooltip: tip,
         };
       if (tab === "requerido")
         return {
-          label: s.variableName,
+          label,
           value: s.required,
           displayValue: s.required.toLocaleString("es-CL"),
           tooltip: tip,
         };
       return {
-        label: s.variableName,
+        label,
         value: Math.max(s.stock, 0),
         displayValue: s.stock.toLocaleString("es-CL"),
         tooltip: tip,

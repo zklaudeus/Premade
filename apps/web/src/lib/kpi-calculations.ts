@@ -52,6 +52,7 @@ export function calculateStock(
 ): Array<{
   variableId: string;
   variableName: string;
+  variableCode: string;
   unit: string;
   produced: number;
   dispatched: number;
@@ -78,6 +79,7 @@ export function calculateStock(
     return {
       variableId: v.id,
       variableName: v.name,
+      variableCode: v.code ?? "",
       unit: v.unit,
       produced,
       dispatched,

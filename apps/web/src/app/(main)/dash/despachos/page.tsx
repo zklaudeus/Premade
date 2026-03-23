@@ -35,6 +35,7 @@ export default function DespachosPage() {
     projectMap,
     effectiveProductMap,
     effectiveVariableMap,
+    effectiveVariableCodeMap,
     effectiveVariablePriceMap,
     kpis,
     guideFilter,
@@ -62,14 +63,18 @@ export default function DespachosPage() {
   const [selectedGuide, setSelectedGuide] = useState<string | null>(null);
   const [guideDrawerOpen, setGuideDrawerOpen] = useState(false);
 
-  // Build variable map with { name, price } for the guide drawer
+  // Build variable map with { name, code, price } for the guide drawer
   const guideVariableMap = useMemo(() => {
-    const m: Record<string, { name: string; price: number }> = {};
+    const m: Record<string, { name: string; code: string; price: number }> = {};
     for (const [id, name] of Object.entries(effectiveVariableMap)) {
-      m[id] = { name, price: effectiveVariablePriceMap[id] ?? 0 };
+      m[id] = {
+        name,
+        code: effectiveVariableCodeMap[id] ?? "",
+        price: effectiveVariablePriceMap[id] ?? 0,
+      };
     }
     return m;
-  }, [effectiveVariableMap, effectiveVariablePriceMap]);
+  }, [effectiveVariableMap, effectiveVariableCodeMap, effectiveVariablePriceMap]);
 
   // ─── Handlers ─────────────────────────────────────────────
   async function handleDeleteConfirm() {
@@ -108,11 +113,16 @@ export default function DespachosPage() {
       {
         accessorKey: "variableId",
         header: "Componente",
-        cell: ({ row }) => (
-          <span className="text-gray-600">
-            {effectiveVariableMap[row.original.variableId] ?? "—"}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const name = effectiveVariableMap[row.original.variableId] ?? "—";
+          const code = effectiveVariableCodeMap[row.original.variableId];
+          return (
+            <span className="text-gray-600">
+              {name}
+              {code && <span className="text-gray-400 ml-1.5">{code}</span>}
+            </span>
+          );
+        },
       },
       { accessorKey: "quantity", header: "Cantidad" },
       {
@@ -187,7 +197,7 @@ export default function DespachosPage() {
         enableSorting: false,
       },
     ],
-    [projectMap, effectiveProductMap, effectiveVariableMap]
+    [projectMap, effectiveProductMap, effectiveVariableMap, effectiveVariableCodeMap]
   );
 
   // ─── Loading ──────────────────────────────────────────────
@@ -296,6 +306,7 @@ export default function DespachosPage() {
         onClose={() => setEditEntry(null)}
         productMap={effectiveProductMap}
         variableMap={effectiveVariableMap}
+        variableCodeMap={effectiveVariableCodeMap}
         onSave={updateEntry}
         onSuccess={handleRefresh}
       />

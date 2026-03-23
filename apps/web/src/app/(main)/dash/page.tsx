@@ -21,6 +21,7 @@ export default function DashPage() {
     projectMap,
     productMap,
     variableMap,
+    variableCodeMap,
     workTypeMap,
     activityDates,
     dayActivityMap,
@@ -100,6 +101,7 @@ export default function DashPage() {
         projectMap={projectMap}
         productMap={productMap}
         variableMap={variableMap}
+        variableCodeMap={variableCodeMap}
         crewMap={crewMap}
         workTypeMap={workTypeMap}
         onAddEntry={() => {

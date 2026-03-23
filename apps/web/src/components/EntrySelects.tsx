@@ -4,11 +4,7 @@ import type { Crew, Product, Project } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@premade/ui/components/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@premade/ui/components/popover";
 import {
   Select,
   SelectContent,
@@ -197,7 +193,7 @@ function CrewSearchableSelect({
       setOpen(false);
       setSearch("");
     },
-    [onValueChange],
+    [onValueChange]
   );
 
   return (

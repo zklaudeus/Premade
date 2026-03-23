@@ -69,7 +69,7 @@ export function printBillingReport(data: BillingPrintData) {
     ],
     rows: g.items.map((item) => ({
       cells: [
-        item.variableName,
+        item.variableCode ? `${item.variableName} ${item.variableCode}` : item.variableName,
         String(item.quantity),
         item.m2 != null ? String(item.m2) : "—",
         item.ratePerM2 ? formatCLP(item.ratePerM2) : "—",

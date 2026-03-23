@@ -27,6 +27,7 @@ interface EditProductionDialogProps {
   onClose: () => void;
   productMap: Record<string, string>;
   variableMap: Record<string, string>;
+  variableCodeMap: Record<string, string>;
   workTypes: WorkType[];
   crews: Crew[];
   onSave: (
@@ -41,6 +42,7 @@ export function EditProductionDialog({
   onClose,
   productMap,
   variableMap,
+  variableCodeMap,
   workTypes,
   crews,
   onSave,
@@ -82,6 +84,9 @@ export function EditProductionDialog({
             <div className="bg-gris rounded-xl px-3 py-2">
               <p className="text-xs font-medium text-gray-500">
                 {productMap[entry.productId] ?? "—"} / {variableMap[entry.variableId] ?? "—"}
+                {variableCodeMap[entry.variableId] && (
+                  <span className="text-gray-400 ml-1">{variableCodeMap[entry.variableId]}</span>
+                )}
               </p>
               <p className="text-xs text-gray-400">{formatDateShort(entry.date)}</p>
             </div>

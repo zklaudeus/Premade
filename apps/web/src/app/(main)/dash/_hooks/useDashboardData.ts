@@ -184,6 +184,13 @@ export function useDashboardData() {
     for (const v of effectiveVariables) m.set(v.id, v.name);
     return m;
   }, [effectiveVariables]);
+  const variableCodeMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const v of effectiveVariables) {
+      if (v.code) m.set(v.id, v.code);
+    }
+    return m;
+  }, [effectiveVariables]);
 
   // ─── Calendar ─────────────────────────────────────────────
   const activityDates = useMemo(() => {
@@ -389,6 +396,7 @@ export function useDashboardData() {
     projectMap,
     productMap,
     variableMap,
+    variableCodeMap,
     workTypeMap,
     workTypeRateMap,
     varWorkTypeMapEffective,

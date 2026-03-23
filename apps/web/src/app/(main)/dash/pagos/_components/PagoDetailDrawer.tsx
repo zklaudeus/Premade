@@ -136,7 +136,12 @@ export function PagoDetailDrawer({
                         key={`${item.variableId}-${idx}`}
                         className="bg-white hover:bg-gray-100/50 transition-colors"
                       >
-                        <TableCell className="font-medium">{item.variableName}</TableCell>
+                        <TableCell className="font-medium">
+                          {item.variableName}
+                          {item.variableCode && (
+                            <span className="text-gray-400 ml-1.5">{item.variableCode}</span>
+                          )}
+                        </TableCell>
                         <TableCell className="font-medium text-gray-600">{item.quantity}</TableCell>
                         <TableCell className="font-medium text-gray-600">
                           {item.m2 ?? "—"}

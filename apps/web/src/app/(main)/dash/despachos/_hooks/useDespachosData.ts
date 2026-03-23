@@ -40,6 +40,7 @@ export function useDespachosData() {
   const {
     productMap: hookProductMap,
     variableMap: hookVariableMap,
+    variableCodeMap: hookVariableCodeMap,
     variablePriceMap: hookVariablePriceMap,
   } = useProductVariableMaps(entryProjectIds);
 
@@ -75,6 +76,16 @@ export function useDespachosData() {
     }
     return base;
   }, [hookVariableMap, hasMock, mockData]);
+
+  const effectiveVariableCodeMap = useMemo(() => {
+    const base = { ...hookVariableCodeMap };
+    if (hasMock && mockData) {
+      for (const v of mockData.allVariables) {
+        if (v.code) base[v.id] = v.code;
+      }
+    }
+    return base;
+  }, [hookVariableCodeMap, hasMock, mockData]);
 
   const effectiveVariablePriceMap = useMemo(() => {
     const base = { ...hookVariablePriceMap };
@@ -188,6 +199,7 @@ export function useDespachosData() {
     projectMap,
     effectiveProductMap,
     effectiveVariableMap,
+    effectiveVariableCodeMap,
     effectiveVariablePriceMap,
     kpis,
     guideFilter,

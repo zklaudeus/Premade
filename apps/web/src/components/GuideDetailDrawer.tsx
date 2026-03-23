@@ -27,13 +27,14 @@ interface GuideDetailDrawerProps {
   onOpenChange: (open: boolean) => void;
   guideNumber: string | null;
   entries: DispatchEntry[];
-  variableMap: Record<string, { name: string; price: number }>;
+  variableMap: Record<string, { name: string; code: string; price: number }>;
   productMap: Record<string, string>;
 }
 
 interface GroupedRow {
   variableId: string;
   variableName: string;
+  variableCode: string;
   quantity: number;
   price: number;
   subtotal: number;
@@ -83,6 +84,7 @@ export function GuideDetailDrawer({
         rows.push({
           variableId,
           variableName: variableMap[variableId]?.name ?? variableId,
+          variableCode: variableMap[variableId]?.code ?? "",
           quantity: qty,
           price,
           subtotal,
@@ -155,7 +157,12 @@ export function GuideDetailDrawer({
                 <TableBody>
                   {group.rows.map((row) => (
                     <TableRow key={row.variableId} className="hover:bg-gray-100/50">
-                      <TableCell className="text-sm font-medium">{row.variableName}</TableCell>
+                      <TableCell className="text-sm font-medium">
+                        {row.variableName}
+                        {row.variableCode && (
+                          <span className="text-gray-400 ml-1.5">{row.variableCode}</span>
+                        )}
+                      </TableCell>
                       <TableCell className="text-sm font-medium text-right">
                         {row.quantity}
                       </TableCell>
