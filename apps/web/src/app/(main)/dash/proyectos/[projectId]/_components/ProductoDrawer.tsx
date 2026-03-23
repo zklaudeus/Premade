@@ -617,9 +617,7 @@ export function ProductoDrawer({
 
     // Optimistic update — push saved variables to parent immediately
     if (onUpdateProductVariables) {
-      const savedVars = results
-        .filter((r) => r.data)
-        .map((r) => r.data as Variable);
+      const savedVars = results.filter((r) => r.data).map((r) => r.data as Variable);
       onUpdateProductVariables(productId, savedVars);
     }
 

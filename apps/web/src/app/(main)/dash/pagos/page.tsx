@@ -56,6 +56,11 @@ const MONTH_OPTIONS = [
 const CURRENT_YEAR = String(new Date().getFullYear());
 const CURRENT_MONTH_NUM = String(new Date().getMonth() + 1).padStart(2, "0");
 
+const YEAR_OPTIONS = Array.from({ length: 3 }, (_, i) => {
+  const y = String(Number(CURRENT_YEAR) - i);
+  return { value: y, label: y };
+});
+
 export default function PagosPage() {
   const {
     loading,
@@ -76,7 +81,6 @@ export default function PagosPage() {
     generateWorkerReport,
     updateStatus,
     deleteEntry,
-    refreshEntries,
   } = usePagosData();
 
   // ─── UI state ─────────────────────────────────────────────
@@ -84,6 +88,7 @@ export default function PagosPage() {
   const [genCrewId, setGenCrewId] = useState("");
   const [genWorkerId, setGenWorkerId] = useState("");
   const [genMonth, setGenMonth] = useState(CURRENT_MONTH_NUM);
+  const [genYear, setGenYear] = useState(CURRENT_YEAR);
 
   const [selectedEntry, setSelectedEntry] = useState<BillingEntry | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
@@ -96,7 +101,7 @@ export default function PagosPage() {
   // ─── Handlers ─────────────────────────────────────────────
   async function handleGenerate() {
     if (!genMonth) return;
-    const monthValue = `${CURRENT_YEAR}-${genMonth}`;
+    const monthValue = `${genYear}-${genMonth}`;
 
     let success = false;
     if (reportType === "worker") {
@@ -110,7 +115,6 @@ export default function PagosPage() {
     }
 
     if (success) {
-      refreshEntries();
       setGenMonth(CURRENT_MONTH_NUM);
     }
   }
@@ -259,7 +263,7 @@ export default function PagosPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold tracking-tight">Pagos</h1>
+        <h1 className="text-2xl font-medium tracking-tight">Pagos</h1>
       </div>
 
       {/* Generate Report Card */}
@@ -287,7 +291,7 @@ export default function PagosPage() {
             </Button>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {reportType === "crew" ? (
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
@@ -333,6 +337,21 @@ export default function PagosPage() {
                   {MONTH_OPTIONS.map((m) => (
                     <SelectItem key={m.value} value={m.value}>
                       {m.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-gray-600">Año</Label>
+              <Select value={genYear} onValueChange={setGenYear}>
+                <SelectTrigger variant="gris">
+                  <SelectValue placeholder="Seleccionar año" />
+                </SelectTrigger>
+                <SelectContent>
+                  {YEAR_OPTIONS.map((y) => (
+                    <SelectItem key={y.value} value={y.value}>
+                      {y.label}
                     </SelectItem>
                   ))}
                 </SelectContent>

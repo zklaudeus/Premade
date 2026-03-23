@@ -79,13 +79,6 @@ export function usePagosData() {
     [effectiveEntries]
   );
 
-  // ─── Refresh helper ───────────────────────────────────────
-  function refreshEntries() {
-    const filters: Record<string, string> = {};
-    if (crewFilter !== "all") filters.crewId = crewFilter;
-    fetchEntries(filters);
-  }
-
   return {
     loading,
     entries,
@@ -105,6 +98,5 @@ export function usePagosData() {
     generateWorkerReport,
     updateStatus,
     deleteEntry,
-    refreshEntries,
   };
 }

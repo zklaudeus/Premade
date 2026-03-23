@@ -141,7 +141,7 @@ export function useProjectDetailData(projectId: string) {
       // Background re-fetch to sync with server (silent, no UI delay)
       loadVariables();
     },
-    [loadVariables],
+    [loadVariables]
   );
 
   useEffect(() => {

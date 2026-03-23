@@ -138,7 +138,7 @@ export const useBillingStore = create<BillingStore>()(
           return false;
         }
         const statusLabels: Record<string, string> = {
-          approved: "Aprobado",
+          unpaid: "Marcado como pendiente",
           paid: "Marcado como pagado",
         };
         toast.success(statusLabels[status] ?? "Estado actualizado");
