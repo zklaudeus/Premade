@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  ComponentSearch,
+  filterByNameOrCode,
+  sortByNameThenCode,
+} from "@/components/ComponentSearch";
 import { CrewSelect, ProductSelect, ProjectSelect } from "@/components/EntrySelects";
 import { useCrewStore } from "@/stores/crew-store";
 import { useProductStore } from "@/stores/product-store";
@@ -86,6 +91,7 @@ export function ProductionDrawer({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [newCrewName, setNewCrewName] = useState("");
   const [creatingCrew, setCreatingCrew] = useState(false);
+  const [componentSearch, setComponentSearch] = useState("");
 
   // ─── Derived ──────────────────────────────────────────────
   const activeProjects = useMemo(() => projects.filter((p) => p.status === "active"), [projects]);
@@ -114,6 +120,7 @@ export function ProductionDrawer({
       setExistingEntries(new Map());
       setNewCrewName("");
       setCreatingCrew(false);
+      setComponentSearch("");
       return;
     }
     if (editEntry) {
@@ -146,6 +153,7 @@ export function ProductionDrawer({
       fetchProducts(projectId);
       setProductId("");
       setSections([]);
+      setComponentSearch("");
     }
   }, [projectId, isEditMode, fetchProducts]);
 
@@ -157,6 +165,7 @@ export function ProductionDrawer({
       prevProductId.current = productId;
       fetchVariables(projectId, productId);
       setSections([]);
+      setComponentSearch("");
     }
   }, [projectId, productId, isEditMode, fetchVariables]);
 
@@ -198,6 +207,12 @@ export function ProductionDrawer({
 
     setSections(newSections);
   }, [variables, productId, workTypeMap, isEditMode, editEntry, entries]);
+
+  // ─── Memoized filtered & sorted sections ─────────────
+  const filteredSections = useMemo(
+    () => sortByNameThenCode(filterByNameOrCode(sections, componentSearch)),
+    [sections, componentSearch]
+  );
 
   // ─── Helpers ──────────────────────────────────────────────
   function updateWorkTypeQuantity(variableId: string, workTypeId: string, value: string) {
@@ -412,7 +427,8 @@ export function ProductionDrawer({
             {/* Grouped sections: variable → work types */}
             {productId && crewId && sections.length > 0 && (
               <div className="space-y-2 pt-2">
-                {sections.map((section) => {
+                <ComponentSearch value={componentSearch} onChange={setComponentSearch} />
+                {filteredSections.map((section) => {
                   const isCollapsed = collapsedVars.has(section.variableId);
                   const filledCount = section.workTypes.filter(
                     (wt) => (Number.parseInt(wt.quantity, 10) || 0) > 0
@@ -480,6 +496,11 @@ export function ProductionDrawer({
                     </div>
                   );
                 })}
+                {filteredSections.length === 0 && sections.length > 0 && (
+                  <p className="text-sm text-gray-400 text-center py-4">
+                    Sin resultados para "{componentSearch}"
+                  </p>
+                )}
               </div>
             )}
 

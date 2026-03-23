@@ -25,6 +25,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AnimatedDialog } from "./AnimatedDialog";
+import { ComponentSearch, filterByNameOrCode, sortByNameThenCode } from "./ComponentSearch";
 import { CrewSelect, ProductSelect, ProjectSelect } from "./EntrySelects";
 
 type EntryType = "produccion" | "despacho";
@@ -102,6 +103,7 @@ export function EntryWizardDialog({
   const [stockMap, setStockMap] = useState<Map<string, number>>(new Map());
   const [newCrewName, setNewCrewName] = useState("");
   const [creatingCrew, setCreatingCrew] = useState(false);
+  const [componentSearch, setComponentSearch] = useState("");
 
   const dateStr = defaultDate
     ? format(defaultDate, "yyyy-MM-dd")
@@ -134,6 +136,7 @@ export function EntryWizardDialog({
       setCollapsedVars(new Set());
       setGuideNumber("");
       setStockMap(new Map());
+      setComponentSearch("");
     }
   }, [open, defaultEntryType]);
 
@@ -151,6 +154,7 @@ export function EntryWizardDialog({
       fetchProducts(projectId);
       setProductId("");
       setRows([]);
+      setComponentSearch("");
     }
   }, [projectId, fetchProducts]);
 
@@ -207,6 +211,34 @@ export function EntryWizardDialog({
       );
     }
   }, [variables, productId, workTypeMap]);
+
+  // ─── Memoized filtered & sorted lists ─────────────────
+  const filteredSections = useMemo(
+    () => sortByNameThenCode(filterByNameOrCode(sections, componentSearch)),
+    [sections, componentSearch]
+  );
+
+  const filteredComponents = useMemo(
+    () =>
+      sortByNameThenCode(
+        filterByNameOrCode(
+          rows.filter((r) => r.kind === "component"),
+          componentSearch
+        )
+      ),
+    [rows, componentSearch]
+  );
+
+  const filteredMaterials = useMemo(
+    () =>
+      sortByNameThenCode(
+        filterByNameOrCode(
+          rows.filter((r) => r.kind === "material"),
+          componentSearch
+        )
+      ),
+    [rows, componentSearch]
+  );
 
   function updateQuantity(variableId: string, value: string) {
     setRows((prev) =>
@@ -557,7 +589,7 @@ export function EntryWizardDialog({
                             {housesParsed === 1 ? "tipología" : "tipologías"})
                           </p>
                           <div className="bg-gris rounded-xl p-3 space-y-1.5">
-                            {completePreview
+                            {sortByNameThenCode(completePreview)
                               .filter((i) => i.kind === "component")
                               .map((item) => {
                                 const stock = stockMap.get(item.variableId) ?? 0;
@@ -592,7 +624,7 @@ export function EntryWizardDialog({
                             Materiales a despachar
                           </p>
                           <div className="bg-gris rounded-xl p-3 space-y-1.5">
-                            {completePreview
+                            {sortByNameThenCode(completePreview)
                               .filter((i) => i.kind === "material")
                               .map((item) => {
                                 const stock = stockMap.get(item.variableId) ?? 0;
@@ -634,90 +666,102 @@ export function EntryWizardDialog({
 
               {/* Production mode — accordion sections per variable with work type rows */}
               {entryType === "produccion" && (
-                <div className="max-h-[24rem] overflow-y-auto hide-scrollbar px-1 space-y-2">
-                  {sections.map((section) => {
-                    const isCollapsed = collapsedVars.has(section.variableId);
-                    const filledCount = section.workTypes.filter(
-                      (wt) => Number.parseInt(wt.quantity, 10) > 0
-                    ).length;
-                    return (
-                      <div key={section.variableId} className="rounded-xl border border-gray-200">
-                        <button
-                          type="button"
-                          onClick={() => toggleCollapse(section.variableId)}
-                          className="flex items-center gap-2 w-full px-3 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer rounded-xl"
-                        >
-                          <IconChevronDown
-                            className={`size-4 text-gray-400 transition-transform ${isCollapsed ? "-rotate-90" : ""}`}
-                          />
-                          <div className="flex flex-col items-start min-w-0 flex-1">
-                            <span className="text-sm font-medium text-gray-800 truncate">
-                              {section.variableName}
-                            </span>
-                            <span className="text-xs font-medium text-gray-400">
-                              {section.variableCode}
-                            </span>
-                          </div>
-                          {filledCount > 0 && (
-                            <span className="text-xs font-medium text-gray-500 bg-gris rounded-full px-2 py-0.5">
-                              {filledCount}/{section.workTypes.length}
-                            </span>
-                          )}
-                        </button>
-                        {!isCollapsed && section.workTypes.length > 0 && (
-                          <div className="px-3 pb-3 space-y-1.5">
-                            {section.workTypes.map((wt) => (
-                              <div key={wt.workTypeId} className="flex items-center gap-3 pl-6">
-                                <span className="text-sm font-medium text-gray-600 flex-1 truncate">
-                                  {wt.workTypeName}
-                                </span>
-                                <Input
-                                  variant="gris"
-                                  type="number"
-                                  step={1}
-                                  min={0}
-                                  placeholder="0"
-                                  value={wt.quantity}
-                                  onChange={(e) =>
-                                    updateWorkTypeQuantity(
-                                      section.variableId,
-                                      wt.workTypeId,
-                                      e.target.value
-                                    )
-                                  }
-                                  onWheel={(e) => e.currentTarget.blur()}
-                                  className="w-20 text-center shrink-0"
-                                />
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        {!isCollapsed && section.workTypes.length === 0 && (
-                          <p className="px-3 pb-3 pl-9 text-xs text-gray-400">
-                            Sin tipos de trabajo asignados
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-                  {sections.length === 0 && (
-                    <p className="text-sm text-gray-400 text-center py-4">
-                      No hay componentes configurados para esta tipología
-                    </p>
+                <div className="space-y-3">
+                  {sections.length > 0 && (
+                    <ComponentSearch value={componentSearch} onChange={setComponentSearch} />
                   )}
+                  <div className="max-h-96 overflow-y-auto hide-scrollbar px-1 space-y-2">
+                    {filteredSections.map((section) => {
+                      const isCollapsed = collapsedVars.has(section.variableId);
+                      const filledCount = section.workTypes.filter(
+                        (wt) => Number.parseInt(wt.quantity, 10) > 0
+                      ).length;
+                      return (
+                        <div key={section.variableId} className="rounded-xl border border-gray-200">
+                          <button
+                            type="button"
+                            onClick={() => toggleCollapse(section.variableId)}
+                            className="flex items-center gap-2 w-full px-3 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer rounded-xl"
+                          >
+                            <IconChevronDown
+                              className={`size-4 text-gray-400 transition-transform ${isCollapsed ? "-rotate-90" : ""}`}
+                            />
+                            <div className="flex flex-col items-start min-w-0 flex-1">
+                              <span className="text-sm font-medium text-gray-800 truncate">
+                                {section.variableName}
+                              </span>
+                              <span className="text-xs font-medium text-gray-400">
+                                {section.variableCode}
+                              </span>
+                            </div>
+                            {filledCount > 0 && (
+                              <span className="text-xs font-medium text-gray-500 bg-gris rounded-full px-2 py-0.5">
+                                {filledCount}/{section.workTypes.length}
+                              </span>
+                            )}
+                          </button>
+                          {!isCollapsed && section.workTypes.length > 0 && (
+                            <div className="px-3 pb-3 space-y-1.5">
+                              {section.workTypes.map((wt) => (
+                                <div key={wt.workTypeId} className="flex items-center gap-3 pl-6">
+                                  <span className="text-sm font-medium text-gray-600 flex-1 truncate">
+                                    {wt.workTypeName}
+                                  </span>
+                                  <Input
+                                    variant="gris"
+                                    type="number"
+                                    step={1}
+                                    min={0}
+                                    placeholder="0"
+                                    value={wt.quantity}
+                                    onChange={(e) =>
+                                      updateWorkTypeQuantity(
+                                        section.variableId,
+                                        wt.workTypeId,
+                                        e.target.value
+                                      )
+                                    }
+                                    onWheel={(e) => e.currentTarget.blur()}
+                                    className="w-20 text-center shrink-0"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {!isCollapsed && section.workTypes.length === 0 && (
+                            <p className="px-3 pb-3 pl-9 text-xs text-gray-400">
+                              Sin tipos de trabajo asignados
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {sections.length === 0 && (
+                      <p className="text-sm text-gray-400 text-center py-4">
+                        No hay componentes configurados para esta tipología
+                      </p>
+                    )}
+                    {sections.length > 0 && filteredSections.length === 0 && (
+                      <p className="text-sm text-gray-400 text-center py-4">
+                        Sin resultados para "{componentSearch}"
+                      </p>
+                    )}
+                  </div>
                 </div>
               )}
 
               {/* Dispatch panels mode — editable rows grouped by kind */}
               {dispatchMode === "panels" && (
-                <div className="max-h-[24rem] overflow-y-auto hide-scrollbar px-1 space-y-1">
-                  {rows.some((r) => r.kind === "component") && (
-                    <div>
-                      <p className="text-xs font-medium text-gray-500 mb-1">Componentes</p>
-                      <div className="divide-y divide-gray-100">
-                        {rows
-                          .filter((r) => r.kind === "component")
-                          .map((row) => {
+                <div className="space-y-3">
+                  {rows.length > 0 && (
+                    <ComponentSearch value={componentSearch} onChange={setComponentSearch} />
+                  )}
+                  <div className="max-h-96 overflow-y-auto hide-scrollbar px-1 space-y-1">
+                    {filteredComponents.length > 0 && (
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 mb-1">Componentes</p>
+                        <div className="divide-y divide-gray-100">
+                          {filteredComponents.map((row) => {
                             const stock =
                               entryType === "despacho" ? (stockMap.get(row.variableId) ?? 0) : null;
                             const qty = Number.parseInt(row.quantity, 10) || 0;
@@ -753,20 +797,17 @@ export function EntryWizardDialog({
                               </div>
                             );
                           })}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                  {rows.some((r) => r.kind === "component") &&
-                    rows.some((r) => r.kind === "material") && (
+                    )}
+                    {filteredComponents.length > 0 && filteredMaterials.length > 0 && (
                       <div className="border-t border-gray-200 my-2" />
                     )}
-                  {rows.some((r) => r.kind === "material") && (
-                    <div>
-                      <p className="text-xs font-medium text-gray-500 mb-1">Materiales</p>
-                      <div className="divide-y divide-gray-100">
-                        {rows
-                          .filter((r) => r.kind === "material")
-                          .map((row) => {
+                    {filteredMaterials.length > 0 && (
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 mb-1">Materiales</p>
+                        <div className="divide-y divide-gray-100">
+                          {filteredMaterials.map((row) => {
                             const stock =
                               entryType === "despacho" ? (stockMap.get(row.variableId) ?? 0) : null;
                             const qty = Number.parseInt(row.quantity, 10) || 0;
@@ -802,14 +843,22 @@ export function EntryWizardDialog({
                               </div>
                             );
                           })}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                  {rows.length === 0 && (
-                    <p className="text-sm text-gray-400 text-center py-4">
-                      No hay componentes ni materiales configurados para esta tipología
-                    </p>
-                  )}
+                    )}
+                    {rows.length === 0 && (
+                      <p className="text-sm text-gray-400 text-center py-4">
+                        No hay componentes ni materiales configurados para esta tipología
+                      </p>
+                    )}
+                    {rows.length > 0 &&
+                      filteredComponents.length === 0 &&
+                      filteredMaterials.length === 0 && (
+                        <p className="text-sm text-gray-400 text-center py-4">
+                          Sin resultados para "{componentSearch}"
+                        </p>
+                      )}
+                  </div>
                 </div>
               )}
 
