@@ -65,11 +65,11 @@ export function Tipologias({
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
 
-  // Calculate how many complete tipologías have been fabricated per product
+  // Calculate how many complete tipologías have been fabricated per product (only components, not materials)
   const fabricatedByProduct = useMemo(() => {
     const result = new Map<string, number>();
     for (const product of products) {
-      const pVars = varsByProduct.get(product.id) ?? [];
+      const pVars = (varsByProduct.get(product.id) ?? []).filter((v) => v.kind !== "material");
       if (pVars.length === 0) {
         result.set(product.id, 0);
         continue;

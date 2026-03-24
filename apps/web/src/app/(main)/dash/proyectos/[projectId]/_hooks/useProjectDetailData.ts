@@ -338,9 +338,10 @@ export function useProjectDetailData(projectId: string) {
     for (const e of effectiveProdEntries)
       prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
     return filteredProducts.map((product) => {
-      // Use effectiveVarsByProduct which has ALL variables for this product
-      // (not just ones with production entries)
-      const varsForProduct = effectiveVarsByProduct.get(product.id) ?? [];
+      // Use effectiveVarsByProduct but only count components (not materials)
+      const varsForProduct = (effectiveVarsByProduct.get(product.id) ?? []).filter(
+        (v) => v.kind !== "material"
+      );
       if (varsForProduct.length === 0)
         return {
           productName: product.name,

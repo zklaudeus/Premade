@@ -336,7 +336,7 @@ export function useDashboardData() {
       const projName = projectMap.get(projectId) ?? projectId;
       for (const product of products) {
         const pVars = effectiveVariables.filter(
-          (v) => v.projectId === projectId && v.productId === product.id
+          (v) => v.projectId === projectId && v.productId === product.id && v.kind !== "material"
         );
         if (pVars.length === 0) continue;
         let minCasas = Number.POSITIVE_INFINITY;
