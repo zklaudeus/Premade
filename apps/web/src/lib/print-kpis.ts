@@ -29,7 +29,14 @@ export interface KpiPrintData {
     invoiced: number;
     totalDispValue: number;
   }>;
-  typologyRanking: Array<{ name: string; pct: number; stock: number; stockValue: number }>;
+  typologyRanking: Array<{
+    name: string;
+    pct: number;
+    stock: number;
+    stockValue: number;
+    fabricated: number;
+    objective: number;
+  }>;
   crewRanking: Array<{ label: string; qty: number; m2: number }>;
   financialRanking: Array<{ label: string; invoiced: number; uninvoiced: number }>;
   workTypeRanking: Array<{ label: string; qty: number; m2: number }>;
@@ -166,12 +173,19 @@ export function printKpiReport(data: KpiPrintData) {
             "Avance de cada tipología (tipo de vivienda o estructura). Stock indica unidades completas en bodega; valor stock es su precio estimado.",
           columns: [
             { header: "Tipología" },
+            { header: "Fabricadas", align: "right" },
             { header: "Avance", align: "right" },
             { header: "Stock", align: "right" },
             { header: "Valor stock", align: "right" },
           ],
           rows: topTypologies.map((t) => ({
-            cells: [t.name, `${t.pct}%`, fmtNum(t.stock), formatCLP(t.stockValue)],
+            cells: [
+              t.name,
+              `${fmtNum(t.fabricated)} / ${fmtNum(t.objective)}`,
+              `${t.pct}%`,
+              fmtNum(t.stock),
+              formatCLP(t.stockValue),
+            ],
           })),
         }
       : null;

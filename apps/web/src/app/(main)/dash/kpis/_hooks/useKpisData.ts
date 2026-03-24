@@ -114,8 +114,8 @@ export function toTypologyItems(
     stock: number;
     stockValue: number;
     projectName: string;
-    totalProdQty: number;
-    totalReq: number;
+    fabricated: number;
+    objective: number;
   }>,
   tab: string
 ): RankingItem[] {
@@ -130,10 +130,10 @@ export function toTypologyItems(
       if (tab === "cantidad")
         return {
           label,
-          value: t.totalProdQty,
-          displayValue: `${t.totalProdQty.toLocaleString("es-CL")} / ${t.totalReq.toLocaleString("es-CL")}`,
-          barMax: t.totalReq || 1,
-          tooltip: `${t.projectName} — ${t.pct}% avance`,
+          value: t.fabricated,
+          displayValue: `${t.fabricated} / ${t.objective}`,
+          barMax: t.objective || 1,
+          tooltip: `${t.projectName} — ${t.fabricated} tip. fabricadas de ${t.objective}`,
         };
       if (tab === "stock")
         return {
@@ -788,6 +788,7 @@ export function useKpisData() {
 
     return filteredProductsList.map((product) => {
       const pVars = filteredVars.filter((v) => v.productId === product.id);
+      const componentVars = pVars.filter((v) => v.kind !== "material");
       let totalReq = 0;
       let totalProdQty = 0;
       // Compute avance
@@ -815,14 +816,28 @@ export function useKpisData() {
         stkQty = minStock === Number.POSITIVE_INFINITY ? 0 : Math.max(minStock, 0);
         stkVal = stkQty * unitValue;
       }
+      // Fabricated = min(floor(produced / requiredPerUnit)) across NON-material components
+      let fabricated = 0;
+      if (componentVars.length > 0) {
+        let minFab = Number.POSITIVE_INFINITY;
+        for (const v of componentVars) {
+          const produced = prodByVar.get(v.id) ?? 0;
+          if (v.requiredPerUnit > 0) {
+            minFab = Math.min(minFab, Math.floor(produced / v.requiredPerUnit));
+          }
+        }
+        fabricated = minFab === Number.POSITIVE_INFINITY ? 0 : Math.max(minFab, 0);
+      }
       return {
         name: product.name,
         pct: totalReq > 0 ? Math.round((totalProdQty / totalReq) * 100) : 0,
         stock: stkQty,
         stockValue: Math.round(stkVal),
         projectName: productProjectNameMap.get(product.id) ?? "—",
-        totalProdQty,
+        fabricated: Math.min(fabricated, product.quantity),
+        objective: product.quantity,
         totalReq,
+        totalProdQty,
       };
     });
   }, [
