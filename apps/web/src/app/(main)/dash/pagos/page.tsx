@@ -2,6 +2,7 @@
 
 import { DataTable } from "@/components/DataTable";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
+import { CrewSelect, WorkerSelect } from "@/components/EntrySelects";
 import type { FilterDef } from "@/components/FilterDropdown";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { formatCLP } from "@/lib/format";
@@ -107,6 +108,11 @@ export default function PagosPage() {
     updateStatus,
     deleteEntry,
   } = usePagosData();
+
+  const activeWorkers = useMemo(
+    () => workers.filter((w) => w.status === "active"),
+    [workers],
+  );
 
   // ─── UI state ─────────────────────────────────────────────
   const [reportType, setReportType] = useState<"crew" | "worker">("crew");
@@ -338,39 +344,17 @@ export default function PagosPage() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {reportType === "crew" ? (
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
-                <Select value={genCrewId} onValueChange={setGenCrewId}>
-                  <SelectTrigger variant="gris">
-                    <SelectValue placeholder="Seleccionar cuadrilla" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {effectiveCrews.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <CrewSelect
+                crews={effectiveCrews}
+                value={genCrewId}
+                onValueChange={setGenCrewId}
+              />
             ) : (
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-gray-600">Trabajador</Label>
-                <Select value={genWorkerId} onValueChange={setGenWorkerId}>
-                  <SelectTrigger variant="gris">
-                    <SelectValue placeholder="Seleccionar trabajador" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {workers
-                      .filter((w) => w.status === "active")
-                      .map((w) => (
-                        <SelectItem key={w.id} value={w.id}>
-                          {w.name}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <WorkerSelect
+                workers={activeWorkers}
+                value={genWorkerId}
+                onValueChange={setGenWorkerId}
+              />
             )}
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-gray-600">Mes</Label>

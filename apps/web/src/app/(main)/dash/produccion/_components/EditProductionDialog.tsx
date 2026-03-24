@@ -1,5 +1,6 @@
 "use client";
 
+import { CrewSelect } from "@/components/EntrySelects";
 import { formatDateShort } from "@/lib/format";
 import type { Crew, ProductionEntry, WorkType } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
@@ -106,21 +107,7 @@ export function EditProductionDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-gray-600">Cuadrilla</Label>
-            <Select value={crewId} onValueChange={setCrewId}>
-              <SelectTrigger variant="gris">
-                <SelectValue placeholder="Cuadrilla" />
-              </SelectTrigger>
-              <SelectContent>
-                {crews.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <CrewSelect crews={crews} value={crewId} onValueChange={setCrewId} />
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-gray-600">Cantidad</Label>
             <Input

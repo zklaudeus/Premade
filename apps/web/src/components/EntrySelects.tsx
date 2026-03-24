@@ -1,6 +1,6 @@
 "use client";
 
-import type { Crew, Product, Project } from "@premade/types";
+import type { Crew, Product, Project, Worker } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import { Input } from "@premade/ui/components/input";
 import { Label } from "@premade/ui/components/label";
@@ -251,6 +251,109 @@ function CrewSearchableSelect({
                     className={`size-4 shrink-0 ${c.id === value ? "opacity-100" : "opacity-0"}`}
                   />
                   {c.name}
+                </button>
+              ))
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+/* ─── Worker Searchable Select ───────────────────────────── */
+interface WorkerSelectProps {
+  workers: Worker[];
+  value: string;
+  onValueChange: (value: string) => void;
+  /** Label text. Pass `false` to hide the label entirely. Defaults to "Trabajador". */
+  label?: string | false;
+  placeholder?: string;
+}
+
+export function WorkerSelect({
+  workers,
+  value,
+  onValueChange,
+  label: labelProp = "Trabajador",
+  placeholder = "Seleccionar trabajador",
+}: WorkerSelectProps) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const selected = workers.find((w) => w.id === value);
+
+  const filtered = workers.filter((w) =>
+    w.name.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  const handleSelect = useCallback(
+    (id: string) => {
+      onValueChange(id);
+      setOpen(false);
+      setSearch("");
+    },
+    [onValueChange],
+  );
+
+  return (
+    <div className="space-y-1.5">
+      {labelProp !== false && (
+        <Label className="text-xs font-medium text-gray-600">{labelProp}</Label>
+      )}
+      <Popover
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) setSearch("");
+        }}
+      >
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-lg bg-gris border-0 text-gris-oscurito h-auto py-2.5 px-2.5 text-sm font-medium cursor-pointer transition-colors"
+          >
+            <span className={selected ? "" : "text-gray-400 font-medium"}>
+              {selected?.name ?? placeholder}
+            </span>
+            <ChevronDown className="size-4 opacity-50" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          className="p-0"
+          style={{ width: "var(--radix-popover-trigger-width)" }}
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            inputRef.current?.focus();
+          }}
+        >
+          <div className="flex items-center gap-2 border-b px-2.5 py-2">
+            <IconSearch className="size-4 text-gray-400 shrink-0" />
+            <input
+              ref={inputRef}
+              type="text"
+              placeholder="Buscar trabajador..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-gray-400"
+            />
+          </div>
+          <div className="max-h-56 overflow-y-auto p-1">
+            {filtered.length === 0 ? (
+              <p className="py-4 text-center text-sm text-gray-500">Sin resultados</p>
+            ) : (
+              filtered.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => handleSelect(w.id)}
+                  className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm font-medium cursor-pointer hover:bg-accent transition-colors"
+                >
+                  <Check
+                    className={`size-4 shrink-0 ${w.id === value ? "opacity-100" : "opacity-0"}`}
+                  />
+                  {w.name}
                 </button>
               ))
             )}
