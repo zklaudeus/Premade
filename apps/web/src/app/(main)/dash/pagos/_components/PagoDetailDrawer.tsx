@@ -14,6 +14,12 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@premade/ui/components/tooltip";
 import { IconPrinter } from "@tabler/icons-react";
 import { useMemo } from "react";
 import { STATUS_CONFIG } from "../_hooks/usePagosData";
@@ -31,6 +37,25 @@ interface ProjectGroup {
   projectName: string;
   items: BillingItem[];
   subtotal: number;
+}
+
+/** Check if a billing entry's month is incomplete (today < last day of that month) */
+function isPartialMonth(entry: BillingEntry): boolean {
+  const m = entry.month;
+  if (!m) return false;
+  const [yStr, mStr] = m.split("-");
+  const year = Number(yStr);
+  const mon = Number(mStr);
+  const lastDay = new Date(year, mon, 0).getDate();
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const endStr = `${m}-${String(lastDay).padStart(2, "0")}`;
+  return todayStr < endStr;
+}
+
+function formatCutoffDate(): string {
+  const t = new Date();
+  return `${String(t.getDate()).padStart(2, "0")}/${String(t.getMonth() + 1).padStart(2, "0")}/${t.getFullYear()}`;
 }
 
 export function PagoDetailDrawer({
@@ -100,7 +125,21 @@ export function PagoDetailDrawer({
               </div>
               <div>
                 <p className="text-xs text-gray-500 font-medium">Período</p>
-                <p className="text-sm font-medium">{entry.period}</p>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-medium">{entry.period}</p>
+                  {isPartialMonth(entry) && (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="text-xs cursor-default">⚠️</span>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p className="text-xs">Mes en curso — datos hasta {formatCutoffDate()}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  )}
+                </div>
               </div>
               <div>
                 <p className="text-xs text-gray-500 font-medium">Estado</p>

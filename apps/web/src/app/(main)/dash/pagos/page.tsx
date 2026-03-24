@@ -31,12 +31,37 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@premade/ui/components/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@premade/ui/components/tooltip";
 import { IconDots, IconReceipt } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PagoDetailDrawer } from "./_components/PagoDetailDrawer";
 import { STATUS_CONFIG, usePagosData } from "./_hooks/usePagosData";
+
+/** Check if a billing entry's month is incomplete (today < last day of that month) */
+function isPartialMonth(entry: BillingEntry): boolean {
+  const m = entry.month;
+  if (!m) return false;
+  const [yStr, mStr] = m.split("-");
+  const year = Number(yStr);
+  const mon = Number(mStr);
+  const lastDay = new Date(year, mon, 0).getDate();
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const endStr = `${m}-${String(lastDay).padStart(2, "0")}`;
+  return todayStr < endStr;
+}
+
+function formatCutoffDate(): string {
+  const t = new Date();
+  return `${String(t.getDate()).padStart(2, "0")}/${String(t.getMonth() + 1).padStart(2, "0")}/${t.getFullYear()}`;
+}
 
 const MONTH_OPTIONS = [
   { value: "01", label: "Enero" },
@@ -155,7 +180,27 @@ export default function PagosPage() {
       {
         accessorKey: "period",
         header: "Período",
-        cell: ({ row }) => <span className="font-medium text-gray-600">{row.original.period}</span>,
+        cell: ({ row }) => {
+          const entry = row.original;
+          const partial = isPartialMonth(entry);
+          return (
+            <span className="font-medium text-gray-600 flex items-center gap-1.5">
+              {entry.period}
+              {partial && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="text-xs cursor-default">⚠️</span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p className="text-xs">Mes en curso — datos hasta {formatCutoffDate()}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+            </span>
+          );
+        },
       },
       {
         accessorKey: "totalAmount",
