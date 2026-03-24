@@ -114,6 +114,8 @@ export function toTypologyItems(
     stock: number;
     stockValue: number;
     projectName: string;
+    totalProdQty: number;
+    totalReq: number;
   }>,
   tab: string
 ): RankingItem[] {
@@ -125,6 +127,14 @@ export function toTypologyItems(
     .map((t) => {
       const hasDupes = (nameCounts.get(t.name) ?? 0) > 1;
       const label = hasDupes ? `${t.name} · ${t.projectName}` : t.name;
+      if (tab === "cantidad")
+        return {
+          label,
+          value: t.totalProdQty,
+          displayValue: `${t.totalProdQty.toLocaleString("es-CL")} / ${t.totalReq.toLocaleString("es-CL")}`,
+          barMax: t.totalReq || 1,
+          tooltip: `${t.projectName} — ${t.pct}% avance`,
+        };
       if (tab === "stock")
         return {
           label,

@@ -1,5 +1,5 @@
 import type { AnalyticsPeriod } from "@/components/PeriodFilter";
-import { PERIOD_LABELS } from "@/components/PeriodFilter";
+import { PERIOD_LABELS, getDateRange } from "@/components/PeriodFilter";
 import { formatCLP } from "./format";
 import type { PrintDocumentOptions, PrintSection } from "./print-template";
 import { openPrintWindow } from "./print-template";
@@ -60,6 +60,17 @@ function fmtNum(n: number): string {
   return n.toLocaleString("es-CL");
 }
 
+function fmtDate(d: Date): string {
+  return d.toLocaleDateString("es-CL", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+/** Returns a human-readable date range string for the period, e.g. "Desde 22/feb/2026 hasta 24/mar/2026" */
+function dateRangeLabel(period: AnalyticsPeriod): string {
+  const { start, end } = getDateRange(period);
+  if (!start) return "Todo el historial (sin filtro de fecha)";
+  return `Desde ${fmtDate(start)} hasta ${fmtDate(end)}`;
+}
+
 // ─── Print ──────────────────────────────────────────────────
 
 export function printKpiReport(data: KpiPrintData) {
@@ -75,12 +86,15 @@ export function printKpiReport(data: KpiPrintData) {
 
   const meta = [
     { label: "Período", value: periodLabel(data.period) },
+    { label: "Rango", value: dateRangeLabel(data.period) },
     { label: "Generado", value: dateStr },
   ];
 
   // ── 1. Resumen ejecutivo ──────────────────────────────────
   const kpiSection: PrintSection = {
     title: "Resumen ejecutivo",
+    description:
+      "Vista consolidada del rendimiento operativo: avance de producción, inventario, velocidad de fabricación y proyección de término.",
     columns: [{ header: "Indicador" }, { header: "Valor", align: "right" }],
     rows: [
       { cells: ["Avance global", `${data.avanceGlobal}%`] },
@@ -96,6 +110,8 @@ export function printKpiReport(data: KpiPrintData) {
   // ── 2. Financiero general ─────────────────────────────────
   const financialSummary: PrintSection = {
     title: "Resumen financiero",
+    description:
+      "Montos facturados, pendientes de facturación y valorización del inventario en bodega.",
     columns: [{ header: "Concepto" }, { header: "Monto", align: "right" }],
     rows: [
       { cells: ["Facturado", formatCLP(data.totalInvoicedValue)] },
@@ -114,6 +130,8 @@ export function printKpiReport(data: KpiPrintData) {
     topProjects.length > 0
       ? {
           title: "Avance por proyecto",
+          description:
+            "Cada proyecto ordenado por completitud. Se muestra el avance porcentual, cantidades producidas y despachadas, y el estado de facturación.",
           columns: [
             { header: "Proyecto" },
             { header: "Avance", align: "right" },
@@ -144,6 +162,8 @@ export function printKpiReport(data: KpiPrintData) {
     topTypologies.length > 0
       ? {
           title: "Tipologías",
+          description:
+            "Avance de cada tipología (tipo de vivienda o estructura). Stock indica unidades completas en bodega; valor stock es su precio estimado.",
           columns: [
             { header: "Tipología" },
             { header: "Avance", align: "right" },
@@ -162,6 +182,8 @@ export function printKpiReport(data: KpiPrintData) {
     topWorkTypes.length > 0
       ? {
           title: "Producción por tipo de trabajo",
+          description:
+            "Distribución de la producción por tipo de trabajo asignado. Útil para identificar qué trabajos concentran más actividad.",
           columns: [
             { header: "Tipo de trabajo" },
             { header: "Componentes", align: "right" },
@@ -179,6 +201,8 @@ export function printKpiReport(data: KpiPrintData) {
     topCrews.length > 0
       ? {
           title: "Rendimiento por cuadrilla",
+          description:
+            "Componentes fabricados y metros cuadrados producidos por cada cuadrilla en el período.",
           columns: [
             { header: "Cuadrilla" },
             { header: "Componentes", align: "right" },
@@ -196,6 +220,8 @@ export function printKpiReport(data: KpiPrintData) {
     topWorkers.length > 0
       ? {
           title: "Rendimiento por trabajador",
+          description:
+            "Producción individual atribuida a cada trabajador según su cuadrilla activa. Los m² se atribuyen completos a cada miembro de la cuadrilla.",
           columns: [{ header: "Trabajador" }, { header: "m² producidos", align: "right" }],
           rows: topWorkers.map((w) => ({
             cells: [w.label, `${fmtNum(w.m2)} m²`],
@@ -209,6 +235,8 @@ export function printKpiReport(data: KpiPrintData) {
     topFinancial.length > 0
       ? {
           title: "Detalle financiero por proyecto",
+          description:
+            "Desglose de facturación por proyecto: montos facturados, pendientes y total despachado.",
           columns: [
             { header: "Proyecto" },
             { header: "Facturado", align: "right" },
@@ -227,12 +255,21 @@ export function printKpiReport(data: KpiPrintData) {
       : null;
 
   // ── 9. Detalle completo por proyecto ──────────────────────
+  const projectDetailHeader: PrintSection = {
+    title: "── Resumen individual por proyecto activo ──",
+    description:
+      "A continuación se presenta el estado completo de cada proyecto activo: tipologías fabricadas, producción, despacho, stock, valorización y facturación. Esto permite evaluar el estado de cada obra de forma independiente.",
+    columns: [],
+    rows: [],
+  };
+
   const projectDetailSections: PrintSection[] = data.perProjectStats
     .filter((p) => p.totalProducido > 0 || p.totalDespachado > 0 || p.tipObjetivo > 0)
     .map((p) => {
       const avance = p.tipObjetivo > 0 ? Math.round((p.tipFabricadas / p.tipObjetivo) * 100) : 0;
       return {
         title: `Estadísticas — ${p.projectName}`,
+        description: `Indicadores operativos y financieros de ${p.projectName} en el período seleccionado.`,
         columns: [{ header: "Indicador" }, { header: "Valor", align: "right" as const }],
         rows: [
           { cells: ["Tip. fabricadas", `${fmtNum(p.tipFabricadas)} / ${fmtNum(p.tipObjetivo)}`] },
@@ -278,7 +315,9 @@ export function printKpiReport(data: KpiPrintData) {
     crewSection,
     workerSection,
     financialByProject,
-    ...projectDetailSections,
+    ...(projectDetailSections.length > 0
+      ? [projectDetailHeader, ...projectDetailSections]
+      : []),
   ].filter((s): s is PrintSection => s !== null);
 
   const page: PrintDocumentOptions = {

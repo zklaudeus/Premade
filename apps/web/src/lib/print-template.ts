@@ -27,6 +27,8 @@ export interface PrintSection {
   title?: string;
   /** Shown next to title on the right */
   titleRight?: string;
+  /** Optional description paragraph below the title */
+  description?: string;
   columns: PrintColumn[];
   rows: PrintRow[];
 }
@@ -281,6 +283,10 @@ function renderSection(section: PrintSection): string {
        </div>`
     : "";
 
+  const descHtml = section.description
+    ? `<p style="font-size:10px;color:#888;margin:2px 0 8px 0;line-height:1.5;">${section.description}</p>`
+    : "";
+
   const headerCells = section.columns
     .map((col, i) => {
       const align = resolveAlign(col, i, colCount);
@@ -303,6 +309,7 @@ function renderSection(section: PrintSection): string {
 
   return `
     ${titleHtml}
+    ${descHtml}
     <table>
       <thead><tr>${headerCells}</tr></thead>
       <tbody>${bodyRows}</tbody>

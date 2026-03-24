@@ -41,6 +41,7 @@ const PROJECT_TABS = [
 ];
 const TYPOLOGY_TABS = [
   { key: "avance", label: "Avance" },
+  { key: "cantidad", label: "Cantidad" },
   { key: "stock", label: "Stock" },
   { key: "valor", label: "Valor" },
 ];
