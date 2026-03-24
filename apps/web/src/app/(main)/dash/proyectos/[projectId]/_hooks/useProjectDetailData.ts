@@ -248,17 +248,9 @@ export function useProjectDetailData(projectId: string) {
     for (const e of statsProd)
       prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
     return filteredProducts.map((product) => {
-      const pVars = effectiveVars.filter(
-        (v) =>
-          v.id.startsWith(`${product.id}-var-`) ||
-          ("productId" in v && (v as { productId: string }).productId === product.id)
-      );
-      const varsForProduct =
-        pVars.length > 0
-          ? pVars
-          : effectiveVars.filter((v) =>
-              filteredProd.some((e) => e.productId === product.id && e.variableId === v.id)
-            );
+      // Use effectiveVarsByProduct which has ALL variables for this product
+      // (not just ones with production entries)
+      const varsForProduct = effectiveVarsByProduct.get(product.id) ?? [];
       if (varsForProduct.length === 0)
         return {
           productName: product.name,
@@ -282,7 +274,7 @@ export function useProjectDetailData(projectId: string) {
         porcentaje: product.quantity > 0 ? Math.round((minCasas / product.quantity) * 100) : 0,
       };
     });
-  }, [statsProd, filteredProducts, effectiveVars, filteredProd]);
+  }, [statsProd, filteredProducts, effectiveVarsByProduct]);
 
   const totalCasasFab = casasFabricadas.reduce((s, r) => s + r.fabricadas, 0);
   const totalCasasObj = casasFabricadas.reduce((s, r) => s + r.objective, 0);
@@ -292,6 +284,14 @@ export function useProjectDetailData(projectId: string) {
     for (const e of statsProd) m.set(e.variableId, (m.get(e.variableId) ?? 0) + e.quantity);
     return m;
   }, [statsProd]);
+
+  // Total production per variable (ALL TIME, no period filter) — for tipología completion calculation
+  const totalProdByVariable = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of effectiveProdEntries)
+      m.set(e.variableId, (m.get(e.variableId) ?? 0) + e.quantity);
+    return m;
+  }, [effectiveProdEntries]);
 
   // ── Product CRUD handlers ──
   async function handleToggleStatus(p: Product) {
@@ -349,6 +349,7 @@ export function useProjectDetailData(projectId: string) {
     effectiveVars,
     effectiveVarsByProduct,
     prodByVariable,
+    totalProdByVariable,
 
     // Stats
     period,

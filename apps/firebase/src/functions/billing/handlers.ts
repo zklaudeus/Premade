@@ -457,7 +457,8 @@ export async function generateWorkerBillingReport(
     }
 
     // Find which crew this worker belongs to and collect their membership periods
-    const crewsSnap = await db.collection("crews").where("status", "==", "active").get();
+    // Include all crews (not just active) since we need historical records
+    const crewsSnap = await db.collection("crews").get();
     let crewId: string | null = null;
     let membershipPeriods: Array<{ startDate: string; endDate?: string }> = [];
 
@@ -485,7 +486,7 @@ export async function generateWorkerBillingReport(
     }
 
     if (!crewId) {
-      return { data: null, error: "El trabajador no está asignado a ninguna cuadrilla activa" };
+      return { data: null, error: "El trabajador no está asignado a ninguna cuadrilla" };
     }
 
     // Get crew's production entries for the month (cross-project)

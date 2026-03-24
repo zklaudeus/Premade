@@ -178,6 +178,20 @@ export async function createVariable(
       return { data: null, error: "Producto no encontrado" };
     }
 
+    // Code uniqueness within this product (tipología)
+    if (cleanRest.code) {
+      const existing = await variablesCollection(projectId, productId)
+        .where("code", "==", cleanRest.code)
+        .limit(1)
+        .get();
+      if (!existing.empty) {
+        return {
+          data: null,
+          error: `Ya existe un componente con código "${cleanRest.code}" en esta tipología`,
+        };
+      }
+    }
+
     // Validate workTypeIds exist
     if (cleanRest.workTypeIds && (cleanRest.workTypeIds as string[]).length > 0) {
       const wtChecks = await Promise.all(
@@ -270,6 +284,20 @@ export async function updateVariable(
 
     if (!doc.exists) {
       return { data: null, error: "Variable no encontrada" };
+    }
+
+    // Code uniqueness check on update
+    if (updates.code) {
+      const existing = await variablesCollection(projectId, productId)
+        .where("code", "==", updates.code)
+        .limit(1)
+        .get();
+      if (!existing.empty && existing.docs[0]?.id !== variableId) {
+        return {
+          data: null,
+          error: `Ya existe un componente con código "${updates.code}" en esta tipología`,
+        };
+      }
     }
 
     // Validate workTypeIds if being updated

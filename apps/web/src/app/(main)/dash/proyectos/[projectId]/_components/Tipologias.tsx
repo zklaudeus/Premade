@@ -20,7 +20,7 @@ import {
   TableRow,
 } from "@premade/ui/components/table";
 import { IconBox, IconChevronDown, IconDots } from "@tabler/icons-react";
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { ProductoDrawer } from "./ProductoDrawer";
 
 interface TipologiasProps {
@@ -55,6 +55,27 @@ export function Tipologias({
   const [expandedProducts, setExpandedProducts] = useState<Set<string>>(new Set());
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+
+  // Calculate how many complete tipologías have been fabricated per product
+  const fabricatedByProduct = useMemo(() => {
+    const result = new Map<string, number>();
+    for (const product of products) {
+      const pVars = varsByProduct.get(product.id) ?? [];
+      if (pVars.length === 0) {
+        result.set(product.id, 0);
+        continue;
+      }
+      let minUnits = Number.POSITIVE_INFINITY;
+      for (const v of pVars) {
+        const produced = prodByVariable.get(v.id) ?? 0;
+        const unitsComplete =
+          v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0;
+        minUnits = Math.min(minUnits, unitsComplete);
+      }
+      result.set(product.id, minUnits === Number.POSITIVE_INFINITY ? 0 : minUnits);
+    }
+    return result;
+  }, [products, varsByProduct, prodByVariable]);
 
   function toggleExpand(id: string) {
     setExpandedProducts((prev) => {
@@ -150,7 +171,13 @@ export function Tipologias({
                       <TableCell className="font-medium text-gray-600 truncate">
                         {product.code}
                       </TableCell>
-                      <TableCell className="font-medium">{product.quantity}</TableCell>
+                      <TableCell className="font-medium">
+                        <span className="text-gray-900">
+                          {fabricatedByProduct.get(product.id) ?? 0}
+                        </span>
+                        <span className="text-gray-400"> / </span>
+                        <span className="text-gray-500">{product.quantity}</span>
+                      </TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
