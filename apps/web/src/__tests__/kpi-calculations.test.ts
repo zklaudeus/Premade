@@ -115,15 +115,24 @@ describe("calculateEquivalentHouses", () => {
 // ────────────────────────────────────────────────────────────
 describe("calculateStock", () => {
   it("returns empty array for no variables", () => {
-    expect(calculateStock([], [], [], 10)).toEqual([]);
+    expect(calculateStock([], [], [], new Map())).toEqual([]);
   });
 
   it("calculates produced - dispatched correctly", () => {
-    const vars = [makeVariable({ id: "v1", name: "Panel X", unit: "m2", requiredPerUnit: 10 })];
+    const vars = [
+      makeVariable({
+        id: "v1",
+        name: "Panel X",
+        unit: "m2",
+        requiredPerUnit: 10,
+        productId: "prod-1",
+      }),
+    ];
     const prod = [makeProd({ variableId: "v1", quantity: 50 })];
     const disp = [makeDispatch({ variableId: "v1", quantity: 20 })];
+    const qtyMap = new Map([["prod-1", 5]]);
 
-    const result = calculateStock(prod, disp, vars, 5);
+    const result = calculateStock(prod, disp, vars, qtyMap);
     expect(result).toHaveLength(1);
     expect(result[0]!.produced).toBe(50);
     expect(result[0]!.dispatched).toBe(20);
@@ -133,18 +142,20 @@ describe("calculateStock", () => {
   });
 
   it("caps percentage at 100", () => {
-    const vars = [makeVariable({ id: "v1", requiredPerUnit: 5 })];
+    const vars = [makeVariable({ id: "v1", requiredPerUnit: 5, productId: "prod-1" })];
     const prod = [makeProd({ variableId: "v1", quantity: 100 })]; // way over
-    const result = calculateStock(prod, [], vars, 2);
+    const qtyMap = new Map([["prod-1", 2]]);
+    const result = calculateStock(prod, [], vars, qtyMap);
     expect(result[0]!.percentage).toBe(100); // capped
   });
 
   it("handles negative stock", () => {
-    const vars = [makeVariable({ id: "v1" })];
+    const vars = [makeVariable({ id: "v1", productId: "prod-1" })];
     const prod = [makeProd({ variableId: "v1", quantity: 10 })];
     const disp = [makeDispatch({ variableId: "v1", quantity: 25 })];
+    const qtyMap = new Map([["prod-1", 5]]);
 
-    const result = calculateStock(prod, disp, vars, 5);
+    const result = calculateStock(prod, disp, vars, qtyMap);
     expect(result[0]!.stock).toBe(-15);
   });
 });

@@ -149,7 +149,9 @@ export function useProduccionData() {
           options: [...varIds]
             .map((varId) => ({
               id: varId,
-              label: effectiveVariableMap[varId] ?? varId,
+              label: effectiveVariableCodeMap[varId]
+                ? `${effectiveVariableMap[varId] ?? varId} ${effectiveVariableCodeMap[varId]}`
+                : (effectiveVariableMap[varId] ?? varId),
               children: {
                 filterKey: "workType",
                 options: [...(pvToWt[`${prodId}:${varId}`] ?? [])]
@@ -167,6 +169,7 @@ export function useProduccionData() {
     crewFilter,
     effectiveProductMap,
     effectiveVariableMap,
+    effectiveVariableCodeMap,
     workTypeMap,
   ]);
 
@@ -174,9 +177,14 @@ export function useProduccionData() {
     const ids = new Set<string>();
     for (const e of effectiveEntries) ids.add(e.variableId);
     return [...ids]
-      .map((id) => ({ id, label: effectiveVariableMap[id] ?? id }))
+      .map((id) => ({
+        id,
+        label: effectiveVariableCodeMap[id]
+          ? `${effectiveVariableMap[id] ?? id} ${effectiveVariableCodeMap[id]}`
+          : (effectiveVariableMap[id] ?? id),
+      }))
       .sort((a, b) => a.label.localeCompare(b.label));
-  }, [effectiveEntries, effectiveVariableMap]);
+  }, [effectiveEntries, effectiveVariableMap, effectiveVariableCodeMap]);
 
   const allWorkTypeOptions = useMemo(() => {
     const ids = new Set<string>();

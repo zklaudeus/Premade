@@ -421,18 +421,22 @@ export function useKpisData() {
   }, [filteredProd, filteredDisp]);
 
   // Avance global (all-time, % of required produced)
+  // Use each product's quantity, NOT totalHouses, because requiredPerUnit is per tipología
+  const productQtyMap = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const [, prods] of effectiveProducts) for (const p of prods) m.set(p.id, p.quantity);
+    return m;
+  }, [effectiveProducts]);
+
   const { avanceGlobal, totalRequired } = useMemo(() => {
     const prodByVar = new Map<string, number>();
     for (const e of filteredProd) // all-time, not period-filtered
       prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
     let totalReq = 0;
     let totalProdQty = 0;
-    const totalHouses =
-      projectFilter !== "all"
-        ? (effectiveProjects.find((p) => p.id === projectFilter)?.totalHouses ?? 0)
-        : effectiveProjects.reduce((s, p) => s + (p.totalHouses ?? 0), 0);
     for (const v of filteredVars) {
-      const req = v.requiredPerUnit * totalHouses;
+      const productQty = productQtyMap.get(v.productId) ?? 0;
+      const req = v.requiredPerUnit * productQty;
       totalReq += req;
       totalProdQty += Math.min(prodByVar.get(v.id) ?? 0, req);
     }
@@ -440,7 +444,7 @@ export function useKpisData() {
       avanceGlobal: totalReq > 0 ? Math.round((totalProdQty / totalReq) * 100) : 0,
       totalRequired: totalReq,
     };
-  }, [filteredProd, filteredVars, effectiveProjects, projectFilter]);
+  }, [filteredProd, filteredVars, productQtyMap]);
 
   // Ratio despacho
   const dispatchRatio = totalProd === 0 ? 0 : Math.round((totalDisp / totalProd) * 100);
@@ -520,15 +524,9 @@ export function useKpisData() {
   );
 
   // ── Stock table data ──────────────────────────────────────
-  const totalHouses = useMemo(() => {
-    if (projectFilter !== "all")
-      return effectiveProjects.find((p) => p.id === projectFilter)?.totalHouses ?? 0;
-    return effectiveProjects.reduce((s, p) => s + (p.totalHouses ?? 0), 0);
-  }, [effectiveProjects, projectFilter]);
-
   const stockData = useMemo(
-    () => calculateStock(filteredProd, filteredDisp, filteredVars, totalHouses),
-    [filteredProd, filteredDisp, filteredVars, totalHouses]
+    () => calculateStock(filteredProd, filteredDisp, filteredVars, productQtyMap),
+    [filteredProd, filteredDisp, filteredVars, productQtyMap]
   );
 
   const enrichedStockData = useMemo(() => {
@@ -580,7 +578,9 @@ export function useKpisData() {
       let totalProdQty = 0;
       const prodGroups = new Map<string, { name: string; produced: number; required: number }>();
       for (const v of pVars) {
-        const req = v.requiredPerUnit * (proj.totalHouses ?? 0);
+        // Use the product's quantity, NOT proj.totalHouses
+        const productQty = productQtyMap.get(v.productId) ?? 0;
+        const req = v.requiredPerUnit * productQty;
         totalReq += req;
         const produced = Math.min(prodByVar.get(v.id) ?? 0, req);
         totalProdQty += produced;
@@ -623,6 +623,7 @@ export function useKpisData() {
     projectFilter,
     varPriceMap,
     productNameMap,
+    productQtyMap,
   ]);
 
   // 2. Typologies: avance % + stock qty + stock value
@@ -837,15 +838,19 @@ export function useKpisData() {
         if (entryM2 === 0) continue;
 
         // Find which workers were active on this entry's date
-        for (const m of members) {
-          // endDate is inclusive (last active day)
-          const isActive = entry.date >= m.startDate && (!m.endDate || entry.date <= m.endDate);
-          if (!isActive) continue;
+        const activeMembers = members.filter((m) => {
+          return entry.date >= m.startDate && (!m.endDate || entry.date <= m.endDate);
+        });
+        if (activeMembers.length === 0) continue;
 
+        // Divide m² equally among active workers in the crew on that date
+        const perWorkerM2 = entryM2 / activeMembers.length;
+
+        for (const m of activeMembers) {
           const prev = map.get(m.workerId) ?? { m2: 0, crewM2: new Map() };
-          prev.m2 += entryM2;
+          prev.m2 += perWorkerM2;
           const crewName = crew.name;
-          prev.crewM2.set(crewName, (prev.crewM2.get(crewName) ?? 0) + entryM2);
+          prev.crewM2.set(crewName, (prev.crewM2.get(crewName) ?? 0) + perWorkerM2);
           map.set(m.workerId, prev);
         }
       }

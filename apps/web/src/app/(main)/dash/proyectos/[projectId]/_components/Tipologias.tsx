@@ -68,8 +68,7 @@ export function Tipologias({
       let minUnits = Number.POSITIVE_INFINITY;
       for (const v of pVars) {
         const produced = prodByVariable.get(v.id) ?? 0;
-        const unitsComplete =
-          v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0;
+        const unitsComplete = v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0;
         minUnits = Math.min(minUnits, unitsComplete);
       }
       result.set(product.id, minUnits === Number.POSITIVE_INFINITY ? 0 : minUnits);

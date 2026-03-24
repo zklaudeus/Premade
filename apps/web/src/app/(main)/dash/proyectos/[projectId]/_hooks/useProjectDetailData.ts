@@ -178,7 +178,7 @@ export function useProjectDetailData(projectId: string) {
         ? (effectiveVarsByProduct.get(statsProductFilter) ?? [])
         : effectiveVars;
     return vars
-      .map((v) => ({ id: v.id, label: v.name }))
+      .map((v) => ({ id: v.id, label: v.code ? `${v.name} ${v.code}` : v.name }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [statsProductFilter, effectiveVars, effectiveVarsByProduct]);
 

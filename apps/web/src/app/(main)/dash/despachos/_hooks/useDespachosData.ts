@@ -128,9 +128,20 @@ export function useDespachosData() {
       ids.add(e.variableId);
     }
     return [...ids]
-      .map((id) => ({ id, label: effectiveVariableMap[id] ?? id }))
+      .map((id) => ({
+        id,
+        label: effectiveVariableCodeMap[id]
+          ? `${effectiveVariableMap[id] ?? id} ${effectiveVariableCodeMap[id]}`
+          : (effectiveVariableMap[id] ?? id),
+      }))
       .sort((a, b) => a.label.localeCompare(b.label));
-  }, [effectiveEntries, projectFilter, productFilter, effectiveVariableMap]);
+  }, [
+    effectiveEntries,
+    projectFilter,
+    productFilter,
+    effectiveVariableMap,
+    effectiveVariableCodeMap,
+  ]);
 
   // ─── Filtered entries ─────────────────────────────────────
   const clientFilteredEntries = useMemo(

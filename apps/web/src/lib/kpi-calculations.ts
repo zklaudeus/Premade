@@ -43,12 +43,13 @@ export function calculateEquivalentHouses(
 
 /**
  * Calculates stock for each variable: produced - dispatched.
+ * Uses productQtyMap to get each product's quantity for correct required calculation.
  */
 export function calculateStock(
   productionEntries: ProductionEntry[],
   dispatchEntries: DispatchEntry[],
-  variables: Variable[],
-  totalHouses: number
+  variables: (Variable & { productId?: string })[],
+  productQtyMap: Map<string, number>
 ): Array<{
   variableId: string;
   variableName: string;
@@ -74,7 +75,8 @@ export function calculateStock(
   return variables.map((v) => {
     const produced = producedMap[v.id] ?? 0;
     const dispatched = dispatchedMap[v.id] ?? 0;
-    const required = v.requiredPerUnit * totalHouses;
+    const productQty = v.productId ? (productQtyMap.get(v.productId) ?? 0) : 0;
+    const required = v.requiredPerUnit * productQty;
     const percentage = required > 0 ? Math.round((produced / required) * 100) : 0;
     return {
       variableId: v.id,
