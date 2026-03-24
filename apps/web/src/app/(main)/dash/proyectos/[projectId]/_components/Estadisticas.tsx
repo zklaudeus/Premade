@@ -24,7 +24,11 @@ interface EstadisticasProps {
     totalDespachado: number;
     stock: number;
     totalInvoicedValue: number;
-    fabCost: number;
+    produccionValorizada: number;
+    saldoDespachado: number;
+    saldoPorProducir: number;
+    saldoPorFacturar: number;
+    saldoEnStock: number;
   };
   changeProd: number | null;
   changeDisp: number | null;
@@ -176,14 +180,34 @@ export function Estadisticas({
               );
             })()}
           <KpiCard
-            label="Costo fabricación"
-            value={formatCLP(kpis.fabCost)}
-            tooltip="Costo total de componentes producidos"
+            label="Producción valorizada"
+            value={formatCLP(kpis.produccionValorizada)}
+            tooltip="Valor total de lo producido (cantidad × precio)"
+          />
+          <KpiCard
+            label="Saldo despachado"
+            value={formatCLP(kpis.saldoDespachado)}
+            tooltip="Valor total de lo despachado"
+          />
+          <KpiCard
+            label="Saldo por producir"
+            value={formatCLP(kpis.saldoPorProducir)}
+            tooltip="Valor de lo que falta por producir vs requerimiento"
           />
           <KpiCard
             label="Facturado"
             value={formatCLP(kpis.totalInvoicedValue)}
             tooltip="Valor total de despachos facturados"
+          />
+          <KpiCard
+            label="Saldo por facturar"
+            value={formatCLP(kpis.saldoPorFacturar)}
+            tooltip="Valor de lo despachado que aún no se factura"
+          />
+          <KpiCard
+            label="Saldo en stock"
+            value={formatCLP(kpis.saldoEnStock)}
+            tooltip="Valor de lo producido que no se ha despachado"
           />
         </div>
       </TooltipProvider>

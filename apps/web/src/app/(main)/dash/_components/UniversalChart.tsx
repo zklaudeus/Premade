@@ -36,6 +36,7 @@ interface Props {
   projectMap: Map<string, string>;
   productMap: Map<string, string>;
   variableMap: Map<string, string>;
+  variableCodeMap: Map<string, string>;
   crewMap: Map<string, string>;
   workTypeMap: Map<string, string>;
 }
@@ -60,6 +61,19 @@ const METRIC_LABELS: Record<Metric, string> = {
   stock: "Stock",
 };
 
+// Helper to ensure selected value is always in options (for Tags to show correct label)
+function ensureSelectedInOptions(
+  options: FilterOption[],
+  selectedId: string,
+  map: Map<string, string>
+): FilterOption[] {
+  if (selectedId === "all") return options;
+  const exists = options.some((o) => o.id === selectedId);
+  if (exists) return options;
+  // Add selected value with label from map or ID as fallback
+  return [...options, { id: selectedId, label: map.get(selectedId) ?? selectedId }];
+}
+
 // ─── Component ──────────────────────────────────────────────
 
 export function UniversalChart({
@@ -69,6 +83,7 @@ export function UniversalChart({
   projectMap,
   productMap,
   variableMap,
+  variableCodeMap,
   crewMap,
   workTypeMap,
 }: Props) {
@@ -83,26 +98,49 @@ export function UniversalChart({
   const [chartMode, setChartMode] = useState<ChartMode>("area");
 
   // ─── Filter options (from maps) ─────────────────────────
-  const projectOptions = useMemo<FilterOption[]>(
-    () => Array.from(projectMap.entries()).map(([id, label]) => ({ id, label })),
-    [projectMap]
-  );
-  const productOptions = useMemo<FilterOption[]>(
-    () => Array.from(productMap.entries()).map(([id, label]) => ({ id, label })),
-    [productMap]
-  );
-  const variableOptions = useMemo<FilterOption[]>(
-    () => Array.from(variableMap.entries()).map(([id, label]) => ({ id, label })),
-    [variableMap]
-  );
-  const crewOptions = useMemo<FilterOption[]>(
-    () => Array.from(crewMap.entries()).map(([id, label]) => ({ id, label })),
-    [crewMap]
-  );
-  const workTypeOptions = useMemo<FilterOption[]>(
-    () => Array.from(workTypeMap.entries()).map(([id, label]) => ({ id, label })),
-    [workTypeMap]
-  );
+  const projectOptions = useMemo<FilterOption[]>(() => {
+    const opts = Array.from(projectMap.entries())
+      .filter(([, label]) => label)
+      .map(([id, label]) => ({ id, label }));
+    return ensureSelectedInOptions(opts, projectFilter, projectMap);
+  }, [projectMap, projectFilter]);
+
+  const productOptions = useMemo<FilterOption[]>(() => {
+    const opts = Array.from(productMap.entries())
+      .filter(([, label]) => label)
+      .map(([id, label]) => ({ id, label }));
+    return ensureSelectedInOptions(opts, productFilter, productMap);
+  }, [productMap, productFilter]);
+
+  const variableOptions = useMemo<FilterOption[]>(() => {
+    const opts = Array.from(variableMap.entries())
+      .filter(([, label]) => label)
+      .map(([id, name]) => {
+        const code = variableCodeMap.get(id);
+        return { id, label: code ? `${name} ${code}` : name };
+      });
+    // Build a combined map for fallback labels
+    const combinedMap = new Map<string, string>();
+    for (const [id, name] of variableMap) {
+      const code = variableCodeMap.get(id);
+      combinedMap.set(id, code ? `${name} ${code}` : name);
+    }
+    return ensureSelectedInOptions(opts, variableFilter, combinedMap);
+  }, [variableMap, variableCodeMap, variableFilter]);
+
+  const crewOptions = useMemo<FilterOption[]>(() => {
+    const opts = Array.from(crewMap.entries())
+      .filter(([, label]) => label)
+      .map(([id, label]) => ({ id, label }));
+    return ensureSelectedInOptions(opts, crewFilter, crewMap);
+  }, [crewMap, crewFilter]);
+
+  const workTypeOptions = useMemo<FilterOption[]>(() => {
+    const opts = Array.from(workTypeMap.entries())
+      .filter(([, label]) => label)
+      .map(([id, label]) => ({ id, label }));
+    return ensureSelectedInOptions(opts, workTypeFilter, workTypeMap);
+  }, [workTypeMap, workTypeFilter]);
 
   // ─── Apply filters to entries ───────────────────────────
   const filteredProd = useMemo(() => {

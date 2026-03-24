@@ -78,7 +78,7 @@ export default function CuadrillasPage() {
   const [deletingWorkType, setDeletingWorkType] = useState<WorkType | null>(null);
 
   // ─── Crew detail drawer ───────────────────────────────────
-  const [detailCrew, setDetailCrew] = useState<{ id: string; name: string } | null>(null);
+  const [detailCrew, setDetailCrew] = useState<Crew | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
 
   const variableDetailMap = useMemo(() => {
@@ -162,7 +162,8 @@ export default function CuadrillasPage() {
             varWorkTypeMap={varWorkTypeMap}
             workTypeRateMap={workTypeRateMap}
             onRowClick={(c) => {
-              setDetailCrew(c);
+              const full = effectiveCrews.find((cr) => cr.id === c.id) ?? null;
+              setDetailCrew(full);
               setDetailOpen(true);
             }}
             onEdit={(c) => {
@@ -275,6 +276,7 @@ export default function CuadrillasPage() {
         open={detailOpen}
         onOpenChange={setDetailOpen}
         crew={detailCrew}
+        workers={workers}
         prodEntries={filteredProd}
         variableMap={variableDetailMap}
         workTypeMap={workTypeMap}

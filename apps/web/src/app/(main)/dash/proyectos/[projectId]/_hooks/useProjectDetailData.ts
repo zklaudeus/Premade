@@ -47,7 +47,7 @@ export function useProjectDetailData(projectId: string) {
   const { mockData } = useMockData();
 
   const [variablesByProduct, setVariablesByProduct] = useState<Map<string, Variable[]>>(new Map());
-  const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
+  const [period, setPeriod] = useState<AnalyticsPeriod>("all");
   const [statsProductFilter, setStatsProductFilter] = useState("all");
   const [statsVariableFilter, setStatsVariableFilter] = useState("all");
   const [showComparison, setShowComparison] = useState(false);
@@ -205,26 +205,104 @@ export function useProjectDetailData(projectId: string) {
   const projectKpis = useMemo(() => {
     const totalProd = statsProd.reduce((s, e) => s + e.quantity, 0);
     const totalDisp = statsDisp.reduce((s, e) => s + e.quantity, 0);
+
+    // Price maps
     const varPriceMap = new Map<string, number>();
-    for (const v of effectiveVars) if (v.price) varPriceMap.set(v.id, v.price);
+    for (const v of effectiveVars) {
+      if (v.price) varPriceMap.set(v.id, v.price);
+    }
     const productPriceMap = new Map<string, number>();
-    for (const p of effectiveProducts) if (p.price) productPriceMap.set(p.id, p.price);
+    const productQtyMap = new Map<string, number>();
+    for (const p of effectiveProducts) {
+      if (p.price) productPriceMap.set(p.id, p.price);
+      productQtyMap.set(p.id, p.quantity ?? 0);
+    }
     function getPrice(entry: { variableId: string; productId: string }) {
       return varPriceMap.get(entry.variableId) ?? productPriceMap.get(entry.productId) ?? 0;
     }
+
+    // ── Period-scoped KPIs (respect time + product/variable filters) ──
+
+    // Producción valorizada = Σ(producido_en_periodo × precio)
+    let produccionValorizada = 0;
+    for (const e of statsProd) {
+      produccionValorizada += e.quantity * (varPriceMap.get(e.variableId) ?? 0);
+    }
+
+    // Saldo despachado = Σ(despachado_en_periodo × precio)
+    let saldoDespachado = 0;
+    for (const e of statsDisp) {
+      saldoDespachado += e.quantity * getPrice(e);
+    }
+
+    // Facturado y por facturar (period-scoped)
     let totalInvoicedValue = 0;
-    for (const e of statsDisp.filter((d) => d.invoiced))
-      totalInvoicedValue += e.quantity * getPrice(e);
-    let fabCost = 0;
-    for (const e of statsProd) fabCost += e.quantity * (varPriceMap.get(e.variableId) ?? 0);
+    let saldoPorFacturar = 0;
+    for (const e of statsDisp) {
+      const val = e.quantity * getPrice(e);
+      if (e.invoiced) totalInvoicedValue += val;
+      else saldoPorFacturar += val;
+    }
+
+    // ── ALL-TIME KPIs (respect product/variable filters, NOT period) ──
+    // These represent current project state, not period activity.
+
+    // All-time production by variable (filtered by product/variable dimension only)
+    const allTimeProdByVar = new Map<string, number>();
+    for (const e of effectiveProdEntries) {
+      if (statsProductFilter !== "all" && e.productId !== statsProductFilter) continue;
+      if (statsVariableFilter !== "all" && e.variableId !== statsVariableFilter) continue;
+      allTimeProdByVar.set(e.variableId, (allTimeProdByVar.get(e.variableId) ?? 0) + e.quantity);
+    }
+
+    // All-time dispatch by variable (filtered by product/variable dimension only)
+    const allTimeDispByVar = new Map<string, number>();
+    for (const e of effectiveDispEntries) {
+      if (statsProductFilter !== "all" && e.productId !== statsProductFilter) continue;
+      if (statsVariableFilter !== "all" && e.variableId !== statsVariableFilter) continue;
+      allTimeDispByVar.set(e.variableId, (allTimeDispByVar.get(e.variableId) ?? 0) + e.quantity);
+    }
+
+    // Saldo por producir — ALL-TIME remaining (required - allTimeProduced)
+    let saldoPorProducir = 0;
+    const varToProductId = new Map<string, string>();
+    for (const [prodId, vars] of effectiveVarsByProduct)
+      for (const v of vars) varToProductId.set(v.id, prodId);
+    // Use effectiveVarsByProduct for correct product-scoped variable filtering
+    const varsToConsider =
+      statsProductFilter !== "all"
+        ? (effectiveVarsByProduct.get(statsProductFilter) ?? []).filter((v) =>
+            statsVariableFilter !== "all" ? v.id === statsVariableFilter : true
+          )
+        : effectiveVars;
+    for (const v of varsToConsider) {
+      const prodQty = productQtyMap.get(varToProductId.get(v.id) ?? "") ?? 0;
+      const required = (v.requiredPerUnit ?? 0) * prodQty;
+      const produced = allTimeProdByVar.get(v.id) ?? 0;
+      const remaining = Math.max(0, required - produced);
+      saldoPorProducir += remaining * (v.price ?? 0);
+    }
+
+    // Saldo en stock — ALL-TIME current inventory value (produced - dispatched)
+    let saldoEnStock = 0;
+    for (const [vid, produced] of allTimeProdByVar) {
+      const dispatched = allTimeDispByVar.get(vid) ?? 0;
+      const inStock = Math.max(0, produced - dispatched);
+      saldoEnStock += inStock * (varPriceMap.get(vid) ?? 0);
+    }
+
     return {
       totalProducido: totalProd,
       totalDespachado: totalDisp,
       stock: totalProd - totalDisp,
       totalInvoicedValue,
-      fabCost,
+      produccionValorizada,
+      saldoDespachado,
+      saldoPorProducir,
+      saldoPorFacturar,
+      saldoEnStock,
     };
-  }, [statsProd, statsDisp, effectiveVars, effectiveProducts]);
+  }, [statsProd, statsDisp, effectiveVars, effectiveProducts, effectiveVarsByProduct, effectiveProdEntries, effectiveDispEntries, statsProductFilter, statsVariableFilter]);
 
   // ── Comparison ──
   const prevProd = useMemo(() => getPreviousPeriodEntries(statsProd, period), [statsProd, period]);

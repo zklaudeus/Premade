@@ -87,6 +87,7 @@ export default function DashPage() {
         projectMap={projectMap}
         productMap={productMap}
         variableMap={variableMap}
+        variableCodeMap={variableCodeMap}
         crewMap={crewMap}
         workTypeMap={workTypeMap}
       />

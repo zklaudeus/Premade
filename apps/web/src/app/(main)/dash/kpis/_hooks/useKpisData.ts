@@ -117,24 +117,30 @@ export function toTypologyItems(
   }>,
   tab: string
 ): RankingItem[] {
+  // Detect duplicate names to disambiguate with project name
+  const nameCounts = new Map<string, number>();
+  for (const t of data) nameCounts.set(t.name, (nameCounts.get(t.name) ?? 0) + 1);
+
   return data
     .map((t) => {
+      const hasDupes = (nameCounts.get(t.name) ?? 0) > 1;
+      const label = hasDupes ? `${t.name} · ${t.projectName}` : t.name;
       if (tab === "stock")
         return {
-          label: t.name,
+          label,
           value: t.stock,
           displayValue: t.stock.toLocaleString("es-CL"),
           tooltip: t.projectName,
         };
       if (tab === "valor")
         return {
-          label: t.name,
+          label,
           value: t.stockValue,
           displayValue: formatCLP(t.stockValue),
           tooltip: t.projectName,
         };
       return {
-        label: t.name,
+        label,
         value: t.pct,
         displayValue: `${t.pct}%`,
         tooltip: `${t.projectName}: ${t.pct}%`,
@@ -577,7 +583,10 @@ export function useKpisData() {
       let totalReq = 0;
       let totalProdQty = 0;
       // Group variables by product to compute tipología-level fabricadas
-      const prodGroupVars = new Map<string, { name: string; qty: number; vars: Array<{ id: string; requiredPerUnit: number }> }>();
+      const prodGroupVars = new Map<
+        string,
+        { name: string; qty: number; vars: Array<{ id: string; requiredPerUnit: number }> }
+      >();
       for (const v of pVars) {
         const productQty = productQtyMap.get(v.productId) ?? 0;
         const req = v.requiredPerUnit * productQty;
@@ -603,7 +612,10 @@ export function useKpisData() {
           let minFab = Number.POSITIVE_INFINITY;
           for (const v of g.vars) {
             const produced = prodByVar.get(v.id) ?? 0;
-            minFab = Math.min(minFab, v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0);
+            minFab = Math.min(
+              minFab,
+              v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0
+            );
           }
           if (minFab === Number.POSITIVE_INFINITY) minFab = 0;
           return { name: g.name, produced: minFab, required: g.qty };
@@ -652,19 +664,30 @@ export function useKpisData() {
       const pVars = filteredVars.filter((v) => v.productId === product.id);
       let totalReq = 0;
       let totalProdQty = 0;
-      let stkQty = 0;
-      let stkVal = 0;
+      // Compute avance
       for (const v of pVars) {
         const req = v.requiredPerUnit * product.quantity;
         totalReq += req;
         const produced = prodByVar.get(v.id) ?? 0;
-        const dispatched = dispByVar.get(v.id) ?? 0;
         totalProdQty += Math.min(produced, req);
-        const s = produced - dispatched;
-        if (s > 0) {
-          stkQty += s;
-          stkVal += s * (varPriceMap.get(v.id) ?? 0);
+      }
+      // Stock = complete typology units (min of component stock / requiredPerUnit)
+      let stkQty = 0;
+      let stkVal = 0;
+      if (pVars.length > 0) {
+        let minStock = Number.POSITIVE_INFINITY;
+        let unitValue = 0;
+        for (const v of pVars) {
+          const produced = prodByVar.get(v.id) ?? 0;
+          const dispatched = dispByVar.get(v.id) ?? 0;
+          const componentStock = produced - dispatched;
+          if (v.requiredPerUnit > 0) {
+            minStock = Math.min(minStock, Math.floor(componentStock / v.requiredPerUnit));
+          }
+          unitValue += v.requiredPerUnit * (varPriceMap.get(v.id) ?? 0);
         }
+        stkQty = minStock === Number.POSITIVE_INFINITY ? 0 : Math.max(minStock, 0);
+        stkVal = stkQty * unitValue;
       }
       return {
         name: product.name,
@@ -672,6 +695,8 @@ export function useKpisData() {
         stock: stkQty,
         stockValue: Math.round(stkVal),
         projectName: productProjectNameMap.get(product.id) ?? "—",
+        totalProdQty,
+        totalReq,
       };
     });
   }, [
@@ -743,15 +768,11 @@ export function useKpisData() {
     }
     return Array.from(map.entries())
       .map(([id, d]) => {
-        // Find dominant work type
-        let topWt = "";
-        let topCount = 0;
-        for (const [wtId, count] of d.wtCount) {
-          if (count > topCount) {
-            topWt = wtId;
-            topCount = count;
-          }
-        }
+        // Build all work type names (sorted by qty desc)
+        const allWorkTypes = Array.from(d.wtCount.entries())
+          .sort((a, b) => b[1] - a[1])
+          .map(([wtId]) => workTypeMap.get(wtId) ?? wtId)
+          .join(", ");
         // Build m² breakdown by work type
         const wtM2Breakdown = Array.from(d.wtM2.entries())
           .map(([wtId, m2]) => ({
@@ -763,7 +784,7 @@ export function useKpisData() {
           label: crewMap.get(id) ?? "Sin cuadrilla",
           qty: d.qty,
           m2: Math.round(d.m2 * 10) / 10,
-          workTypes: workTypeMap.get(topWt) ?? "—",
+          workTypes: allWorkTypes || "—",
           totalEntries: d.entries,
           wtM2Breakdown,
         };
@@ -816,10 +837,19 @@ export function useKpisData() {
 
   // 7. Avance: by typology % and by project %
   const progressByTypology = useMemo(() => {
-    return typologyRanking.map((t) => ({
-      label: t.name,
-      pct: t.pct,
-      extra: `${t.stock} en stock`,
+    // Aggregate by typology name to avoid duplicates across projects
+    const grouped = new Map<string, { totalReq: number; totalProdQty: number; stock: number }>();
+    for (const t of typologyRanking) {
+      const prev = grouped.get(t.name) ?? { totalReq: 0, totalProdQty: 0, stock: 0 };
+      prev.totalReq += t.totalReq;
+      prev.totalProdQty += t.totalProdQty;
+      prev.stock += t.stock;
+      grouped.set(t.name, prev);
+    }
+    return Array.from(grouped.entries()).map(([name, d]) => ({
+      label: name,
+      pct: d.totalReq > 0 ? Math.round((d.totalProdQty / d.totalReq) * 100) : 0,
+      extra: `${d.stock} en stock`,
     }));
   }, [typologyRanking]);
 
@@ -850,9 +880,11 @@ export function useKpisData() {
         const entryM2 = entry.quantity * (varM2Map.get(entry.variableId) ?? 0);
         if (entryM2 === 0) continue;
 
-        // Find which workers were active on this entry's date
+        // Active members (no endDate) get ALL crew production
+        // Past members only get production within their date range
         const activeMembers = members.filter((m) => {
-          return entry.date >= m.startDate && (!m.endDate || entry.date <= m.endDate);
+          if (!m.endDate) return true;
+          return entry.date >= m.startDate && entry.date <= m.endDate;
         });
         if (activeMembers.length === 0) continue;
 

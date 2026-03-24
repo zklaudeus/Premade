@@ -1,7 +1,7 @@
 "use client";
 
 import { formatCLP, formatDateShort } from "@/lib/format";
-import type { ProductionEntry } from "@premade/types";
+import type { Crew, ProductionEntry, Worker } from "@premade/types";
 import {
   Drawer,
   DrawerContent,
@@ -22,7 +22,8 @@ import { useMemo } from "react";
 interface CrewDetailDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  crew: { id: string; name: string } | null;
+  crew: Crew | null;
+  workers: Worker[];
   prodEntries: ProductionEntry[];
   variableMap: Map<string, { m2?: number; name?: string }>;
   workTypeMap: Map<string, string>;
@@ -47,6 +48,7 @@ export function CrewDetailDrawer({
   open,
   onOpenChange,
   crew,
+  workers,
   prodEntries,
   variableMap,
   workTypeMap,
@@ -57,6 +59,15 @@ export function CrewDetailDrawer({
     () => (crew ? prodEntries.filter((e) => e.crewId === crew.id) : []),
     [prodEntries, crew]
   );
+
+  const activeMembers = useMemo(() => {
+    if (!crew?.members) return [];
+    const workerMap = new Map<string, Worker>();
+    for (const w of workers) workerMap.set(w.id, w);
+    return crew.members
+      .filter((m) => !m.endDate)
+      .map((m) => workerMap.get(m.workerId)?.name ?? "Desconocido");
+  }, [crew, workers]);
 
   const { byDate, byWorkType, totalQty, totalM2, totalPayment } = useMemo(() => {
     const dateMap = new Map<string, DayRow>();
@@ -123,6 +134,23 @@ export function CrewDetailDrawer({
         </DrawerHeader>
 
         <div className="px-4 space-y-6 overflow-y-auto hide-scrollbar flex-1">
+          {/* Members */}
+          {activeMembers.length > 0 && (
+            <div>
+              <p className="text-xs font-medium text-gray-500 mb-1.5">Integrantes</p>
+              <div className="flex flex-wrap gap-1.5">
+                {activeMembers.map((name) => (
+                  <span
+                    key={name}
+                    className="inline-flex items-center rounded-full bg-gris px-2.5 py-1 text-xs font-medium text-gray-700"
+                  >
+                    {name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Summary KPIs */}
           <div className="grid grid-cols-3 gap-4">
             <div>
