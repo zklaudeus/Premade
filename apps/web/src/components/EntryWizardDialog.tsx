@@ -1,6 +1,7 @@
 "use client";
 
 import { callFunction } from "@/lib/firebase/functions";
+import { computeEffectiveProdByVar } from "@/lib/kpi-calculations";
 import { useCrewStore } from "@/stores/crew-store";
 import { useDispatchStore } from "@/stores/dispatch-store";
 import { useProductStore } from "@/stores/product-store";
@@ -100,7 +101,8 @@ export function EntryWizardDialog({
   const [guideNumber, setGuideNumber] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  const [stockMap, setStockMap] = useState<Map<string, number>>(new Map());
+  const [rawProdEntries, setRawProdEntries] = useState<ProductionEntry[]>([]);
+  const [rawDispEntries, setRawDispEntries] = useState<DispatchEntry[]>([]);
   const [newCrewName, setNewCrewName] = useState("");
   const [creatingCrew, setCreatingCrew] = useState(false);
   const [componentSearch, setComponentSearch] = useState("");
@@ -135,7 +137,8 @@ export function EntryWizardDialog({
       setSections([]);
       setCollapsedVars(new Set());
       setGuideNumber("");
-      setStockMap(new Map());
+      setRawProdEntries([]);
+      setRawDispEntries([]);
       setComponentSearch("");
     }
   }, [open, defaultEntryType]);
@@ -172,14 +175,23 @@ export function EntryWizardDialog({
         callFunction<ProductionEntry[]>("getProductionEntriesFn", { projectId }),
         callFunction<DispatchEntry[]>("getDispatchEntriesFn", { projectId }),
       ]);
-      const prodEntries = prodRes.data ?? [];
-      const dispEntries = dispRes.data ?? [];
-      const map = new Map<string, number>();
-      for (const e of prodEntries) map.set(e.variableId, (map.get(e.variableId) ?? 0) + e.quantity);
-      for (const e of dispEntries) map.set(e.variableId, (map.get(e.variableId) ?? 0) - e.quantity);
-      setStockMap(map);
+      setRawProdEntries(prodRes.data ?? []);
+      setRawDispEntries(dispRes.data ?? []);
     })();
   }, [projectId, entryType]);
+
+  // Compute stock map using work-type-aware production aggregation
+  const stockMap = useMemo(() => {
+    if (rawProdEntries.length === 0 && rawDispEntries.length === 0) return new Map<string, number>();
+    const varWtMap = new Map(variables.map((v) => [v.id, v.workTypeIds ?? []]));
+    const prodMap = computeEffectiveProdByVar(rawProdEntries, varWtMap);
+    // Subtract dispatched
+    const map = new Map<string, number>(prodMap);
+    for (const e of rawDispEntries) {
+      map.set(e.variableId, (map.get(e.variableId) ?? 0) - e.quantity);
+    }
+    return map;
+  }, [rawProdEntries, rawDispEntries, variables]);
 
   // Auto-populate when variables load
   useEffect(() => {

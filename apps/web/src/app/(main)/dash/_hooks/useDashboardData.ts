@@ -1,6 +1,7 @@
 import type { DayActivity } from "@/components/Calendar";
 import { type AnalyticsPeriod, filterByPeriod } from "@/components/PeriodFilter";
 import { callFunction } from "@/lib/firebase/functions";
+import { computeEffectiveProdByVar } from "@/lib/kpi-calculations";
 import { useCrewStore } from "@/stores/crew-store";
 import { useDispatchStore } from "@/stores/dispatch-store";
 import { useMockData } from "@/stores/mock-store";
@@ -327,9 +328,7 @@ export function useDashboardData() {
   // Tipologías fabricadas uses ALL-TIME production (not period-filtered)
   // A tipología is "fabricated" only when ALL its components meet the requirement
   const casasFabricadas = useMemo(() => {
-    const prodByVar = new Map<string, number>();
-    for (const e of effectiveProd)
-      prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
+    const prodByVar = computeEffectiveProdByVar(effectiveProd, varWorkTypeMapEffective);
 
     const rows: CasasFabricadasRow[] = [];
     for (const [projectId, products] of effectiveProducts) {
@@ -360,7 +359,7 @@ export function useDashboardData() {
       }
     }
     return rows;
-  }, [effectiveProd, effectiveProducts, effectiveVariables, projectMap]);
+  }, [effectiveProd, effectiveProducts, effectiveVariables, projectMap, varWorkTypeMapEffective]);
 
   const casasByProject = useMemo(() => {
     const map = new Map<string, { name: string; fabricadas: number; objetivo: number }>();

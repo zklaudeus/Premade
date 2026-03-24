@@ -1,7 +1,7 @@
 import type { FilterDef } from "@/components/FilterDropdown";
 import { type AnalyticsPeriod, filterByPeriod, getDateRange } from "@/components/PeriodFilter";
 import { formatCLP } from "@/lib/format";
-import { calculateStock } from "@/lib/kpi-calculations";
+import { calculateStock, computeEffectiveProdByVar } from "@/lib/kpi-calculations";
 import { useWorkerStore } from "@/stores/worker-store";
 import type { DispatchEntry, ProductionEntry } from "@premade/types";
 import { useEffect, useMemo, useState } from "react";
@@ -94,14 +94,14 @@ export function toProjectItems(
           barMax: Math.max(p.totalDispValue, p.invoiced) || 1,
           tooltip: `de ${formatCLP(p.totalDispValue)} despachado total`,
         };
-      // Avance — tooltip shows typology breakdown
-      const tip =
-        p.typologyBreakdown.length > 0
-          ? p.typologyBreakdown
-              .slice(0, 5)
-              .map((t) => `${t.name}: ${t.produced}/${t.required}`)
-              .join(" · ")
-          : undefined;
+      // Avance — tooltip shows typology count + breakdown
+      const total = p.typologyBreakdown.length;
+      if (total === 0)
+        return { label: p.label, value: p.avance, displayValue: `${p.avance}%` };
+      const shown = p.typologyBreakdown.slice(0, 5);
+      const details = shown.map((t) => `${t.name}: ${t.produced}/${t.required}`).join(" · ");
+      const extra = total > 5 ? ` (+${total - 5} más)` : "";
+      const tip = `${total} tipología${total === 1 ? "" : "s"} — ${details}${extra}`;
       return { label: p.label, value: p.avance, displayValue: `${p.avance}%`, tooltip: tip };
     })
     .sort((a, b) => b.value - a.value);
@@ -445,9 +445,7 @@ export function useKpisData() {
   }, [effectiveProducts]);
 
   const { avanceGlobal, totalRequired } = useMemo(() => {
-    const prodByVar = new Map<string, number>();
-    for (const e of filteredProd) // all-time, not period-filtered
-      prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
+    const prodByVar = computeEffectiveProdByVar(filteredProd, varWorkTypeMapEffective);
     let totalReq = 0;
     let totalProdQty = 0;
     for (const v of filteredVars) {
@@ -460,7 +458,7 @@ export function useKpisData() {
       avanceGlobal: totalReq > 0 ? Math.round((totalProdQty / totalReq) * 100) : 0,
       totalRequired: totalReq,
     };
-  }, [filteredProd, filteredVars, productQtyMap]);
+  }, [filteredProd, filteredVars, productQtyMap, varWorkTypeMapEffective]);
 
   // Ratio despacho
   const dispatchRatio = totalProd === 0 ? 0 : Math.round((totalDisp / totalProd) * 100);
@@ -495,10 +493,8 @@ export function useKpisData() {
     );
     // Stock value = (produced - dispatched) × price, per variable
     let sv = 0;
-    const prodMap = new Map<string, number>();
+    const prodMap = computeEffectiveProdByVar(filteredProd, varWorkTypeMapEffective);
     const dispMap = new Map<string, number>();
-    for (const e of filteredProd)
-      prodMap.set(e.variableId, (prodMap.get(e.variableId) ?? 0) + e.quantity);
     for (const e of filteredDisp)
       dispMap.set(e.variableId, (dispMap.get(e.variableId) ?? 0) + e.quantity);
     for (const [vid, produced] of prodMap) {
@@ -507,7 +503,7 @@ export function useKpisData() {
       if (stk > 0) sv += stk * (varPriceMap.get(vid) ?? 0);
     }
     return { totalInvoicedValue: inv, totalUninvoicedValue: uninv, stockValue: sv };
-  }, [periodDisp, varPriceMap, filteredProd, filteredDisp]);
+  }, [periodDisp, varPriceMap, filteredProd, filteredDisp, varWorkTypeMapEffective]);
 
   // ── Comparison ────────────────────────────────────────────
   const prevProd = useMemo(
@@ -605,10 +601,9 @@ export function useKpisData() {
         else saldoPorFacturar += val;
       }
 
-      // All-time prod/disp by variable for this project
-      const atProdByVar = new Map<string, number>();
-      for (const e of filteredProd.filter((x) => x.projectId === proj.id))
-        atProdByVar.set(e.variableId, (atProdByVar.get(e.variableId) ?? 0) + e.quantity);
+      // All-time prod/disp by variable for this project (work-type-aware)
+      const projProdAllTime = filteredProd.filter((x) => x.projectId === proj.id);
+      const atProdByVar = computeEffectiveProdByVar(projProdAllTime, varWorkTypeMapEffective);
       const atDispByVar = new Map<string, number>();
       for (const e of filteredDisp.filter((x) => x.projectId === proj.id))
         atDispByVar.set(e.variableId, (atDispByVar.get(e.variableId) ?? 0) + e.quantity);
@@ -629,10 +624,7 @@ export function useKpisData() {
         saldoEnStock += Math.max(0, produced - dispatched) * (varPriceMap.get(vid) ?? 0);
       }
 
-      // Tipologías fabricadas
-      const prodByVar = new Map<string, number>();
-      for (const e of filteredProd.filter((x) => x.projectId === proj.id))
-        prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
+      // Tipologías fabricadas (reuse atProdByVar — same all-time effective production)
       const projProducts = effectiveProducts.get(proj.id) ?? [];
       let tipFabricadas = 0;
       let tipObjetivo = 0;
@@ -643,7 +635,7 @@ export function useKpisData() {
         if (pVars.length === 0) continue;
         let minCasas = Number.POSITIVE_INFINITY;
         for (const v of pVars) {
-          const produced = prodByVar.get(v.id) ?? 0;
+          const produced = atProdByVar.get(v.id) ?? 0;
           minCasas = Math.min(
             minCasas,
             v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0
@@ -680,15 +672,14 @@ export function useKpisData() {
     varPriceMap,
     productQtyMap,
     projectFilter,
+    varWorkTypeMapEffective,
   ]);
 
   // ── Rankings ──────────────────────────────────────────────
 
   // 1. Projects: avance % + dispatched qty + invoiced $
   const projectRanking = useMemo(() => {
-    const prodByVar = new Map<string, number>();
-    for (const e of filteredProd)
-      prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
+    const prodByVar = computeEffectiveProdByVar(filteredProd, varWorkTypeMapEffective);
     const dispByProj = new Map<string, number>();
     for (const e of periodDisp)
       dispByProj.set(e.projectId, (dispByProj.get(e.projectId) ?? 0) + e.quantity);
@@ -775,13 +766,12 @@ export function useKpisData() {
     varPriceMap,
     productNameMap,
     productQtyMap,
+    varWorkTypeMapEffective,
   ]);
 
   // 2. Typologies: avance % + stock qty + stock value
   const typologyRanking = useMemo(() => {
-    const prodByVar = new Map<string, number>();
-    for (const e of filteredProd)
-      prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
+    const prodByVar = computeEffectiveProdByVar(filteredProd, varWorkTypeMapEffective);
     const dispByVar = new Map<string, number>();
     for (const e of filteredDisp)
       dispByVar.set(e.variableId, (dispByVar.get(e.variableId) ?? 0) + e.quantity);
@@ -847,6 +837,7 @@ export function useKpisData() {
     filteredVars,
     varPriceMap,
     productProjectNameMap,
+    varWorkTypeMapEffective,
   ]);
 
   // 3. Financial: invoiced $ + uninvoiced $ per project

@@ -1,6 +1,54 @@
 import type { DispatchEntry, ProductionEntry, Variable } from "@premade/types";
 
 /**
+ * Computes effective produced quantity per variable, accounting for work types.
+ * When a component has multiple workTypeIds, a unit is only "produced" when ALL
+ * work types are done — the effective count is min(qty per workTypeId).
+ * For single/no work type components, the sum of entries is used as-is.
+ */
+export function computeEffectiveProdByVar(
+  entries: Pick<ProductionEntry, "variableId" | "workTypeId" | "quantity">[],
+  varWorkTypeIds: Map<string, string[]>,
+): Map<string, number> {
+  // Group by (variableId, workTypeId)
+  const byVarAndWt = new Map<string, Map<string, number>>();
+  for (const e of entries) {
+    let wtMap = byVarAndWt.get(e.variableId);
+    if (!wtMap) {
+      wtMap = new Map();
+      byVarAndWt.set(e.variableId, wtMap);
+    }
+    wtMap.set(e.workTypeId, (wtMap.get(e.workTypeId) ?? 0) + e.quantity);
+  }
+
+  const result = new Map<string, number>();
+  for (const [varId, wtMap] of byVarAndWt) {
+    const requiredWts = varWorkTypeIds.get(varId) ?? [];
+    if (requiredWts.length <= 1) {
+      // Single or no work type — sum all entries
+      let total = 0;
+      for (const qty of wtMap.values()) total += qty;
+      result.set(varId, total);
+    } else {
+      // Multiple work types — only count completed units (min across all required)
+      let min = Number.POSITIVE_INFINITY;
+      for (const wtId of requiredWts) {
+        min = Math.min(min, wtMap.get(wtId) ?? 0);
+      }
+      result.set(varId, min === Number.POSITIVE_INFINITY ? 0 : min);
+    }
+  }
+  return result;
+}
+
+/**
+ * Builds a varWorkTypeIds map from an array of Variables.
+ */
+export function buildVarWorkTypeIdsMap(variables: Variable[]): Map<string, string[]> {
+  return new Map(variables.map((v) => [v.id, v.workTypeIds ?? []]));
+}
+
+/**
  * Calculates equivalent houses produced.
  * equivalentHouses = totalProduced / requiredPerUnit
  * Takes the minimum across all variables (bottleneck).
@@ -14,19 +62,16 @@ export function calculateEquivalentHouses(
     return { produced: 0, total: totalHouses };
   }
 
-  // Aggregate production by variableId
-  const producedByVariable: Record<string, number> = {};
-  for (const entry of productionEntries) {
-    producedByVariable[entry.variableId] =
-      (producedByVariable[entry.variableId] ?? 0) + entry.quantity;
-  }
+  // Aggregate production by variableId (work-type-aware)
+  const wtMap = buildVarWorkTypeIdsMap(variables);
+  const producedByVariable = computeEffectiveProdByVar(productionEntries, wtMap);
 
   // For each variable, how many "units" (houses) could be built
   let minEquivalent = Number.POSITIVE_INFINITY;
   for (const variable of variables) {
     const totalRequired = variable.requiredPerUnit * totalHouses;
     if (totalRequired === 0) continue;
-    const produced = producedByVariable[variable.id] ?? 0;
+    const produced = producedByVariable.get(variable.id) ?? 0;
     const equivalent = produced / variable.requiredPerUnit;
     minEquivalent = Math.min(minEquivalent, equivalent);
   }
@@ -61,19 +106,17 @@ export function calculateStock(
   required: number;
   percentage: number;
 }> {
-  const producedMap: Record<string, number> = {};
+  // Work-type-aware production aggregation
+  const wtMap = buildVarWorkTypeIdsMap(variables);
+  const producedMap = computeEffectiveProdByVar(productionEntries, wtMap);
   const dispatchedMap: Record<string, number> = {};
-
-  for (const entry of productionEntries) {
-    producedMap[entry.variableId] = (producedMap[entry.variableId] ?? 0) + entry.quantity;
-  }
 
   for (const entry of dispatchEntries) {
     dispatchedMap[entry.variableId] = (dispatchedMap[entry.variableId] ?? 0) + entry.quantity;
   }
 
   return variables.map((v) => {
-    const produced = producedMap[v.id] ?? 0;
+    const produced = producedMap.get(v.id) ?? 0;
     const dispatched = dispatchedMap[v.id] ?? 0;
     const productQty = v.productId ? (productQtyMap.get(v.productId) ?? 0) : 0;
     const required = v.requiredPerUnit * productQty;
@@ -105,14 +148,13 @@ export function calculateCompletionPercentage(
   let totalProduced = 0;
   let totalRequired = 0;
 
-  const producedMap: Record<string, number> = {};
-  for (const entry of productionEntries) {
-    producedMap[entry.variableId] = (producedMap[entry.variableId] ?? 0) + entry.quantity;
-  }
+  // Work-type-aware production aggregation
+  const wtMap = buildVarWorkTypeIdsMap(variables);
+  const producedMap = computeEffectiveProdByVar(productionEntries, wtMap);
 
   for (const v of variables) {
     totalRequired += v.requiredPerUnit * totalHouses;
-    totalProduced += producedMap[v.id] ?? 0;
+    totalProduced += producedMap.get(v.id) ?? 0;
   }
 
   if (totalRequired === 0) return 0;

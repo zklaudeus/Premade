@@ -4,6 +4,7 @@ import {
   calculateEquivalentHouses,
   calculateProductionValue,
   calculateStock,
+  computeEffectiveProdByVar,
   cumulativeProduction,
 } from "@/lib/kpi-calculations";
 import type { DispatchEntry, ProductionEntry, Variable } from "@premade/types";
@@ -300,5 +301,108 @@ describe("cumulativeProduction", () => {
     const result = cumulativeProduction(entries);
     expect(result[0]!.date).toBe("2026-01-10");
     expect(result[1]!.date).toBe("2026-01-15");
+  });
+});
+
+describe("computeEffectiveProdByVar", () => {
+  it("sums normally for single work type", () => {
+    const entries = [
+      makeProd({ variableId: "v1", workTypeId: "wt-1", quantity: 7 }),
+      makeProd({ variableId: "v1", workTypeId: "wt-1", quantity: 3 }),
+    ];
+    const wtMap = new Map([["v1", ["wt-1"]]]);
+    const result = computeEffectiveProdByVar(entries, wtMap);
+    expect(result.get("v1")).toBe(10);
+  });
+
+  it("sums normally when variable has no work types defined", () => {
+    const entries = [
+      makeProd({ variableId: "v1", workTypeId: "wt-1", quantity: 5 }),
+      makeProd({ variableId: "v1", workTypeId: "wt-2", quantity: 3 }),
+    ];
+    const wtMap = new Map<string, string[]>([["v1", []]]);
+    const result = computeEffectiveProdByVar(entries, wtMap);
+    expect(result.get("v1")).toBe(8);
+  });
+
+  it("takes min across work types for multi-work-type component", () => {
+    // Component requires aislación + revestimiento
+    const entries = [
+      makeProd({ variableId: "v1", workTypeId: "aislacion", quantity: 7 }),
+      makeProd({ variableId: "v1", workTypeId: "revestimiento", quantity: 7 }),
+    ];
+    const wtMap = new Map([["v1", ["aislacion", "revestimiento"]]]);
+    const result = computeEffectiveProdByVar(entries, wtMap);
+    // min(7, 7) = 7, NOT 14
+    expect(result.get("v1")).toBe(7);
+  });
+
+  it("uses bottleneck work type when counts differ", () => {
+    const entries = [
+      makeProd({ variableId: "v1", workTypeId: "wt-a", quantity: 10 }),
+      makeProd({ variableId: "v1", workTypeId: "wt-b", quantity: 3 }),
+    ];
+    const wtMap = new Map([["v1", ["wt-a", "wt-b"]]]);
+    const result = computeEffectiveProdByVar(entries, wtMap);
+    expect(result.get("v1")).toBe(3);
+  });
+
+  it("returns 0 when a required work type has no entries", () => {
+    const entries = [
+      makeProd({ variableId: "v1", workTypeId: "wt-a", quantity: 10 }),
+    ];
+    // wt-b is required but has no entries → min(10, 0) = 0
+    const wtMap = new Map([["v1", ["wt-a", "wt-b"]]]);
+    const result = computeEffectiveProdByVar(entries, wtMap);
+    expect(result.get("v1")).toBe(0);
+  });
+
+  it("handles multiple variables independently", () => {
+    const entries = [
+      makeProd({ variableId: "v1", workTypeId: "wt-a", quantity: 10 }),
+      makeProd({ variableId: "v1", workTypeId: "wt-b", quantity: 5 }),
+      makeProd({ variableId: "v2", workTypeId: "wt-c", quantity: 20 }),
+    ];
+    const wtMap = new Map([
+      ["v1", ["wt-a", "wt-b"]],
+      ["v2", ["wt-c"]],
+    ]);
+    const result = computeEffectiveProdByVar(entries, wtMap);
+    expect(result.get("v1")).toBe(5); // min(10, 5)
+    expect(result.get("v2")).toBe(20); // single work type → sum
+  });
+
+  it("integrates correctly with calculateEquivalentHouses", () => {
+    // Component with requiredPerUnit=7 and 2 work types
+    const vars = [
+      makeVariable({ id: "v1", requiredPerUnit: 7, workTypeIds: ["wt-a", "wt-b"] }),
+    ];
+    const entries = [
+      makeProd({ variableId: "v1", workTypeId: "wt-a", quantity: 7 }),
+      makeProd({ variableId: "v1", workTypeId: "wt-b", quantity: 7 }),
+    ];
+    // Effective production = min(7,7) = 7. Houses = floor(7/7) = 1
+    const result = calculateEquivalentHouses(entries, vars, 10);
+    expect(result.produced).toBe(1);
+  });
+
+  it("old bug: without fix would have counted 14 instead of 7", () => {
+    // This is the exact scenario reported by the user
+    const vars = [
+      makeVariable({ id: "panel-a", requiredPerUnit: 7, workTypeIds: ["aislacion", "revestimiento"] }),
+    ];
+    const entries = [
+      makeProd({ variableId: "panel-a", workTypeId: "aislacion", quantity: 7 }),
+      makeProd({ variableId: "panel-a", workTypeId: "revestimiento", quantity: 7 }),
+    ];
+    // CORRECT: 7 panels produced (min(7,7) = 7), NOT 14
+    // floor(7/7) = 1 tipología
+    const result = calculateEquivalentHouses(entries, vars, 10);
+    expect(result.produced).toBe(1);
+
+    // Stock should also be correct
+    const stock = calculateStock([], [], [{ ...vars[0]!, productId: "prod-1" }], new Map([["prod-1", 10]]));
+    // With 0 production entries, stock = 0
+    expect(stock[0]!.produced).toBe(0);
   });
 });
