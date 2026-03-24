@@ -98,6 +98,7 @@ export default function KPIsPage() {
     progressByTypology,
     progressByProject,
     workerRanking,
+    perProjectStats,
   } = useKpisData();
 
   // ── Tab states for ranking cards ──────────────────────────
@@ -162,6 +163,7 @@ export default function KPIsPage() {
                     financialRanking,
                     workTypeRanking,
                     workerRanking,
+                    perProjectStats,
                   })
                 }
               >

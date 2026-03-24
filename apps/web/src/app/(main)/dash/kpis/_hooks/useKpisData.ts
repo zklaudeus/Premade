@@ -556,6 +556,122 @@ export function useKpisData() {
     [periodProd, periodDisp]
   );
 
+  // ── Per-project detailed stats (for print report) ─────────
+  const perProjectStats = useMemo(() => {
+    const projs =
+      projectFilter !== "all"
+        ? effectiveProjects.filter((p) => p.id === projectFilter)
+        : effectiveProjects;
+
+    return projs.map((proj) => {
+      const projVars = effectiveVariables.filter((v) => v.projectId === proj.id);
+
+      // Period production & dispatch for this project
+      const projProdPeriod = periodProd.filter((e) => e.projectId === proj.id);
+      const projDispPeriod = periodDisp.filter((e) => e.projectId === proj.id);
+
+      const totalProducido = projProdPeriod.reduce((s, e) => s + e.quantity, 0);
+      const totalDespachado = projDispPeriod.reduce((s, e) => s + e.quantity, 0);
+      const stockQty = totalProducido - totalDespachado;
+
+      // Producción valorizada
+      let produccionValorizada = 0;
+      for (const e of projProdPeriod) {
+        produccionValorizada += e.quantity * (varPriceMap.get(e.variableId) ?? 0);
+      }
+
+      // Saldo despachado
+      let saldoDespachado = 0;
+      for (const e of projDispPeriod) {
+        saldoDespachado += e.quantity * (varPriceMap.get(e.variableId) ?? 0);
+      }
+
+      // Facturado / por facturar
+      let facturado = 0;
+      let saldoPorFacturar = 0;
+      for (const e of projDispPeriod) {
+        const val = e.quantity * (varPriceMap.get(e.variableId) ?? 0);
+        if (e.invoiced) facturado += val;
+        else saldoPorFacturar += val;
+      }
+
+      // All-time prod/disp by variable for this project
+      const atProdByVar = new Map<string, number>();
+      for (const e of filteredProd.filter((x) => x.projectId === proj.id))
+        atProdByVar.set(e.variableId, (atProdByVar.get(e.variableId) ?? 0) + e.quantity);
+      const atDispByVar = new Map<string, number>();
+      for (const e of filteredDisp.filter((x) => x.projectId === proj.id))
+        atDispByVar.set(e.variableId, (atDispByVar.get(e.variableId) ?? 0) + e.quantity);
+
+      // Saldo por producir
+      let saldoPorProducir = 0;
+      for (const v of projVars) {
+        const prodQty = productQtyMap.get(v.productId) ?? 0;
+        const required = v.requiredPerUnit * prodQty;
+        const produced = atProdByVar.get(v.id) ?? 0;
+        saldoPorProducir += Math.max(0, required - produced) * (v.price ?? 0);
+      }
+
+      // Saldo en stock
+      let saldoEnStock = 0;
+      for (const [vid, produced] of atProdByVar) {
+        const dispatched = atDispByVar.get(vid) ?? 0;
+        saldoEnStock += Math.max(0, produced - dispatched) * (varPriceMap.get(vid) ?? 0);
+      }
+
+      // Tipologías fabricadas
+      const prodByVar = new Map<string, number>();
+      for (const e of filteredProd.filter((x) => x.projectId === proj.id))
+        prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
+      const projProducts = effectiveProducts.get(proj.id) ?? [];
+      let tipFabricadas = 0;
+      let tipObjetivo = 0;
+      for (const product of projProducts) {
+        const pVars = projVars.filter(
+          (v) => v.productId === product.id && v.kind !== "material"
+        );
+        if (pVars.length === 0) continue;
+        let minCasas = Number.POSITIVE_INFINITY;
+        for (const v of pVars) {
+          const produced = prodByVar.get(v.id) ?? 0;
+          minCasas = Math.min(
+            minCasas,
+            v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0
+          );
+        }
+        if (minCasas === Number.POSITIVE_INFINITY) minCasas = 0;
+        tipFabricadas += minCasas;
+        tipObjetivo += product.quantity;
+      }
+
+      return {
+        projectName: proj.name,
+        totalProducido,
+        totalDespachado,
+        stock: stockQty,
+        produccionValorizada: Math.round(produccionValorizada),
+        saldoDespachado: Math.round(saldoDespachado),
+        saldoPorProducir: Math.round(saldoPorProducir),
+        facturado: Math.round(facturado),
+        saldoPorFacturar: Math.round(saldoPorFacturar),
+        saldoEnStock: Math.round(saldoEnStock),
+        tipFabricadas,
+        tipObjetivo,
+      };
+    });
+  }, [
+    effectiveProjects,
+    effectiveVariables,
+    effectiveProducts,
+    periodProd,
+    periodDisp,
+    filteredProd,
+    filteredDisp,
+    varPriceMap,
+    productQtyMap,
+    projectFilter,
+  ]);
+
   // ── Rankings ──────────────────────────────────────────────
 
   // 1. Projects: avance % + dispatched qty + invoiced $
@@ -977,5 +1093,6 @@ export function useKpisData() {
     progressByTypology,
     progressByProject,
     workerRanking,
+    perProjectStats,
   };
 }

@@ -34,6 +34,20 @@ export interface KpiPrintData {
   financialRanking: Array<{ label: string; invoiced: number; uninvoiced: number }>;
   workTypeRanking: Array<{ label: string; qty: number; m2: number }>;
   workerRanking: Array<{ label: string; m2: number }>;
+  perProjectStats: Array<{
+    projectName: string;
+    totalProducido: number;
+    totalDespachado: number;
+    stock: number;
+    produccionValorizada: number;
+    saldoDespachado: number;
+    saldoPorProducir: number;
+    facturado: number;
+    saldoPorFacturar: number;
+    saldoEnStock: number;
+    tipFabricadas: number;
+    tipObjetivo: number;
+  }>;
 }
 
 // ─── Helpers ────────────────────────────────────────────────
@@ -212,6 +226,30 @@ export function printKpiReport(data: KpiPrintData) {
         }
       : null;
 
+  // ── 9. Detalle completo por proyecto ──────────────────────
+  const projectDetailSections: PrintSection[] = data.perProjectStats
+    .filter((p) => p.totalProducido > 0 || p.totalDespachado > 0 || p.tipObjetivo > 0)
+    .map((p) => {
+      const avance = p.tipObjetivo > 0 ? Math.round((p.tipFabricadas / p.tipObjetivo) * 100) : 0;
+      return {
+        title: `Estadísticas — ${p.projectName}`,
+        columns: [{ header: "Indicador" }, { header: "Valor", align: "right" as const }],
+        rows: [
+          { cells: ["Tip. fabricadas", `${fmtNum(p.tipFabricadas)} / ${fmtNum(p.tipObjetivo)}`] },
+          { cells: ["Avance", `${avance}%`] },
+          { cells: ["Fabricados (período)", fmtNum(p.totalProducido)] },
+          { cells: ["Despachados (período)", fmtNum(p.totalDespachado)] },
+          { cells: ["Stock", fmtNum(p.stock)] },
+          { cells: ["Producción valorizada", formatCLP(p.produccionValorizada)] },
+          { cells: ["Saldo despachado", formatCLP(p.saldoDespachado)] },
+          { cells: ["Saldo por producir", formatCLP(p.saldoPorProducir)] },
+          { cells: ["Facturado", formatCLP(p.facturado)] },
+          { cells: ["Saldo por facturar", formatCLP(p.saldoPorFacturar)] },
+          { cells: ["Saldo en stock", formatCLP(p.saldoEnStock)] },
+        ],
+      };
+    });
+
   // ── Totals ────────────────────────────────────────────────
   const totalInv = data.financialRanking.reduce((s, f) => s + f.invoiced, 0);
   const totalUninv = data.financialRanking.reduce((s, f) => s + f.uninvoiced, 0);
@@ -240,6 +278,7 @@ export function printKpiReport(data: KpiPrintData) {
     crewSection,
     workerSection,
     financialByProject,
+    ...projectDetailSections,
   ].filter((s): s is PrintSection => s !== null);
 
   const page: PrintDocumentOptions = {

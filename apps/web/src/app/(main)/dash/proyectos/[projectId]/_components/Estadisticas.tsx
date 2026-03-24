@@ -139,6 +139,13 @@ export function Estadisticas({
           )}
           {statsVariableFilter === "all" && totalCasasObj > 0 && (
             <KpiCard
+              label="Tip. producidas"
+              value={totalCasasFab}
+              tooltip={`${totalCasasFab} tipologías equivalentes fabricadas de ${totalCasasObj} objetivo`}
+            />
+          )}
+          {statsVariableFilter === "all" && totalCasasObj > 0 && (
+            <KpiCard
               label="Avance tipologías"
               value={`${totalCasasFab} / ${totalCasasObj}`}
               tooltip="Tipologías equivalentes fabricadas vs objetivo total"
