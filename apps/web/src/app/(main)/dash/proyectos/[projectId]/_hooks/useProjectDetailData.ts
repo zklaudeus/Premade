@@ -243,9 +243,11 @@ export function useProjectDetailData(projectId: string) {
     [effectiveProducts, statsProductFilter]
   );
 
+  // Tipologías fabricadas — uses ALL-TIME production, not period-filtered
+  // A tipología is "fabricated" only when ALL its components meet the requirement
   const casasFabricadas = useMemo(() => {
     const prodByVar = new Map<string, number>();
-    for (const e of statsProd)
+    for (const e of effectiveProdEntries)
       prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
     return filteredProducts.map((product) => {
       // Use effectiveVarsByProduct which has ALL variables for this product
@@ -274,7 +276,7 @@ export function useProjectDetailData(projectId: string) {
         porcentaje: product.quantity > 0 ? Math.round((minCasas / product.quantity) * 100) : 0,
       };
     });
-  }, [statsProd, filteredProducts, effectiveVarsByProduct]);
+  }, [effectiveProdEntries, filteredProducts, effectiveVarsByProduct]);
 
   const totalCasasFab = casasFabricadas.reduce((s, r) => s + r.fabricadas, 0);
   const totalCasasObj = casasFabricadas.reduce((s, r) => s + r.objective, 0);

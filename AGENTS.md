@@ -654,11 +654,24 @@ export const useProjectStore = create<ProjectStore>()(
 
 ## KPI Calculations
 
+### ⚠️ REGLA CRÍTICA: Cálculos de Tipologías Fabricadas
+Una tipología se cuenta como "fabricada" SOLO cuando **TODOS** sus componentes cumplen el requerimiento.
+- Se usa el MÍNIMO de `floor(producido / requeridoPorUnidad)` entre TODOS los componentes
+- Si un componente tiene 0 producción → la tipología tiene 0 fabricadas
+- Siempre usar `effectiveVarsByProduct` (mapa directo), NUNCA buscar variables por producción existente
+- La producción de componentes debe usar datos **all-time** (sin filtro de período) para determinar completitud
+
+### ⚠️ REGLA: Trabajadores y Cuadrillas
+Los m² producidos por una cuadrilla se atribuyen **completos** a cada trabajador activo de la cuadrilla en esa fecha.
+- NO se divide entre los miembros — cada trabajador recibe el total de m² de la cuadrilla
+- Esto es intencional: en la empresa, el trabajo de la cuadrilla se atribuye al grupo completo
+- Se verifica `startDate` y `endDate` del membership para saber si estaba activo en la fecha de la entrada
+
 | KPI | Fórmula |
 |-----|---------|
-| Casas equivalentes | `totalProducido[panel] / requeridoPorCasa[panel]` |
-| Stock | `producido[panel] - despachado[panel]` |
-| % Completado | `(Σ producido / Σ requerido) × 100` |
+| Tipologías fabricadas | `min(floor(producido[comp] / requerido[comp])) para TODOS los componentes` |
+| Stock | `producido[comp] - despachado[comp]` (acumulado all-time) |
+| % Completado (avance) | `(Σ min(producido, requerido) / Σ requerido) × 100` |
 | Valor prefabricado | `Σ (costoUnitario × cantidadProducida)` |
 | Producción hoy | `entries.filter(e => e.date === today)` |
 

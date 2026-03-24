@@ -324,9 +324,11 @@ export function useDashboardData() {
   }, [filteredProdKpi, varWorkTypeMapEffective, varM2Map]);
 
   // ─── Casas fabricadas ─────────────────────────────────────
+  // Tipologías fabricadas uses ALL-TIME production (not period-filtered)
+  // A tipología is "fabricated" only when ALL its components meet the requirement
   const casasFabricadas = useMemo(() => {
     const prodByVar = new Map<string, number>();
-    for (const e of filteredProdKpi)
+    for (const e of effectiveProd)
       prodByVar.set(e.variableId, (prodByVar.get(e.variableId) ?? 0) + e.quantity);
 
     const rows: CasasFabricadasRow[] = [];
@@ -358,7 +360,7 @@ export function useDashboardData() {
       }
     }
     return rows;
-  }, [filteredProdKpi, effectiveProducts, effectiveVariables, projectMap]);
+  }, [effectiveProd, effectiveProducts, effectiveVariables, projectMap]);
 
   const casasByProject = useMemo(() => {
     const map = new Map<string, { name: string; fabricadas: number; objetivo: number }>();

@@ -576,25 +576,38 @@ export function useKpisData() {
       const pVars = effectiveVariables.filter((v) => v.projectId === proj.id);
       let totalReq = 0;
       let totalProdQty = 0;
-      const prodGroups = new Map<string, { name: string; produced: number; required: number }>();
+      // Group variables by product to compute tipología-level fabricadas
+      const prodGroupVars = new Map<string, { name: string; qty: number; vars: Array<{ id: string; requiredPerUnit: number }> }>();
       for (const v of pVars) {
-        // Use the product's quantity, NOT proj.totalHouses
         const productQty = productQtyMap.get(v.productId) ?? 0;
         const req = v.requiredPerUnit * productQty;
         totalReq += req;
         const produced = Math.min(prodByVar.get(v.id) ?? 0, req);
         totalProdQty += produced;
         const pn = productNameMap.get(v.productId) ?? v.productId;
-        const existing = prodGroups.get(v.productId);
+        const existing = prodGroupVars.get(v.productId);
         if (existing) {
-          existing.produced += produced;
-          existing.required += req;
+          existing.vars.push({ id: v.id, requiredPerUnit: v.requiredPerUnit });
         } else {
-          prodGroups.set(v.productId, { name: pn, produced, required: req });
+          prodGroupVars.set(v.productId, {
+            name: pn,
+            qty: productQty,
+            vars: [{ id: v.id, requiredPerUnit: v.requiredPerUnit }],
+          });
         }
       }
-      const typologyBreakdown = Array.from(prodGroups.values())
-        .filter((t) => t.required > 0)
+      // Calculate tipologías fabricadas per product (min of floor(produced/requiredPerUnit))
+      const typologyBreakdown = Array.from(prodGroupVars.values())
+        .filter((g) => g.qty > 0)
+        .map((g) => {
+          let minFab = Number.POSITIVE_INFINITY;
+          for (const v of g.vars) {
+            const produced = prodByVar.get(v.id) ?? 0;
+            minFab = Math.min(minFab, v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0);
+          }
+          if (minFab === Number.POSITIVE_INFINITY) minFab = 0;
+          return { name: g.name, produced: minFab, required: g.qty };
+        })
         .sort((a, b) => b.required - a.required);
       const pct = totalReq > 0 ? Math.round((totalProdQty / totalReq) * 100) : 0;
       // Total produced qty for this project (all entries, not capped)
@@ -843,14 +856,13 @@ export function useKpisData() {
         });
         if (activeMembers.length === 0) continue;
 
-        // Divide m² equally among active workers in the crew on that date
-        const perWorkerM2 = entryM2 / activeMembers.length;
-
+        // Each active worker gets the FULL m² of the crew (not divided)
+        // This is the business rule: crew work is attributed entirely to each member
         for (const m of activeMembers) {
           const prev = map.get(m.workerId) ?? { m2: 0, crewM2: new Map() };
-          prev.m2 += perWorkerM2;
+          prev.m2 += entryM2;
           const crewName = crew.name;
-          prev.crewM2.set(crewName, (prev.crewM2.get(crewName) ?? 0) + perWorkerM2);
+          prev.crewM2.set(crewName, (prev.crewM2.get(crewName) ?? 0) + entryM2);
           map.set(m.workerId, prev);
         }
       }
