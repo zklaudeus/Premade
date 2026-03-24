@@ -21,6 +21,7 @@ import {
 } from "@premade/ui/components/table";
 import { IconBox, IconChevronDown, IconDots } from "@tabler/icons-react";
 import { Fragment, useMemo, useState } from "react";
+import { formatCLP } from "@/lib/format";
 import { ProductoDrawer } from "./ProductoDrawer";
 
 interface TipologiasProps {
@@ -75,6 +76,20 @@ export function Tipologias({
     }
     return result;
   }, [products, varsByProduct, prodByVariable]);
+
+  // Calculate total price per product: sum of (variable.price × requiredPerUnit)
+  const priceByProduct = useMemo(() => {
+    const result = new Map<string, number>();
+    for (const product of products) {
+      const pVars = varsByProduct.get(product.id) ?? [];
+      let total = 0;
+      for (const v of pVars) {
+        total += (v.price ?? 0) * v.requiredPerUnit;
+      }
+      result.set(product.id, total);
+    }
+    return result;
+  }, [products, varsByProduct]);
 
   function toggleExpand(id: string) {
     setExpandedProducts((prev) => {
@@ -146,7 +161,12 @@ export function Tipologias({
                 <TableHead className={`w-[15%] ${expanded ? "text-sm" : "text-xs"}`}>
                   Cantidad
                 </TableHead>
-                <TableHead className={`w-[20%] text-right ${expanded ? "text-sm" : "text-xs"}`}>
+                {expanded && (
+                  <TableHead className="w-[15%] text-right text-sm">
+                    Precio
+                  </TableHead>
+                )}
+                <TableHead className={`${expanded ? "w-[15%]" : "w-[20%]"} text-right ${expanded ? "text-sm" : "text-xs"}`}>
                   Acciones
                 </TableHead>
               </TableRow>
@@ -177,6 +197,11 @@ export function Tipologias({
                         <span className="text-gray-400"> / </span>
                         <span className="text-gray-500">{product.quantity}</span>
                       </TableCell>
+                      {expanded && (
+                        <TableCell className="font-medium text-right text-gray-600">
+                          {formatCLP(priceByProduct.get(product.id) ?? 0)}
+                        </TableCell>
+                      )}
                       <TableCell className="text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -234,7 +259,7 @@ export function Tipologias({
                     </TableRow>
                     {isExpanded && (
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={5} className="p-0 border-b border-gray-100">
+                        <TableCell colSpan={expanded ? 6 : 5} className="p-0 border-b border-gray-100">
                           {pVars.length === 0 ? (
                             <div className="px-14 py-4 text-xs text-gray-400 font-medium">
                               Sin componentes
@@ -253,7 +278,8 @@ export function Tipologias({
                                     <th className="text-right pb-2 pr-3">Req</th>
                                     <th className="text-right pb-2 pr-3">Fab.</th>
                                     <th className="text-right pb-2 pr-3">Total</th>
-                                    <th className="text-right pb-2">%</th>
+                                    <th className="text-right pb-2 pr-3">%</th>
+                                    <th className="text-right pb-2">Precio</th>
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -281,7 +307,7 @@ export function Tipologias({
                                         <td className="py-1.5 pr-3 font-medium text-right text-gray-400">
                                           {required}
                                         </td>
-                                        <td className="py-1.5 font-medium text-right">
+                                        <td className="py-1.5 pr-3 font-medium text-right">
                                           <span
                                             className={
                                               pct >= 100
@@ -293,6 +319,9 @@ export function Tipologias({
                                           >
                                             {pct}%
                                           </span>
+                                        </td>
+                                        <td className="py-1.5 font-medium text-right text-gray-600">
+                                          {formatCLP((v.price ?? 0) * v.requiredPerUnit)}
                                         </td>
                                       </tr>
                                     );

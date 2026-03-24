@@ -400,9 +400,11 @@ export async function generateMonthlyBillingReport(
 
 /**
  * Generate a monthly billing report for a single worker.
- * Finds the worker's crew, filters production entries to only those
- * dated within the worker's active membership periods, and credits
- * the full crew quantity (no division) for each matching entry.
+ * Finds ALL crews the worker belongs to (membership overlapping the month),
+ * collects ALL production entries for those crews in the billing month,
+ * and credits the full crew quantity (no division).
+ * If a worker belongs to a crew during ANY part of the month,
+ * ALL of that crew's monthly production is attributed to the worker.
  */
 export async function generateWorkerBillingReport(
   data: unknown,
@@ -456,11 +458,14 @@ export async function generateWorkerBillingReport(
       return { data: null, error: "Ya existe un informe para este trabajador y mes" };
     }
 
-    // Find which crew this worker belongs to and collect their membership periods
-    // Include all crews (not just active) since we need historical records
+    // Find ALL crews this worker belongs to and collect their membership periods
+    // A worker can belong to multiple crews simultaneously
     const crewsSnap = await db.collection("crews").get();
-    let crewId: string | null = null;
-    let membershipPeriods: Array<{ startDate: string; endDate?: string }> = [];
+    const workerCrews: Array<{
+      crewId: string;
+      crewName: string;
+      periods: Array<{ startDate: string; endDate?: string }>;
+    }> = [];
 
     for (const crewDoc of crewsSnap.docs) {
       const crew = crewDoc.data();
@@ -476,34 +481,43 @@ export async function generateWorkerBillingReport(
       );
 
       if (periods.length > 0) {
-        crewId = crewDoc.id;
-        membershipPeriods = periods.map((p) => ({
-          startDate: p.startDate,
-          endDate: p.endDate,
-        }));
-        break;
+        workerCrews.push({
+          crewId: crewDoc.id,
+          crewName: crew.name ?? crewDoc.id,
+          periods: periods.map((p) => ({
+            startDate: p.startDate,
+            endDate: p.endDate,
+          })),
+        });
       }
     }
 
-    if (!crewId) {
+    if (workerCrews.length === 0) {
       return { data: null, error: "El trabajador no está asignado a ninguna cuadrilla" };
     }
 
-    // Get crew's production entries for the month (cross-project)
-    const productionSnap = await db
-      .collection("productionEntries")
-      .where("crewId", "==", crewId)
-      .where("date", ">=", startDate)
-      .where("date", "<=", endDate)
-      .get();
+    // Use the first crew as the primary crewId for the billing entry
+    const primaryCrewId = workerCrews[0]!.crewId;
 
-    if (productionSnap.empty) {
+    // Get production entries for ALL crews the worker belongs to
+    const productionDocs: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+    for (const wc of workerCrews) {
+      const snap = await db
+        .collection("productionEntries")
+        .where("crewId", "==", wc.crewId)
+        .where("date", ">=", startDate)
+        .where("date", "<=", endDate)
+        .get();
+      productionDocs.push(...snap.docs);
+    }
+
+    if (productionDocs.length === 0) {
       return { data: null, error: "No hay registros de producción para este período" };
     }
 
     // Collect all project IDs involved
     const projectIds = new Set<string>();
-    for (const doc of productionSnap.docs) {
+    for (const doc of productionDocs) {
       projectIds.add(doc.data().projectId);
     }
 
@@ -516,20 +530,16 @@ export async function generateWorkerBillingReport(
       if (pdoc.exists) projectNameMap.set(pdoc.id, pdoc.data()?.name ?? pdoc.id);
     }
 
-    // Helper: check if a date falls within any of the worker's membership periods
-    const isWorkerActiveOn = (date: string): boolean =>
-      membershipPeriods.some((p) => date >= p.startDate && (!p.endDate || date <= p.endDate));
-
-    // Aggregate by projectId + variableId + workTypeId — only entries where worker was active
+    // Aggregate by projectId + variableId + workTypeId
+    // If a worker belongs to a crew during ANY part of the month,
+    // ALL of that crew's production in the month is attributed to the worker.
+    // This matches the business rule: crew production is attributed fully to each member.
     const aggMap = new Map<
       string,
       { projectId: string; variableId: string; workTypeId?: string; quantity: number }
     >();
-    for (const doc of productionSnap.docs) {
+    for (const doc of productionDocs) {
       const entry = doc.data();
-      // Skip entries on dates when the worker was NOT an active member
-      if (!isWorkerActiveOn(entry.date)) continue;
-
       const key = `${entry.projectId}__${entry.variableId}__${entry.workTypeId ?? "none"}`;
       const existing = aggMap.get(key);
       if (existing) {
@@ -547,7 +557,7 @@ export async function generateWorkerBillingReport(
     if (aggMap.size === 0) {
       return {
         data: null,
-        error: "No hay producción en las fechas en que el trabajador estuvo activo",
+        error: "No hay producción para las cuadrillas de este trabajador en este período",
       };
     }
 
@@ -627,7 +637,8 @@ export async function generateWorkerBillingReport(
     const docRef = db.collection(COLLECTION).doc();
     const billingEntry = {
       id: docRef.id,
-      crewId,
+      crewId: primaryCrewId,
+      crewNames: workerCrews.map((wc) => wc.crewName),
       workerId,
       workerName,
       month,

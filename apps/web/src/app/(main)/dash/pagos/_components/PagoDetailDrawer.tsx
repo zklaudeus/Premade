@@ -92,7 +92,11 @@ export function PagoDetailDrawer({
               )}
               <div>
                 <p className="text-xs text-gray-500 font-medium">Cuadrilla</p>
-                <p className="text-sm font-medium">{crewMap[entry.crewId] ?? entry.crewId}</p>
+                <p className="text-sm font-medium">
+                  {entry.crewNames?.length
+                    ? entry.crewNames.join(", ")
+                    : (crewMap[entry.crewId] ?? entry.crewId)}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-gray-500 font-medium">Período</p>

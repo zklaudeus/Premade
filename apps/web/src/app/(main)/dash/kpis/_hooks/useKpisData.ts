@@ -756,9 +756,9 @@ export function useKpisData() {
       prev.qty += e.quantity;
       prev.m2 += entryM2;
       prev.entries += 1;
-      // Track work types per crew
+      // Track work types per crew — use entry's workTypeId (actual work performed)
       const wtIds = varWorkTypeMapEffective.get(e.variableId) ?? [];
-      const wtId = wtIds.length > 0 ? wtIds[0] : e.workTypeId || "sin-tipo";
+      const wtId = e.workTypeId || wtIds[0] || "sin-tipo";
       if (wtId) {
         prev.wtCount.set(wtId, (prev.wtCount.get(wtId) ?? 0) + e.quantity);
         prev.wtM2.set(wtId, (prev.wtM2.get(wtId) ?? 0) + entryM2);
@@ -799,8 +799,9 @@ export function useKpisData() {
       { qty: number; m2: number; entryCount: number; crewM2: Map<string, number> }
     >();
     for (const e of periodProd) {
+      // Use the entry's workTypeId (actual work performed) as primary key
       const wtIds = varWorkTypeMapEffective.get(e.variableId) ?? [];
-      const wtId = wtIds[0] ?? e.workTypeId ?? "sin-tipo";
+      const wtId = e.workTypeId || wtIds[0] || "sin-tipo";
       const prev = map.get(wtId) ?? {
         qty: 0,
         m2: 0,

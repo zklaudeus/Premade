@@ -5,6 +5,8 @@ export interface BillingEntry {
   /** @deprecated — old per-project model. New entries omit this. */
   projectId?: string;
   crewId: string;
+  /** All crew names when worker belongs to multiple crews */
+  crewNames?: string[];
   /** Worker this report belongs to (per-worker model) */
   workerId?: string;
   workerName?: string;
