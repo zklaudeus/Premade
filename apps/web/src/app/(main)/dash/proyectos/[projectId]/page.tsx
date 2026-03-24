@@ -151,6 +151,7 @@ export default function ProjectDetailPage() {
               productsLoading={data.productsLoading}
               varsByProduct={data.effectiveVarsByProduct}
               prodByVariable={data.totalProdByVariable}
+              purchaseOrderPrice={(data.project as any)?.purchaseOrderPrice}
               onToggleStatus={data.handleToggleStatus}
               onDeleteProduct={data.handleDeleteProduct}
               onDuplicateProduct={data.handleDuplicateProduct}

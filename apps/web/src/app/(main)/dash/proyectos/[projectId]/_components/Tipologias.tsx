@@ -4,6 +4,12 @@ import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import type { Product, Variable } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@premade/ui/components/tooltip";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -31,6 +37,7 @@ interface TipologiasProps {
   productsLoading: boolean;
   varsByProduct: Map<string, Variable[]>;
   prodByVariable: Map<string, number>;
+  purchaseOrderPrice?: number;
   onToggleStatus: (p: Product) => Promise<void>;
   onDeleteProduct: (p: Product) => Promise<void>;
   onDuplicateProduct: (p: Product) => Promise<void>;
@@ -45,6 +52,7 @@ export function Tipologias({
   productsLoading,
   varsByProduct,
   prodByVariable,
+  purchaseOrderPrice,
   onToggleStatus,
   onDeleteProduct,
   onDuplicateProduct,
@@ -77,19 +85,37 @@ export function Tipologias({
     return result;
   }, [products, varsByProduct, prodByVariable]);
 
-  // Calculate total price per product: sum of (variable.price × requiredPerUnit)
+  // Precio total por tipología:
+  // Componente: precio unidad × requerimiento
+  // Materialidad: precio unidad × requerimiento
+  // Tipología: suma(componentes) + suma(materialidad) → × cantidad tipología
   const priceByProduct = useMemo(() => {
     const result = new Map<string, number>();
     for (const product of products) {
       const pVars = varsByProduct.get(product.id) ?? [];
-      let total = 0;
+      let unitTotal = 0;
       for (const v of pVars) {
-        total += (v.price ?? 0) * v.requiredPerUnit;
+        unitTotal += (v.price ?? 0) * v.requiredPerUnit;
       }
-      result.set(product.id, total);
+      // Precio total tipología = precio unitario × cantidad
+      result.set(product.id, unitTotal * product.quantity);
     }
     return result;
   }, [products, varsByProduct]);
+
+  // Precio total proyecto: suma de precios totales de todas las tipologías
+  const totalProjectPrice = useMemo(() => {
+    let total = 0;
+    for (const product of products) {
+      total += priceByProduct.get(product.id) ?? 0;
+    }
+    return total;
+  }, [products, priceByProduct]);
+
+  const priceMatchesOC =
+    purchaseOrderPrice != null && purchaseOrderPrice > 0
+      ? totalProjectPrice === purchaseOrderPrice
+      : null;
 
   function toggleExpand(id: string) {
     setExpandedProducts((prev) => {
@@ -163,7 +189,7 @@ export function Tipologias({
                 </TableHead>
                 {expanded && (
                   <TableHead className="w-[15%] text-right text-sm">
-                    Precio
+                    Precio total
                   </TableHead>
                 )}
                 <TableHead className={`${expanded ? "w-[15%]" : "w-[20%]"} text-right ${expanded ? "text-sm" : "text-xs"}`}>
@@ -269,21 +295,12 @@ export function Tipologias({
                               <table
                                 className={`w-full min-w-[320px] ${expanded ? "text-xs" : "text-[10px]"}`}
                               >
-                                <thead>
-                                  <tr
-                                    className={`${expanded ? "text-[11px]" : "text-[9px]"} font-medium text-gray-400 border-b border-gray-100`}
-                                  >
-                                    <th className="text-left pb-2 pr-3">Componente</th>
-                                    <th className="text-left pb-2 pr-3">Código</th>
-                                    <th className="text-right pb-2 pr-3">Req</th>
-                                    <th className="text-right pb-2 pr-3">Fab.</th>
-                                    <th className="text-right pb-2 pr-3">Total</th>
-                                    <th className="text-right pb-2 pr-3">%</th>
-                                    <th className="text-right pb-2">Precio</th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {pVars.map((v) => {
+                                {(() => {
+                                  const components = pVars.filter((v) => v.kind !== "material");
+                                  const materials = pVars.filter((v) => v.kind === "material");
+                                  const headerCls = `${expanded ? "text-[11px]" : "text-[9px]"} font-medium text-gray-400 border-b border-gray-100`;
+
+                                  const renderRow = (v: Variable) => {
                                     const fabricated = prodByVariable.get(v.id) ?? 0;
                                     const required = v.requiredPerUnit * product.quantity;
                                     const pct =
@@ -325,8 +342,45 @@ export function Tipologias({
                                         </td>
                                       </tr>
                                     );
-                                  })}
-                                </tbody>
+                                  };
+
+                                  return (
+                                    <>
+                                      {components.length > 0 && (
+                                        <>
+                                          <thead>
+                                            <tr className={headerCls}>
+                                              <th className="text-left pb-2 pr-3">Componente</th>
+                                              <th className="text-left pb-2 pr-3">Código</th>
+                                              <th className="text-right pb-2 pr-3">Req</th>
+                                              <th className="text-right pb-2 pr-3">Fab.</th>
+                                              <th className="text-right pb-2 pr-3">Total</th>
+                                              <th className="text-right pb-2 pr-3">%</th>
+                                              <th className="text-right pb-2">Precio total</th>
+                                            </tr>
+                                          </thead>
+                                          <tbody>{components.map(renderRow)}</tbody>
+                                        </>
+                                      )}
+                                      {materials.length > 0 && (
+                                        <>
+                                          <thead>
+                                            <tr className={headerCls}>
+                                              <th className={`text-left pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}>Materiales</th>
+                                              <th className={`text-left pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}>Código</th>
+                                              <th className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}>Req</th>
+                                              <th className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}>Fab.</th>
+                                              <th className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}>Total</th>
+                                              <th className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}>%</th>
+                                              <th className={`text-right pb-2 ${components.length > 0 ? "pt-4" : ""}`}>Precio total</th>
+                                            </tr>
+                                          </thead>
+                                          <tbody>{materials.map(renderRow)}</tbody>
+                                        </>
+                                      )}
+                                    </>
+                                  );
+                                })()}
                               </table>
                             </div>
                           )}
@@ -338,6 +392,28 @@ export function Tipologias({
               })}
             </TableBody>
           </Table>
+        </div>
+      )}
+
+      {expanded && products.length > 0 && !productsLoading && (
+        <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+          <span>Precio total proyecto: {formatCLP(totalProjectPrice)}</span>
+          {priceMatchesOC !== null && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="cursor-default">
+                    {priceMatchesOC ? "✅" : "⚠️"}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {priceMatchesOC
+                    ? `Coincide con Precio OC (${formatCLP(purchaseOrderPrice!)})`
+                    : `No coincide con Precio OC (${formatCLP(purchaseOrderPrice!)})`}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
         </div>
       )}
 
