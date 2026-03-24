@@ -302,7 +302,17 @@ export function useProjectDetailData(projectId: string) {
       saldoPorFacturar,
       saldoEnStock,
     };
-  }, [statsProd, statsDisp, effectiveVars, effectiveProducts, effectiveVarsByProduct, effectiveProdEntries, effectiveDispEntries, statsProductFilter, statsVariableFilter]);
+  }, [
+    statsProd,
+    statsDisp,
+    effectiveVars,
+    effectiveProducts,
+    effectiveVarsByProduct,
+    effectiveProdEntries,
+    effectiveDispEntries,
+    statsProductFilter,
+    statsVariableFilter,
+  ]);
 
   // ── Comparison ──
   const prevProd = useMemo(() => getPreviousPeriodEntries(statsProd, period), [statsProd, period]);

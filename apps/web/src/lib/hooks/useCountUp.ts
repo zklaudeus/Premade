@@ -41,6 +41,7 @@ export function useCountUp(target: number, duration = 1000, start = false): numb
   }, [start, animate]);
 
   // Reset if target changes while not animating
+  // biome-ignore lint/correctness/useExhaustiveDependencies: target triggers reset intentionally
   useEffect(() => {
     if (!start) setValue(0);
   }, [target, start]);
