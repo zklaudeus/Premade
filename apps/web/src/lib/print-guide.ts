@@ -58,8 +58,10 @@ export function buildGuideData(
       for (const [variableId, { qty, price }] of vars) {
         const subtotal = qty * price;
         total += subtotal;
+        const vName = variableMap[variableId]?.name ?? variableId;
+        const vCode = variableMap[variableId]?.code;
         rows.push({
-          variableName: variableMap[variableId]?.name ?? variableId,
+          variableName: vCode ? `${vName} ${vCode}` : vName,
           quantity: qty,
           price,
           subtotal,

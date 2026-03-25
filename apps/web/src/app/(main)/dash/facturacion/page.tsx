@@ -199,17 +199,13 @@ export default function FacturacionPage() {
                       Marcar como pendiente
                     </DropdownMenuItem>
                   )}
-                  {st === "unpaid" && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="cursor-pointer text-red-600 focus:text-red-600"
-                        onClick={() => setDeleteTarget(inv)}
-                      >
-                        Eliminar
-                      </DropdownMenuItem>
-                    </>
-                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="cursor-pointer text-red-600 focus:text-red-600"
+                    onClick={() => setDeleteTarget(inv)}
+                  >
+                    Eliminar
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
