@@ -329,9 +329,7 @@ export function printKpiReport(data: KpiPrintData) {
     crewSection,
     workerSection,
     financialByProject,
-    ...(projectDetailSections.length > 0
-      ? [projectDetailHeader, ...projectDetailSections]
-      : []),
+    ...(projectDetailSections.length > 0 ? [projectDetailHeader, ...projectDetailSections] : []),
   ].filter((s): s is PrintSection => s !== null);
 
   const page: PrintDocumentOptions = {

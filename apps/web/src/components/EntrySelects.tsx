@@ -55,7 +55,7 @@ export function SearchableSelect({
       setOpen(false);
       setSearch("");
     },
-    [onValueChange],
+    [onValueChange]
   );
 
   // Close on click outside

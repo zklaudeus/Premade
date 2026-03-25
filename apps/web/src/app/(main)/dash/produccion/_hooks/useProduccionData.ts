@@ -253,7 +253,14 @@ export function useProduccionData() {
         String(e.quantity),
       ].some((f) => f.toLowerCase().includes(q));
     },
-    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap, effectiveVariableCodeMap, workTypeMap]
+    [
+      projectMap,
+      crewMap,
+      effectiveProductMap,
+      effectiveVariableMap,
+      effectiveVariableCodeMap,
+      workTypeMap,
+    ]
   );
 
   // ─── Refresh helper ───────────────────────────────────────

@@ -326,6 +326,7 @@ export default function DespachosPage() {
         entries={clientFilteredEntries}
         variableMap={guideVariableMap}
         productMap={effectiveProductMap}
+        projectMap={projectMap}
       />
     </div>
   );

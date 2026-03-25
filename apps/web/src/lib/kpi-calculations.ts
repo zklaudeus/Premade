@@ -8,7 +8,7 @@ import type { DispatchEntry, ProductionEntry, Variable } from "@premade/types";
  */
 export function computeEffectiveProdByVar(
   entries: Pick<ProductionEntry, "variableId" | "workTypeId" | "quantity">[],
-  varWorkTypeIds: Map<string, string[]>,
+  varWorkTypeIds: Map<string, string[]>
 ): Map<string, number> {
   // Group by (variableId, workTypeId)
   const byVarAndWt = new Map<string, Map<string, number>>();

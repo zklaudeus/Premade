@@ -29,7 +29,7 @@ import {
   toTypologyItems,
   toWorkTypeItems,
   toWorkerItems,
-  useKpisData, 
+  useKpisData,
 } from "./_hooks/useKpisData";
 
 // ─── Tab configs (stable refs) ──────────────────────────────

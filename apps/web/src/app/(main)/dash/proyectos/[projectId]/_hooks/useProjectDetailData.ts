@@ -337,7 +337,7 @@ export function useProjectDetailData(projectId: string) {
   // Work-type-aware variable map
   const varWorkTypeIdsMap = useMemo(
     () => new Map(effectiveVars.map((v) => [v.id, v.workTypeIds ?? []])),
-    [effectiveVars],
+    [effectiveVars]
   );
 
   // Tipologías fabricadas — uses ALL-TIME production, not period-filtered
@@ -379,13 +379,13 @@ export function useProjectDetailData(projectId: string) {
 
   const prodByVariable = useMemo(
     () => computeEffectiveProdByVar(statsProd, varWorkTypeIdsMap),
-    [statsProd, varWorkTypeIdsMap],
+    [statsProd, varWorkTypeIdsMap]
   );
 
   // Total production per variable (ALL TIME, no period filter) — for tipología completion calculation
   const totalProdByVariable = useMemo(
     () => computeEffectiveProdByVar(effectiveProdEntries, varWorkTypeIdsMap),
-    [effectiveProdEntries, varWorkTypeIdsMap],
+    [effectiveProdEntries, varWorkTypeIdsMap]
   );
 
   // ── Product CRUD handlers ──

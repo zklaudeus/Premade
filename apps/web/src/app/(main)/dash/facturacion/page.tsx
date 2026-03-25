@@ -168,7 +168,13 @@ export default function FacturacionPage() {
                         className="cursor-pointer"
                         onClick={() => {
                           const guides = (inv.guideNumbers ?? []).map((g) =>
-                            buildGuideData(g, dispatchEntries, variableMap, productNameMap)
+                            buildGuideData(
+                              g,
+                              dispatchEntries,
+                              variableMap,
+                              productNameMap,
+                              projectMap
+                            )
                           );
                           printGuides(guides);
                         }}
@@ -343,6 +349,7 @@ export default function FacturacionPage() {
         entries={dispatchEntries}
         variableMap={variableMap}
         productMap={productNameMap}
+        projectMap={projectMap}
       />
     </div>
   );

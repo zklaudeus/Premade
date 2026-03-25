@@ -29,6 +29,7 @@ interface GuideDetailDrawerProps {
   entries: DispatchEntry[];
   variableMap: Record<string, { name: string; code: string; price: number }>;
   productMap: Record<string, string>;
+  projectMap?: Record<string, string>;
 }
 
 interface GroupedRow {
@@ -47,6 +48,13 @@ interface ProductGroup {
   total: number;
 }
 
+interface ProjectGroup {
+  projectId: string;
+  projectName: string;
+  productGroups: ProductGroup[];
+  total: number;
+}
+
 export function GuideDetailDrawer({
   open,
   onOpenChange,
@@ -54,6 +62,7 @@ export function GuideDetailDrawer({
   entries,
   variableMap,
   productMap,
+  projectMap,
 }: GuideDetailDrawerProps) {
   const guideEntries = useMemo(
     () => entries.filter((e) => e.guideNumber === guideNumber),
@@ -62,9 +71,12 @@ export function GuideDetailDrawer({
 
   const date = guideEntries[0]?.date;
 
-  const groups = useMemo(() => {
-    const byProduct = new Map<string, Map<string, { qty: number; price: number }>>();
+  const projectGroups = useMemo(() => {
+    // Group entries by projectId → productId → variableId
+    const byProject = new Map<string, Map<string, Map<string, { qty: number; price: number }>>>();
     for (const e of guideEntries) {
+      if (!byProject.has(e.projectId)) byProject.set(e.projectId, new Map());
+      const byProduct = byProject.get(e.projectId)!;
       if (!byProduct.has(e.productId)) byProduct.set(e.productId, new Map());
       const vars = byProduct.get(e.productId)!;
       const prev = vars.get(e.variableId) ?? { qty: 0, price: 0 };
@@ -74,33 +86,45 @@ export function GuideDetailDrawer({
       vars.set(e.variableId, prev);
     }
 
-    const result: ProductGroup[] = [];
-    for (const [productId, vars] of byProduct) {
-      const rows: GroupedRow[] = [];
-      let total = 0;
-      for (const [variableId, { qty, price }] of vars) {
-        const subtotal = qty * price;
-        total += subtotal;
-        rows.push({
-          variableId,
-          variableName: variableMap[variableId]?.name ?? variableId,
-          variableCode: variableMap[variableId]?.code ?? "",
-          quantity: qty,
-          price,
-          subtotal,
+    const result: ProjectGroup[] = [];
+    for (const [projectId, byProduct] of byProject) {
+      const productGroups: ProductGroup[] = [];
+      let projTotal = 0;
+      for (const [productId, vars] of byProduct) {
+        const rows: GroupedRow[] = [];
+        let total = 0;
+        for (const [variableId, { qty, price }] of vars) {
+          const subtotal = qty * price;
+          total += subtotal;
+          rows.push({
+            variableId,
+            variableName: variableMap[variableId]?.name ?? variableId,
+            variableCode: variableMap[variableId]?.code ?? "",
+            quantity: qty,
+            price,
+            subtotal,
+          });
+        }
+        projTotal += total;
+        productGroups.push({
+          productId,
+          productName: productMap[productId] ?? productId,
+          rows,
+          total,
         });
       }
       result.push({
-        productId,
-        productName: productMap[productId] ?? productId,
-        rows,
-        total,
+        projectId,
+        projectName: projectMap?.[projectId] ?? projectId,
+        productGroups,
+        total: projTotal,
       });
     }
     return result;
-  }, [guideEntries, variableMap, productMap]);
+  }, [guideEntries, variableMap, productMap, projectMap]);
 
-  const grandTotal = groups.reduce((s, g) => s + g.total, 0);
+  const multiProject = projectGroups.length > 1;
+  const grandTotal = projectGroups.reduce((s, g) => s + g.total, 0);
   const totalQty = guideEntries.reduce((s, e) => s + e.quantity, 0);
 
   return (
@@ -119,13 +143,19 @@ export function GuideDetailDrawer({
                 </DrawerDescription>
               </div>
             </div>
-            {guideNumber && groups.length > 0 && (
+            {guideNumber && projectGroups.length > 0 && (
               <Button
                 variant="ghost"
                 size="icon"
                 className="size-8 cursor-pointer"
                 onClick={() => {
-                  const data = buildGuideData(guideNumber, entries, variableMap, productMap);
+                  const data = buildGuideData(
+                    guideNumber,
+                    entries,
+                    variableMap,
+                    productMap,
+                    projectMap
+                  );
                   printGuides([data]);
                 }}
               >
@@ -136,58 +166,71 @@ export function GuideDetailDrawer({
         </DrawerHeader>
 
         <div className="px-4 overflow-y-auto hide-scrollbar flex-1">
-          {groups.length === 0 && (
+          {projectGroups.length === 0 && (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <p className="text-sm text-gray-400">Sin despachos para esta guía</p>
             </div>
           )}
 
-          {groups.map((group) => (
-            <div key={group.productId} className="mb-4">
-              <p className="text-xs font-medium text-gray-500 mb-2">{group.productName}</p>
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-gris rounded-xl">
-                    <TableHead className="text-xs">Componente</TableHead>
-                    <TableHead className="text-xs text-right">Cant.</TableHead>
-                    <TableHead className="text-xs text-right">Precio</TableHead>
-                    <TableHead className="text-xs text-right">Subtotal</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {group.rows.map((row) => (
-                    <TableRow key={row.variableId} className="hover:bg-gray-100/50">
-                      <TableCell className="text-sm font-medium">
-                        {row.variableName}
-                        {row.variableCode && (
-                          <span className="text-gray-400 ml-1.5">{row.variableCode}</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-sm font-medium text-right">
-                        {row.quantity}
-                      </TableCell>
-                      <TableCell className="text-sm font-medium text-gray-600 text-right">
-                        {formatCLP(row.price)}
-                      </TableCell>
-                      <TableCell className="text-sm font-medium text-right">
-                        {formatCLP(row.subtotal)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  <TableRow className="border-t border-gray-200">
-                    <TableCell className="text-xs font-medium text-gray-500" colSpan={3}>
-                      Subtotal tipología
-                    </TableCell>
-                    <TableCell className="text-sm font-medium text-right">
-                      {formatCLP(group.total)}
-                    </TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
+          {projectGroups.map((projGroup) => (
+            <div key={projGroup.projectId} className="mb-4">
+              {/* Show project header when there are multiple projects */}
+              {multiProject && (
+                <div className="flex items-center justify-between mb-2 pb-1 border-b border-gray-200">
+                  <p className="text-sm font-medium text-gray-700">{projGroup.projectName}</p>
+                  <span className="text-xs font-medium text-gray-400">
+                    {formatCLP(projGroup.total)}
+                  </span>
+                </div>
+              )}
+              {projGroup.productGroups.map((group) => (
+                <div key={group.productId} className="mb-4">
+                  <p className="text-xs font-medium text-gray-500 mb-2">{group.productName}</p>
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-gris rounded-xl">
+                        <TableHead className="text-xs">Componente</TableHead>
+                        <TableHead className="text-xs text-right">Cant.</TableHead>
+                        <TableHead className="text-xs text-right">Precio</TableHead>
+                        <TableHead className="text-xs text-right">Subtotal</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {group.rows.map((row) => (
+                        <TableRow key={row.variableId} className="hover:bg-gray-100/50">
+                          <TableCell className="text-sm font-medium">
+                            {row.variableName}
+                            {row.variableCode && (
+                              <span className="text-gray-400 ml-1.5">{row.variableCode}</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-sm font-medium text-right">
+                            {row.quantity}
+                          </TableCell>
+                          <TableCell className="text-sm font-medium text-gray-600 text-right">
+                            {formatCLP(row.price)}
+                          </TableCell>
+                          <TableCell className="text-sm font-medium text-right">
+                            {formatCLP(row.subtotal)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      <TableRow className="border-t border-gray-200">
+                        <TableCell className="text-xs font-medium text-gray-500" colSpan={3}>
+                          Subtotal tipología
+                        </TableCell>
+                        <TableCell className="text-sm font-medium text-right">
+                          {formatCLP(group.total)}
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </div>
+              ))}
             </div>
           ))}
 
-          {groups.length > 0 && (
+          {projectGroups.length > 0 && (
             <div className="flex items-center justify-between py-3 px-1 border-t border-gray-200 mt-2 mb-4">
               <span className="text-sm font-medium text-gray-500">Total guía</span>
               <span className="text-lg font-medium">{formatCLP(grandTotal)}</span>

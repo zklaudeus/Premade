@@ -348,9 +348,7 @@ describe("computeEffectiveProdByVar", () => {
   });
 
   it("returns 0 when a required work type has no entries", () => {
-    const entries = [
-      makeProd({ variableId: "v1", workTypeId: "wt-a", quantity: 10 }),
-    ];
+    const entries = [makeProd({ variableId: "v1", workTypeId: "wt-a", quantity: 10 })];
     // wt-b is required but has no entries → min(10, 0) = 0
     const wtMap = new Map([["v1", ["wt-a", "wt-b"]]]);
     const result = computeEffectiveProdByVar(entries, wtMap);
@@ -374,9 +372,7 @@ describe("computeEffectiveProdByVar", () => {
 
   it("integrates correctly with calculateEquivalentHouses", () => {
     // Component with requiredPerUnit=7 and 2 work types
-    const vars = [
-      makeVariable({ id: "v1", requiredPerUnit: 7, workTypeIds: ["wt-a", "wt-b"] }),
-    ];
+    const vars = [makeVariable({ id: "v1", requiredPerUnit: 7, workTypeIds: ["wt-a", "wt-b"] })];
     const entries = [
       makeProd({ variableId: "v1", workTypeId: "wt-a", quantity: 7 }),
       makeProd({ variableId: "v1", workTypeId: "wt-b", quantity: 7 }),
@@ -389,7 +385,11 @@ describe("computeEffectiveProdByVar", () => {
   it("old bug: without fix would have counted 14 instead of 7", () => {
     // This is the exact scenario reported by the user
     const vars = [
-      makeVariable({ id: "panel-a", requiredPerUnit: 7, workTypeIds: ["aislacion", "revestimiento"] }),
+      makeVariable({
+        id: "panel-a",
+        requiredPerUnit: 7,
+        workTypeIds: ["aislacion", "revestimiento"],
+      }),
     ];
     const entries = [
       makeProd({ variableId: "panel-a", workTypeId: "aislacion", quantity: 7 }),
@@ -401,7 +401,12 @@ describe("computeEffectiveProdByVar", () => {
     expect(result.produced).toBe(1);
 
     // Stock should also be correct
-    const stock = calculateStock([], [], [{ ...vars[0]!, productId: "prod-1" }], new Map([["prod-1", 10]]));
+    const stock = calculateStock(
+      [],
+      [],
+      [{ ...vars[0]!, productId: "prod-1" }],
+      new Map([["prod-1", 10]])
+    );
     // With 0 production entries, stock = 0
     expect(stock[0]!.produced).toBe(0);
   });

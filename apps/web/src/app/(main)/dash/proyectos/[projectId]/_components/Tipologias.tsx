@@ -1,14 +1,9 @@
 "use client";
 
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
+import { formatCLP } from "@/lib/format";
 import type { Product, Variable } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@premade/ui/components/tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,9 +20,14 @@ import {
   TableHeader,
   TableRow,
 } from "@premade/ui/components/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@premade/ui/components/tooltip";
 import { IconBox, IconChevronDown, IconDots } from "@tabler/icons-react";
 import { Fragment, useMemo, useState } from "react";
-import { formatCLP } from "@/lib/format";
 import { ProductoDrawer } from "./ProductoDrawer";
 
 interface TipologiasProps {
@@ -188,11 +188,11 @@ export function Tipologias({
                   Cantidad
                 </TableHead>
                 {expanded && (
-                  <TableHead className="w-[15%] text-right text-sm">
-                    Precio total
-                  </TableHead>
+                  <TableHead className="w-[15%] text-right text-sm">Precio total</TableHead>
                 )}
-                <TableHead className={`${expanded ? "w-[15%]" : "w-[20%]"} text-right ${expanded ? "text-sm" : "text-xs"}`}>
+                <TableHead
+                  className={`${expanded ? "w-[15%]" : "w-[20%]"} text-right ${expanded ? "text-sm" : "text-xs"}`}
+                >
                   Acciones
                 </TableHead>
               </TableRow>
@@ -285,7 +285,10 @@ export function Tipologias({
                     </TableRow>
                     {isExpanded && (
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={expanded ? 6 : 5} className="p-0 border-b border-gray-100">
+                        <TableCell
+                          colSpan={expanded ? 6 : 5}
+                          className="p-0 border-b border-gray-100"
+                        >
                           {pVars.length === 0 ? (
                             <div className="px-14 py-4 text-xs text-gray-400 font-medium">
                               Sin componentes
@@ -366,13 +369,41 @@ export function Tipologias({
                                         <>
                                           <thead>
                                             <tr className={headerCls}>
-                                              <th className={`text-left pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}>Materiales</th>
-                                              <th className={`text-left pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}>Código</th>
-                                              <th className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}>Req</th>
-                                              <th className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}>Fab.</th>
-                                              <th className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}>Total</th>
-                                              <th className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}>%</th>
-                                              <th className={`text-right pb-2 ${components.length > 0 ? "pt-4" : ""}`}>Precio total</th>
+                                              <th
+                                                className={`text-left pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}
+                                              >
+                                                Materiales
+                                              </th>
+                                              <th
+                                                className={`text-left pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}
+                                              >
+                                                Código
+                                              </th>
+                                              <th
+                                                className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}
+                                              >
+                                                Req
+                                              </th>
+                                              <th
+                                                className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}
+                                              >
+                                                Fab.
+                                              </th>
+                                              <th
+                                                className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}
+                                              >
+                                                Total
+                                              </th>
+                                              <th
+                                                className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}
+                                              >
+                                                %
+                                              </th>
+                                              <th
+                                                className={`text-right pb-2 ${components.length > 0 ? "pt-4" : ""}`}
+                                              >
+                                                Precio total
+                                              </th>
                                             </tr>
                                           </thead>
                                           <tbody>{materials.map(renderRow)}</tbody>
@@ -402,9 +433,7 @@ export function Tipologias({
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="cursor-default">
-                    {priceMatchesOC ? "✅" : "⚠️"}
-                  </span>
+                  <span className="cursor-default">{priceMatchesOC ? "✅" : "⚠️"}</span>
                 </TooltipTrigger>
                 <TooltipContent>
                   {priceMatchesOC

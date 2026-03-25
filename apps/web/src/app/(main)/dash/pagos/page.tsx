@@ -109,10 +109,7 @@ export default function PagosPage() {
     deleteEntry,
   } = usePagosData();
 
-  const activeWorkers = useMemo(
-    () => workers.filter((w) => w.status === "active"),
-    [workers],
-  );
+  const activeWorkers = useMemo(() => workers.filter((w) => w.status === "active"), [workers]);
 
   // ─── UI state ─────────────────────────────────────────────
   const [reportType, setReportType] = useState<"crew" | "worker">("crew");
@@ -344,11 +341,7 @@ export default function PagosPage() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {reportType === "crew" ? (
-              <CrewSelect
-                crews={effectiveCrews}
-                value={genCrewId}
-                onValueChange={setGenCrewId}
-              />
+              <CrewSelect crews={effectiveCrews} value={genCrewId} onValueChange={setGenCrewId} />
             ) : (
               <WorkerSelect
                 workers={activeWorkers}

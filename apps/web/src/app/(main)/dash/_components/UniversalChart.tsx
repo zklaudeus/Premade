@@ -323,7 +323,9 @@ export function UniversalChart({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <h3 className="text-2xl font-medium tracking-tight">{metricLabel}</h3>
-          <span className="rounded-full bg-gris px-2.5 py-0.5 text-[10px] font-medium text-gray-500">Componentes</span>
+          <span className="rounded-full bg-gris px-2.5 py-0.5 text-[10px] font-medium text-gray-500">
+            Componentes
+          </span>
         </div>
         <div className="flex items-center gap-1 rounded-full border border-gray-200 p-0.5">
           <button

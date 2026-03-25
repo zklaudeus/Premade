@@ -96,8 +96,7 @@ export function toProjectItems(
         };
       // Avance — tooltip shows typology count + breakdown
       const total = p.typologyBreakdown.length;
-      if (total === 0)
-        return { label: p.label, value: p.avance, displayValue: `${p.avance}%` };
+      if (total === 0) return { label: p.label, value: p.avance, displayValue: `${p.avance}%` };
       const shown = p.typologyBreakdown.slice(0, 5);
       const details = shown.map((t) => `${t.name}: ${t.produced}/${t.required}`).join(" · ");
       const extra = total > 5 ? ` (+${total - 5} más)` : "";
@@ -630,9 +629,7 @@ export function useKpisData() {
       let tipFabricadas = 0;
       let tipObjetivo = 0;
       for (const product of projProducts) {
-        const pVars = projVars.filter(
-          (v) => v.productId === product.id && v.kind !== "material"
-        );
+        const pVars = projVars.filter((v) => v.productId === product.id && v.kind !== "material");
         if (pVars.length === 0) continue;
         let minCasas = Number.POSITIVE_INFINITY;
         for (const v of pVars) {
