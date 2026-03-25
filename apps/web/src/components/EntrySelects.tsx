@@ -82,7 +82,7 @@ export function SearchableSelect({
           </button>
         </PopoverTrigger>
         <PopoverContent
-          className="p-0"
+          className="p-0 overflow-visible"
           style={{ width: "var(--radix-popover-trigger-width)" }}
           onOpenAutoFocus={(e) => {
             e.preventDefault();
@@ -100,7 +100,7 @@ export function SearchableSelect({
               className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-gray-400"
             />
           </div>
-          <div className="max-h-56 overflow-y-auto overscroll-contain p-1">
+          <div className="max-h-56 overflow-y-auto overscroll-contain hide-scrollbar p-1">
             {filtered.length === 0 ? (
               <p className="py-4 text-center text-sm text-gray-500">{emptyMessage}</p>
             ) : (
