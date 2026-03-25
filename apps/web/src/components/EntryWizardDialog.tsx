@@ -73,9 +73,10 @@ interface DispatchBlock {
   componentSearch: string;
   collapsed: boolean;
   stockMap: Map<string, number>;
+  /** true when stock data loaded successfully — only show stock when this is true */
+  stockReady: boolean;
   loadingProducts: boolean;
   loadingVariables: boolean;
-  loadingStock: boolean;
 }
 
 interface EntryWizardDialogProps {
@@ -118,9 +119,9 @@ function emptyBlock(): DispatchBlock {
     componentSearch: "",
     collapsed: false,
     stockMap: new Map(),
+    stockReady: false,
     loadingProducts: false,
     loadingVariables: false,
-    loadingStock: false,
   };
 }
 
@@ -286,6 +287,7 @@ export function EntryWizardDialog({
         housesCount: "",
         componentSearch: "",
         stockMap: new Map(),
+        stockReady: false,
         loadingProducts: true,
       });
 
@@ -295,16 +297,19 @@ export function EntryWizardDialog({
       }
 
       // Fetch products + stock in parallel
-      const [productsRes, stockMap] = await Promise.all([
+      const [productsRes, stockResult] = await Promise.all([
         callFunction<Product[]>("getProductsByProjectFn", {
           projectId: newProjectId,
         }).catch(() => ({ data: null, error: "Error" })),
-        fetchStockForProject(newProjectId).catch(() => new Map<string, number>()),
+        fetchStockForProject(newProjectId)
+          .then((sm) => ({ ok: true as const, sm }))
+          .catch(() => ({ ok: false as const, sm: new Map<string, number>() })),
       ]);
 
       updateBlock(blockId, {
         products: productsRes.data ?? [],
-        stockMap,
+        stockMap: stockResult.sm,
+        stockReady: stockResult.ok,
         loadingProducts: false,
       });
     },
@@ -1053,7 +1058,7 @@ function DispatchBlockCard({
                             .filter((i) => i.kind === "component")
                             .map((item) => {
                               const stock = block.stockMap.get(item.variableId) ?? 0;
-                              const overStock = item.calculatedQty > stock;
+                              const overStock = block.stockReady && item.calculatedQty > stock;
                               return (
                                 <div
                                   key={item.variableId}
@@ -1063,11 +1068,15 @@ function DispatchBlockCard({
                                     {item.variableCode} — {item.variableName}
                                   </span>
                                   <div className="flex items-center gap-2">
-                                    <span
-                                      className={`text-xs font-medium ${overStock ? "text-red-500" : "text-gray-400"}`}
-                                    >
-                                      Stock: {stock}
-                                    </span>
+                                    {block.stockReady && (
+                                      <span
+                                        className={`text-xs font-medium ${
+                                          overStock ? "text-red-500" : "text-gray-400"
+                                        }`}
+                                      >
+                                        Stock: {stock}
+                                      </span>
+                                    )}
                                     <span className="text-sm font-medium">
                                       {item.calculatedQty}
                                     </span>
@@ -1084,30 +1093,17 @@ function DispatchBlockCard({
                         <div className="bg-gris rounded-xl p-3 space-y-1.5">
                           {sortByNameThenCode(completePreview)
                             .filter((i) => i.kind === "material")
-                            .map((item) => {
-                              const stock = block.stockMap.get(item.variableId) ?? 0;
-                              const overStock = item.calculatedQty > stock;
-                              return (
-                                <div
-                                  key={item.variableId}
-                                  className="flex items-center justify-between"
-                                >
-                                  <span className="text-sm font-medium text-gray-600">
-                                    {item.variableCode} — {item.variableName}
-                                  </span>
-                                  <div className="flex items-center gap-2">
-                                    <span
-                                      className={`text-xs font-medium ${overStock ? "text-red-500" : "text-gray-400"}`}
-                                    >
-                                      Stock: {stock}
-                                    </span>
-                                    <span className="text-sm font-medium">
-                                      {item.calculatedQty}
-                                    </span>
-                                  </div>
-                                </div>
-                              );
-                            })}
+                            .map((item) => (
+                              <div
+                                key={item.variableId}
+                                className="flex items-center justify-between"
+                              >
+                                <span className="text-sm font-medium text-gray-600">
+                                  {item.variableCode} — {item.variableName}
+                                </span>
+                                <span className="text-sm font-medium">{item.calculatedQty}</span>
+                              </div>
+                            ))}
                         </div>
                       </>
                     )}
@@ -1133,7 +1129,7 @@ function DispatchBlockCard({
                         {filteredComponents.map((row) => {
                           const stock = block.stockMap.get(row.variableId) ?? 0;
                           const qty = Number.parseInt(row.quantity, 10) || 0;
-                          const overStock = qty > stock;
+                          const overStock = block.stockReady && qty > stock;
                           return (
                             <div key={row.variableId} className="flex items-center gap-3 py-2.5">
                               <div className="flex flex-col min-w-0 flex-1">
@@ -1144,11 +1140,15 @@ function DispatchBlockCard({
                                   {row.variableCode}
                                 </span>
                               </div>
-                              <span
-                                className={`text-xs font-medium shrink-0 ${overStock ? "text-red-500" : "text-gray-400"}`}
-                              >
-                                Stock: {stock}
-                              </span>
+                              {block.stockReady && (
+                                <span
+                                  className={`text-xs font-medium shrink-0 ${
+                                    overStock ? "text-red-500" : "text-gray-400"
+                                  }`}
+                                >
+                                  Stock: {stock}
+                                </span>
+                              )}
                               <Input
                                 variant="gris"
                                 type="number"
@@ -1173,39 +1173,29 @@ function DispatchBlockCard({
                     <div>
                       <p className="text-xs font-medium text-gray-500 mb-1">Materiales</p>
                       <div className="divide-y divide-gray-100">
-                        {filteredMaterials.map((row) => {
-                          const stock = block.stockMap.get(row.variableId) ?? 0;
-                          const qty = Number.parseInt(row.quantity, 10) || 0;
-                          const overStock = qty > stock;
-                          return (
-                            <div key={row.variableId} className="flex items-center gap-3 py-2.5">
-                              <div className="flex flex-col min-w-0 flex-1">
-                                <span className="text-sm font-medium text-gray-800 truncate">
-                                  {row.variableName}
-                                </span>
-                                <span className="text-xs font-medium text-gray-400">
-                                  {row.variableCode}
-                                </span>
-                              </div>
-                              <span
-                                className={`text-xs font-medium shrink-0 ${overStock ? "text-red-500" : "text-gray-400"}`}
-                              >
-                                Stock: {stock}
+                        {filteredMaterials.map((row) => (
+                          <div key={row.variableId} className="flex items-center gap-3 py-2.5">
+                            <div className="flex flex-col min-w-0 flex-1">
+                              <span className="text-sm font-medium text-gray-800 truncate">
+                                {row.variableName}
                               </span>
-                              <Input
-                                variant="gris"
-                                type="number"
-                                step={1}
-                                min={0}
-                                placeholder="0"
-                                value={row.quantity}
-                                onChange={(e) => onQuantityChange(row.variableId, e.target.value)}
-                                onWheel={(e) => e.currentTarget.blur()}
-                                className="w-20 text-center shrink-0"
-                              />
+                              <span className="text-xs font-medium text-gray-400">
+                                {row.variableCode}
+                              </span>
                             </div>
-                          );
-                        })}
+                            <Input
+                              variant="gris"
+                              type="number"
+                              step={1}
+                              min={0}
+                              placeholder="0"
+                              value={row.quantity}
+                              onChange={(e) => onQuantityChange(row.variableId, e.target.value)}
+                              onWheel={(e) => e.currentTarget.blur()}
+                              className="w-20 text-center shrink-0"
+                            />
+                          </div>
+                        ))}
                       </div>
                     </div>
                   )}
