@@ -187,12 +187,13 @@ export function useDespachosData() {
         projectMap[e.projectId] ?? e.projectId,
         effectiveProductMap[e.productId] ?? e.productId,
         effectiveVariableMap[e.variableId] ?? e.variableId,
+        effectiveVariableCodeMap[e.variableId] ?? "",
         String(e.quantity),
         e.destination ?? "",
         e.guideNumber ?? "",
       ].some((f) => f.toLowerCase().includes(q));
     },
-    [projectMap, effectiveProductMap, effectiveVariableMap]
+    [projectMap, effectiveProductMap, effectiveVariableMap, effectiveVariableCodeMap]
   );
 
   // ─── Refresh helper ───────────────────────────────────────

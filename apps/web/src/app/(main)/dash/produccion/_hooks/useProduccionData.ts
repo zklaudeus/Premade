@@ -248,11 +248,12 @@ export function useProduccionData() {
         crewMap[e.crewId] ?? e.crewId,
         effectiveProductMap[e.productId] ?? e.productId,
         effectiveVariableMap[e.variableId] ?? e.variableId,
+        effectiveVariableCodeMap[e.variableId] ?? "",
         workTypeMap[e.workTypeId] ?? "",
         String(e.quantity),
       ].some((f) => f.toLowerCase().includes(q));
     },
-    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap, workTypeMap]
+    [projectMap, crewMap, effectiveProductMap, effectiveVariableMap, effectiveVariableCodeMap, workTypeMap]
   );
 
   // ─── Refresh helper ───────────────────────────────────────
