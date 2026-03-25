@@ -128,12 +128,13 @@ function emptyBlock(): DispatchBlock {
 // Cache stock data per project so multiple blocks with the same project don't re-fetch
 const stockCache = new Map<
   string,
-  { stockMap: Map<string, number>; promise: Promise<Map<string, number>> | null }
+  { stockMap: Map<string, number>; promise: Promise<Map<string, number>> | null; ready: boolean }
 >();
 
 async function fetchStockForProject(projectId: string): Promise<Map<string, number>> {
   const cached = stockCache.get(projectId);
-  if (cached && cached.stockMap.size > 0) return new Map(cached.stockMap);
+  // Use `ready` flag — not size — so a project with 0 real stock is also cached correctly
+  if (cached?.ready) return new Map(cached.stockMap);
   if (cached?.promise) return cached.promise;
 
   const promise = (async () => {
@@ -141,16 +142,24 @@ async function fetchStockForProject(projectId: string): Promise<Map<string, numb
       callFunction<ProductionEntry[]>("getProductionEntriesFn", { projectId }),
       callFunction<DispatchEntry[]>("getDispatchEntriesFn", { projectId }),
     ]);
+    // callFunction never throws — it returns { data, error }.
+    // We must check the error field explicitly and throw so that
+    // the .catch() in handleBlockProjectChange actually fires.
+    if (prodRes.error || dispRes.error) {
+      // Clear the in-flight promise so the next project selection retries
+      stockCache.set(projectId, { stockMap: new Map(), promise: null, ready: false });
+      throw new Error(prodRes.error ?? dispRes.error ?? "Error cargando stock");
+    }
     const sm = new Map<string, number>();
     for (const e of prodRes.data ?? [])
       sm.set(e.variableId, (sm.get(e.variableId) ?? 0) + e.quantity);
     for (const e of dispRes.data ?? [])
       sm.set(e.variableId, (sm.get(e.variableId) ?? 0) - e.quantity);
-    stockCache.set(projectId, { stockMap: sm, promise: null });
+    stockCache.set(projectId, { stockMap: sm, promise: null, ready: true });
     return sm;
   })();
 
-  stockCache.set(projectId, { stockMap: new Map(), promise });
+  stockCache.set(projectId, { stockMap: new Map(), promise, ready: false });
   return promise;
 }
 
@@ -1068,7 +1077,9 @@ function DispatchBlockCard({
                                     {item.variableCode} — {item.variableName}
                                   </span>
                                   <div className="flex items-center gap-2">
-                                    {block.stockReady && (
+                                    {block.loadingProducts ? (
+                                      <span className="text-xs font-medium text-gray-300">Stock...</span>
+                                    ) : block.stockReady ? (
                                       <span
                                         className={`text-xs font-medium ${
                                           overStock ? "text-red-500" : "text-gray-400"
@@ -1076,7 +1087,7 @@ function DispatchBlockCard({
                                       >
                                         Stock: {stock}
                                       </span>
-                                    )}
+                                    ) : null}
                                     <span className="text-sm font-medium">
                                       {item.calculatedQty}
                                     </span>
@@ -1140,7 +1151,9 @@ function DispatchBlockCard({
                                   {row.variableCode}
                                 </span>
                               </div>
-                              {block.stockReady && (
+                              {block.loadingProducts ? (
+                                <span className="text-xs font-medium text-gray-300 shrink-0">Stock...</span>
+                              ) : block.stockReady ? (
                                 <span
                                   className={`text-xs font-medium shrink-0 ${
                                     overStock ? "text-red-500" : "text-gray-400"
@@ -1148,7 +1161,7 @@ function DispatchBlockCard({
                                 >
                                   Stock: {stock}
                                 </span>
-                              )}
+                              ) : null}
                               <Input
                                 variant="gris"
                                 type="number"
