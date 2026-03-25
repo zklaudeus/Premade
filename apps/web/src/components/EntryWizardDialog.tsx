@@ -287,23 +287,27 @@ export function EntryWizardDialog({
 
   const handleBlockProjectChange = useCallback(
     async (blockId: string, newProjectId: string) => {
-      updateBlock(blockId, {
-        projectId: newProjectId,
-        productId: "",
-        products: [],
-        variables: [],
-        rows: [],
-        housesCount: "",
-        componentSearch: "",
-        stockMap: new Map(),
-        stockReady: false,
-        loadingProducts: true,
-      });
+      setBlocks((prev) =>
+        prev.map((b) =>
+          b.id !== blockId
+            ? b
+            : {
+                ...b,
+                projectId: newProjectId,
+                productId: "",
+                products: [],
+                variables: [],
+                rows: [],
+                housesCount: "",
+                componentSearch: "",
+                stockMap: new Map(),
+                stockReady: false,
+                loadingProducts: !!newProjectId,
+              }
+        )
+      );
 
-      if (!newProjectId) {
-        updateBlock(blockId, { loadingProducts: false });
-        return;
-      }
+      if (!newProjectId) return;
 
       // Fetch products + stock in parallel
       const [productsRes, stockResult] = await Promise.all([
@@ -315,48 +319,69 @@ export function EntryWizardDialog({
           .catch(() => ({ ok: false as const, sm: new Map<string, number>() })),
       ]);
 
-      updateBlock(blockId, {
-        products: productsRes.data ?? [],
-        stockMap: stockResult.sm,
-        stockReady: stockResult.ok,
-        loadingProducts: false,
-      });
+      // Guard against race condition: user may have changed project while fetch was in-flight.
+      // Only apply if the block still targets the same project we fetched for.
+      setBlocks((prev) =>
+        prev.map((b) => {
+          if (b.id !== blockId || b.projectId !== newProjectId) return b;
+          return {
+            ...b,
+            products: productsRes.data ?? [],
+            stockMap: stockResult.sm,
+            stockReady: stockResult.ok,
+            loadingProducts: false,
+          };
+        })
+      );
     },
-    [updateBlock]
+    [] // setBlocks is stable — no deps needed
   );
 
   const handleBlockProductChange = useCallback(
     async (blockId: string, blockProjectId: string, newProductId: string) => {
-      updateBlock(blockId, {
+      setBlocks((prev) =>
+        prev.map((b) =>
+          b.id !== blockId
+            ? b
+            : {
+                ...b,
+                productId: newProductId,
+                variables: [],
+                rows: [],
+                housesCount: "",
+                componentSearch: "",
+                loadingVariables: !!newProductId && !!blockProjectId,
+              }
+        )
+      );
+
+      if (!newProductId || !blockProjectId) return;
+
+      // callFunction never throws — check error field explicitly
+      const res = await callFunction<Variable[]>("getVariablesByProductFn", {
+        projectId: blockProjectId,
         productId: newProductId,
-        variables: [],
-        rows: [],
-        housesCount: "",
-        componentSearch: "",
-        loadingVariables: true,
       });
 
-      if (!newProductId || !blockProjectId) {
-        updateBlock(blockId, { loadingVariables: false });
+      if (res.error) {
+        toast.error("Error al cargar componentes de la tipología");
+        setBlocks((prev) =>
+          prev.map((b) => (b.id !== blockId ? b : { ...b, loadingVariables: false }))
+        );
         return;
       }
 
-      try {
-        const res = await callFunction<Variable[]>("getVariablesByProductFn", {
-          projectId: blockProjectId,
-          productId: newProductId,
-        });
-        const vars = res.data ?? [];
-        updateBlock(blockId, {
-          variables: vars,
-          rows: buildRows(vars),
-          loadingVariables: false,
-        });
-      } catch {
-        updateBlock(blockId, { loadingVariables: false });
-      }
+      const vars = res.data ?? [];
+
+      // Guard against race condition: user may have changed product while fetch was in-flight.
+      setBlocks((prev) =>
+        prev.map((b) => {
+          if (b.id !== blockId || b.productId !== newProductId) return b;
+          return { ...b, variables: vars, rows: buildRows(vars), loadingVariables: false };
+        })
+      );
     },
-    [updateBlock]
+    [] // setBlocks + toast are stable — no deps needed
   );
 
   function addBlock() {
@@ -1077,9 +1102,7 @@ function DispatchBlockCard({
                                     {item.variableCode} — {item.variableName}
                                   </span>
                                   <div className="flex items-center gap-2">
-                                    {block.loadingProducts ? (
-                                      <span className="text-xs font-medium text-gray-300">Stock...</span>
-                                    ) : block.stockReady ? (
+                                    {block.stockReady && (
                                       <span
                                         className={`text-xs font-medium ${
                                           overStock ? "text-red-500" : "text-gray-400"
@@ -1087,7 +1110,7 @@ function DispatchBlockCard({
                                       >
                                         Stock: {stock}
                                       </span>
-                                    ) : null}
+                                    )}
                                     <span className="text-sm font-medium">
                                       {item.calculatedQty}
                                     </span>
@@ -1151,9 +1174,7 @@ function DispatchBlockCard({
                                   {row.variableCode}
                                 </span>
                               </div>
-                              {block.loadingProducts ? (
-                                <span className="text-xs font-medium text-gray-300 shrink-0">Stock...</span>
-                              ) : block.stockReady ? (
+                              {block.stockReady && (
                                 <span
                                   className={`text-xs font-medium shrink-0 ${
                                     overStock ? "text-red-500" : "text-gray-400"
@@ -1161,7 +1182,7 @@ function DispatchBlockCard({
                                 >
                                   Stock: {stock}
                                 </span>
-                              ) : null}
+                              )}
                               <Input
                                 variant="gris"
                                 type="number"
