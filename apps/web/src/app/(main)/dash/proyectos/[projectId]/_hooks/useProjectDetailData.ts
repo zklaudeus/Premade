@@ -277,6 +277,8 @@ export function useProjectDetailData(projectId: string) {
           )
         : effectiveVars;
     for (const v of varsToConsider) {
+      // Materials don't count towards "saldo por producir" — only components
+      if (v.kind === "material") continue;
       const prodQty = productQtyMap.get(varToProductId.get(v.id) ?? "") ?? 0;
       const required = (v.requiredPerUnit ?? 0) * prodQty;
       const produced = allTimeProdByVar.get(v.id) ?? 0;

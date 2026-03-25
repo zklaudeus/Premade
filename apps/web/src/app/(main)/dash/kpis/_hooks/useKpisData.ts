@@ -608,9 +608,10 @@ export function useKpisData() {
       for (const e of filteredDisp.filter((x) => x.projectId === proj.id))
         atDispByVar.set(e.variableId, (atDispByVar.get(e.variableId) ?? 0) + e.quantity);
 
-      // Saldo por producir
+      // Saldo por producir (only components, not materials)
       let saldoPorProducir = 0;
       for (const v of projVars) {
+        if (v.kind === "material") continue;
         const prodQty = productQtyMap.get(v.productId) ?? 0;
         const required = v.requiredPerUnit * prodQty;
         const produced = atProdByVar.get(v.id) ?? 0;
