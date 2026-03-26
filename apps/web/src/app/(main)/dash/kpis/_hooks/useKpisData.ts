@@ -448,6 +448,8 @@ export function useKpisData() {
     let totalReq = 0;
     let totalProdQty = 0;
     for (const v of filteredVars) {
+      // Materials are purchased, not fabricated — exclude from avance
+      if (v.kind === "material") continue;
       const productQty = productQtyMap.get(v.productId) ?? 0;
       const req = v.requiredPerUnit * productQty;
       totalReq += req;
@@ -703,6 +705,8 @@ export function useKpisData() {
         { name: string; qty: number; vars: Array<{ id: string; requiredPerUnit: number }> }
       >();
       for (const v of pVars) {
+        // Materials are purchased, not fabricated — exclude from avance
+        if (v.kind === "material") continue;
         const productQty = productQtyMap.get(v.productId) ?? 0;
         const req = v.requiredPerUnit * productQty;
         totalReq += req;
@@ -779,8 +783,8 @@ export function useKpisData() {
       const componentVars = pVars.filter((v) => v.kind !== "material");
       let totalReq = 0;
       let totalProdQty = 0;
-      // Compute avance
-      for (const v of pVars) {
+      // Compute avance — materials excluded (purchased, not fabricated)
+      for (const v of componentVars) {
         const req = v.requiredPerUnit * product.quantity;
         totalReq += req;
         const produced = prodByVar.get(v.id) ?? 0;
