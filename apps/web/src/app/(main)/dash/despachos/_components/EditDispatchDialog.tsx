@@ -1,6 +1,5 @@
 "use client";
 
-import { formatDateShort } from "@/lib/format";
 import type { DispatchEntry } from "@premade/types";
 import { Button } from "@premade/ui/components/button";
 import {
@@ -23,7 +22,7 @@ interface EditDispatchDialogProps {
   variableCodeMap: Record<string, string>;
   onSave: (
     id: string,
-    updates: { quantity: number; destination: string; guideNumber: string }
+    updates: { date: string; quantity: number; destination: string; guideNumber: string }
   ) => Promise<boolean>;
   onSuccess: () => void;
 }
@@ -37,6 +36,7 @@ export function EditDispatchDialog({
   onSave,
   onSuccess,
 }: EditDispatchDialogProps) {
+  const [date, setDate] = useState(entry?.date ?? "");
   const [qty, setQty] = useState(entry ? String(entry.quantity) : "");
   const [dest, setDest] = useState(entry?.destination ?? "");
   const [guide, setGuide] = useState(entry?.guideNumber ?? "");
@@ -48,6 +48,7 @@ export function EditDispatchDialog({
     if (Number.isNaN(q) || q <= 0) return;
     setSubmitting(true);
     const success = await onSave(entry.id, {
+      date,
       quantity: q,
       destination: dest,
       guideNumber: guide,
@@ -74,9 +75,18 @@ export function EditDispatchDialog({
                   <span className="text-gray-400 ml-1">{variableCodeMap[entry.variableId]}</span>
                 )}
               </p>
-              <p className="text-xs text-gray-400">{formatDateShort(entry.date)}</p>
+    
             </div>
           )}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium text-gray-600">Fecha</Label>
+            <Input
+              variant="gris"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-gray-600">Cantidad</Label>
             <Input

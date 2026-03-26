@@ -36,6 +36,7 @@ export const bulkCreateDispatchSchema = z.object({
 
 export const updateDispatchEntrySchema = z.object({
   entryId: z.string().min(1),
+  date: dateStr.nullable().optional(),
   quantity: z.number().positive("Debe ser mayor a 0").nullable().optional(),
   destination: z.string().nullable().optional(),
   guideNumber: z.string().nullable().optional(),

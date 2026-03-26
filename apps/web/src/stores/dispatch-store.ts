@@ -30,6 +30,7 @@ interface DispatchStore {
   updateEntry: (
     entryId: string,
     updates: {
+      date?: string;
       quantity?: number;
       destination?: string;
       guideNumber?: string;

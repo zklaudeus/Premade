@@ -53,7 +53,7 @@ interface ProductionDrawerProps {
   crews: Crew[];
   onUpdate: (
     id: string,
-    updates: { quantity: number; workTypeId?: string; crewId?: string }
+    updates: { date?: string; quantity: number; workTypeId?: string; crewId?: string }
   ) => Promise<boolean>;
   onDelete: (id: string) => Promise<boolean>;
   onSuccess: () => void;
@@ -265,7 +265,8 @@ export function ProductionDrawer({
 
     if (isEditMode && editEntry) {
       // Reconcile: update changed, delete zeroed, create new
-      const updates: { id: string; data: { quantity: number; crewId?: string } }[] = [];
+      const dateChanged = dateStr !== editEntry.date;
+      const updates: { id: string; data: { date?: string; quantity: number; crewId?: string } }[] = [];
       const deletes: string[] = [];
       const newItems: { variableId: string; workTypeId: string; quantity: number }[] = [];
 
@@ -276,10 +277,14 @@ export function ProductionDrawer({
           const qty = Number.parseInt(wt.quantity, 10) || 0;
 
           if (existing && qty > 0) {
-            if (qty !== existing.quantity || crewId !== existing.crewId) {
+            if (qty !== existing.quantity || crewId !== existing.crewId || dateChanged) {
               updates.push({
                 id: existing.id,
-                data: { quantity: qty, ...(crewId !== existing.crewId ? { crewId } : {}) },
+                data: {
+                  quantity: qty,
+                  ...(crewId !== existing.crewId ? { crewId } : {}),
+                  ...(dateChanged ? { date: dateStr } : {}),
+                },
               });
             }
           } else if (existing && qty <= 0) {
@@ -377,7 +382,7 @@ export function ProductionDrawer({
                 type="date"
                 value={dateStr}
                 onChange={(e) => setDateStr(e.target.value)}
-                disabled={isEditMode}
+                disabled={false}
               />
             </div>
 
