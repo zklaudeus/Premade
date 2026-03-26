@@ -70,13 +70,16 @@ export async function createDispatchEntry(
     if (!projectDoc.exists) return { data: null, error: "Proyecto no encontrado" };
     if (!variableSnap.exists) return { data: null, error: "Variable no encontrada" };
 
-    // Stock validation
-    const stockErr = await checkStock(
-      parsed.data.projectId,
-      parsed.data.variableId,
-      parsed.data.quantity
-    );
-    if (stockErr) return { data: null, error: stockErr };
+    // Stock validation — only for components (materials have no production stock)
+    const variableData = variableSnap.data();
+    if ((variableData?.kind ?? "component") !== "material") {
+      const stockErr = await checkStock(
+        parsed.data.projectId,
+        parsed.data.variableId,
+        parsed.data.quantity
+      );
+      if (stockErr) return { data: null, error: stockErr };
+    }
 
     const docRef = db.collection(COLLECTION).doc();
     const entry = {
@@ -137,8 +140,9 @@ export async function bulkCreateDispatch(
         return { data: null, error: "Este producto no tiene paneles configurados" };
       }
 
-      // Stock validation for each variable (parallel for speed)
+      // Stock validation for each variable (parallel for speed) — skip materials
       const stockItems = varsSnap.docs
+        .filter((d) => (d.data().kind ?? "component") !== "material")
         .map((d) => ({ id: d.id, qty: (d.data().requiredPerUnit ?? 0) * houses }))
         .filter((s) => s.qty > 0);
       const stockResults = await Promise.all(
@@ -186,9 +190,21 @@ export async function bulkCreateDispatch(
       };
     }
 
-    // Stock validation for each item (parallel for speed)
+    // Fetch variables to know which are materials — no stock check for materials
+    const varsForKindSnap = await db
+      .collection(`projects/${projectId}/products/${productId}/variables`)
+      .get();
+    const materialIds = new Set(
+      varsForKindSnap.docs
+        .filter((d) => d.data().kind === "material")
+        .map((d) => d.id)
+    );
+
+    // Stock validation for each item (parallel for speed) — skip materials
     const itemStockResults = await Promise.all(
-      items.map((item) => checkStock(projectId, item.variableId, item.quantity))
+      items
+        .filter((item) => !materialIds.has(item.variableId))
+        .map((item) => checkStock(projectId, item.variableId, item.quantity))
     );
     const firstItemErr = itemStockResults.find((r) => r !== null);
     if (firstItemErr) return { data: null, error: firstItemErr };
