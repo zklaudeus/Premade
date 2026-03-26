@@ -1,6 +1,5 @@
 "use client";
 
-import { ChartTooltip } from "@/components/ChartTooltip";
 import { FilterDropdown } from "@/components/FilterDropdown";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
@@ -19,6 +18,7 @@ import {
 import { IconPrinter } from "@tabler/icons-react";
 import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import type { TooltipProps } from "recharts";
 import { RankingCard } from "./_components/RankingCard";
 import {
   toCrewItems,
@@ -33,6 +33,53 @@ import {
 } from "./_hooks/useKpisData";
 
 // ─── Tab configs (stable refs) ──────────────────────────────
+
+function ProdDispTooltip({ active, payload, label }: TooltipProps<number, string>) {
+  if (!active || !payload || payload.length === 0) return null;
+  const formattedLabel =
+    typeof label === "string" && /^\d{4}-\d{2}-\d{2}$/.test(label)
+      ? formatDateShort(label)
+      : label;
+  const row = payload[0]?.payload as
+    | { production: number; dispatch: number; dispComponents: number; dispMaterials: number }
+    | undefined;
+  return (
+    <div className="bg-white border border-gray-100 rounded-lg shadow-lg px-3 py-2">
+      <p className="text-xs font-medium text-gray-700 mb-1">{formattedLabel}</p>
+      {/* Producción */}
+      <div className="flex items-center gap-2 text-xs font-medium">
+        <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
+        <span className="text-gray-500">Producción</span>
+        <span className="text-gray-900 ml-auto">{row?.production?.toLocaleString("es-CL")}</span>
+      </div>
+      {/* Despacho total */}
+      <div className="flex items-center gap-2 text-xs font-medium">
+        <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+        <span className="text-gray-500">Despacho</span>
+        <span className="text-gray-900 ml-auto">{row?.dispatch?.toLocaleString("es-CL")}</span>
+      </div>
+      {/* Breakdown only when both exist */}
+      {row && row.dispMaterials > 0 && (
+        <div className="mt-1 pt-1 border-t border-gray-100 space-y-0.5">
+          <div className="flex items-center gap-2 text-[11px] font-medium">
+            <span className="w-1 h-1 rounded-full bg-blue-400 ml-0.5" />
+            <span className="text-gray-400">Componentes</span>
+            <span className="text-gray-600 ml-auto">
+              {row.dispComponents.toLocaleString("es-CL")}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 text-[11px] font-medium">
+            <span className="w-1 h-1 rounded-full bg-blue-300 ml-0.5" />
+            <span className="text-gray-400">Materiales</span>
+            <span className="text-gray-600 ml-auto">
+              {row.dispMaterials.toLocaleString("es-CL")}
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const PROJECT_TABS = [
   { key: "avance", label: "Avance" },
@@ -281,10 +328,7 @@ export default function KPIsPage() {
                       interval="preserveStartEnd"
                       tickFormatter={formatDateShort}
                     />
-                    <Tooltip
-                      content={<ChartTooltip />}
-                      labelFormatter={(label) => formatDateShort(String(label))}
-                    />
+                    <Tooltip content={<ProdDispTooltip />} />
                     <Area
                       type="monotone"
                       dataKey="production"

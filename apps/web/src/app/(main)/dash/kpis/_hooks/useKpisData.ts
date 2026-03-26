@@ -42,23 +42,49 @@ function calcChange(current: number, previous: number): number | null {
   return (current - previous) / previous;
 }
 
-/** Build cumulative data for 2-line chart: production + dispatch */
+/** Build cumulative data for 2-line chart: production + dispatch (with component/material breakdown) */
 function cumulativeDual(
   prod: ProductionEntry[],
-  disp: DispatchEntry[]
-): Array<{ date: string; production: number; dispatch: number }> {
+  disp: DispatchEntry[],
+  materialVarIds: Set<string>
+): Array<{
+  date: string;
+  production: number;
+  dispatch: number;
+  dispComponents: number;
+  dispMaterials: number;
+}> {
   const dailyProd = new Map<string, number>();
-  const dailyDisp = new Map<string, number>();
+  const dailyDispComp = new Map<string, number>();
+  const dailyDispMat = new Map<string, number>();
   for (const e of prod) dailyProd.set(e.date, (dailyProd.get(e.date) ?? 0) + e.quantity);
-  for (const e of disp) dailyDisp.set(e.date, (dailyDisp.get(e.date) ?? 0) + e.quantity);
-  const allDates = new Set([...dailyProd.keys(), ...dailyDisp.keys()]);
+  for (const e of disp) {
+    if (materialVarIds.has(e.variableId)) {
+      dailyDispMat.set(e.date, (dailyDispMat.get(e.date) ?? 0) + e.quantity);
+    } else {
+      dailyDispComp.set(e.date, (dailyDispComp.get(e.date) ?? 0) + e.quantity);
+    }
+  }
+  const allDates = new Set([
+    ...dailyProd.keys(),
+    ...dailyDispComp.keys(),
+    ...dailyDispMat.keys(),
+  ]);
   const sorted = Array.from(allDates).sort();
   let cumProd = 0;
-  let cumDisp = 0;
+  let cumDispComp = 0;
+  let cumDispMat = 0;
   return sorted.map((date) => {
     cumProd += dailyProd.get(date) ?? 0;
-    cumDisp += dailyDisp.get(date) ?? 0;
-    return { date, production: cumProd, dispatch: cumDisp };
+    cumDispComp += dailyDispComp.get(date) ?? 0;
+    cumDispMat += dailyDispMat.get(date) ?? 0;
+    return {
+      date,
+      production: cumProd,
+      dispatch: cumDispComp + cumDispMat,
+      dispComponents: cumDispComp,
+      dispMaterials: cumDispMat,
+    };
   });
 }
 
@@ -586,8 +612,8 @@ export function useKpisData() {
 
   // ── Dual cumulative chart ─────────────────────────────────
   const cumulativeData = useMemo(
-    () => cumulativeDual(periodProd, periodDisp),
-    [periodProd, periodDisp]
+    () => cumulativeDual(periodProd, periodDisp, materialVarIds),
+    [periodProd, periodDisp, materialVarIds]
   );
 
   // ── Per-project detailed stats (for print report) ─────────
