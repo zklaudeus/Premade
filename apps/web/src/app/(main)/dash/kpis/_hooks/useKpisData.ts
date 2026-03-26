@@ -424,16 +424,30 @@ export function useKpisData() {
     return effectiveVariables.filter((v) => v.projectId === projectFilter);
   }, [effectiveVariables, projectFilter]);
 
+  // Set of material variableIds for fast lookup — materials are purchased, not fabricated
+  const materialVarIds = useMemo(
+    () => new Set(filteredVars.filter((v) => v.kind === "material").map((v) => v.id)),
+    [filteredVars]
+  );
+  // Component-only variables (excludes materials)
+  const componentVarsOnly = useMemo(
+    () => filteredVars.filter((v) => v.kind !== "material"),
+    [filteredVars]
+  );
+
   // ── KPIs ──────────────────────────────────────────────────
   const totalProd = periodProd.reduce((s, e) => s + e.quantity, 0);
   const totalDisp = periodDisp.reduce((s, e) => s + e.quantity, 0);
 
   // Stock = inventario real acumulado (all-time), no afectado por período
+  // Exclude material dispatch entries — materials are purchased, not produced
   const stock = useMemo(() => {
     const allProd = filteredProd.reduce((s, e) => s + e.quantity, 0);
-    const allDisp = filteredDisp.reduce((s, e) => s + e.quantity, 0);
+    const allDisp = filteredDisp
+      .filter((e) => !materialVarIds.has(e.variableId))
+      .reduce((s, e) => s + e.quantity, 0);
     return allProd - allDisp;
-  }, [filteredProd, filteredDisp]);
+  }, [filteredProd, filteredDisp, materialVarIds]);
 
   // Avance global (all-time, % of required produced)
   // Use each product's quantity, NOT totalHouses, because requiredPerUnit is per tipología
@@ -461,8 +475,14 @@ export function useKpisData() {
     };
   }, [filteredProd, filteredVars, productQtyMap, varWorkTypeMapEffective]);
 
-  // Ratio despacho
-  const dispatchRatio = totalProd === 0 ? 0 : Math.round((totalDisp / totalProd) * 100);
+  // Ratio despacho — compare component dispatches vs component production only
+  const dispatchRatio = useMemo(() => {
+    if (totalProd === 0) return 0;
+    const compDisp = periodDisp
+      .filter((e) => !materialVarIds.has(e.variableId))
+      .reduce((s, e) => s + e.quantity, 0);
+    return Math.round((compDisp / totalProd) * 100);
+  }, [periodDisp, totalProd, materialVarIds]);
 
   // Velocidad (componentes/día en el período seleccionado)
   const velocity = useMemo(() => {
@@ -516,10 +536,17 @@ export function useKpisData() {
     [filteredDisp, period]
   );
   const prevTotalProd = prevProd.reduce((s, e) => s + e.quantity, 0);
-  const prevTotalDisp = prevDisp.reduce((s, e) => s + e.quantity, 0);
   const changeDispRatio = calcChange(
     dispatchRatio,
-    prevTotalProd === 0 ? 0 : Math.round((prevTotalDisp / prevTotalProd) * 100)
+    prevTotalProd === 0
+      ? 0
+      : Math.round(
+          (prevDisp
+            .filter((e) => !materialVarIds.has(e.variableId))
+            .reduce((s, e) => s + e.quantity, 0) /
+            prevTotalProd) *
+            100
+        )
   );
   const changeVelocity = calcChange(
     velocity,
@@ -536,10 +563,10 @@ export function useKpisData() {
       .reduce((s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0), 0)
   );
 
-  // ── Stock table data ──────────────────────────────────────
+  // ── Stock table data — components only ─────────────────
   const stockData = useMemo(
-    () => calculateStock(filteredProd, filteredDisp, filteredVars, productQtyMap),
-    [filteredProd, filteredDisp, filteredVars, productQtyMap]
+    () => calculateStock(filteredProd, filteredDisp, componentVarsOnly, productQtyMap),
+    [filteredProd, filteredDisp, componentVarsOnly, productQtyMap]
   );
 
   const enrichedStockData = useMemo(() => {
@@ -791,12 +818,13 @@ export function useKpisData() {
         totalProdQty += Math.min(produced, req);
       }
       // Stock = complete typology units (min of component stock / requiredPerUnit)
+      // Only use components — materials are never produced so always give min=0
       let stkQty = 0;
       let stkVal = 0;
-      if (pVars.length > 0) {
+      if (componentVars.length > 0) {
         let minStock = Number.POSITIVE_INFINITY;
         let unitValue = 0;
-        for (const v of pVars) {
+        for (const v of componentVars) {
           const produced = prodByVar.get(v.id) ?? 0;
           const dispatched = dispByVar.get(v.id) ?? 0;
           const componentStock = produced - dispatched;
