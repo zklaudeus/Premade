@@ -24,6 +24,8 @@ export interface KpiPrintData {
   /** Period totals */
   totalProd: number;
   totalDisp: number;
+  totalProdValue: number;
+  totalDispValue: number;
   /** Rankings */
   projectRanking: Array<{
     label: string;
@@ -136,6 +138,8 @@ export function printKpiReport(data: KpiPrintData) {
     rows: [
       { cells: ["Facturado", formatCLP(data.totalInvoicedValue)] },
       { cells: ["Sin facturar", formatCLP(data.totalUninvoicedValue)] },
+      { cells: ["Valor producido", formatCLP(data.totalProdValue)] },
+      { cells: ["Valor despachado", formatCLP(data.totalDispValue)] },
       { cells: ["Valor en stock", formatCLP(data.stockValue)] },
       {
         cells: ["Total despachado", formatCLP(data.totalInvoicedValue + data.totalUninvoicedValue)],

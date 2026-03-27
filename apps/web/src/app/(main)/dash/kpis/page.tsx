@@ -1,6 +1,6 @@
 "use client";
 
-import { FilterDropdown } from "@/components/FilterDropdown";
+import { FilterDropdown, FilterTags } from "@/components/FilterDropdown";
 import { KpiCard } from "@/components/KpiCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { PeriodFilter } from "@/components/PeriodFilter";
@@ -127,6 +127,8 @@ export default function KPIsPage() {
     totalInvoicedValue,
     totalUninvoicedValue,
     stockValue,
+    totalProdValue,
+    totalDispValue,
     changeDispRatio,
     changeVelocity,
     changeInvoiced,
@@ -212,6 +214,8 @@ export default function KPIsPage() {
                     stockValue,
                     totalProd,
                     totalDisp,
+                    totalProdValue,
+                    totalDispValue,
                     projectRanking,
                     typologyRanking,
                     crewRanking,
@@ -232,7 +236,7 @@ export default function KPIsPage() {
         </div>
 
         {/* Filters */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between mx-2">
           <PeriodFilter period={period} onPeriodChange={setPeriod} />
           <div className="flex items-center gap-3">
             {period !== "all" && (
@@ -253,6 +257,8 @@ export default function KPIsPage() {
             <FilterDropdown filters={filterDefs} />
           </div>
         </div>
+
+        <FilterTags filters={filterDefs} />
 
         {/* KPI Grid — 8 cards, gerente-focused */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
@@ -279,6 +285,16 @@ export default function KPIsPage() {
             tooltip="Promedio de componentes producidos por día en el período"
             change={changeVelocity}
             showChange={showComparison}
+          />
+          <KpiCard
+            label="Valor producido"
+            value={formatCLP(totalProdValue)}
+            tooltip="Valor de componentes producidos en el período (excluye materiales)"
+          />
+          <KpiCard
+            label="Valor despachado"
+            value={formatCLP(totalDispValue)}
+            tooltip="Valor total despachado en el período (incluye materiales)"
           />
           <KpiCard
             label="Facturado"

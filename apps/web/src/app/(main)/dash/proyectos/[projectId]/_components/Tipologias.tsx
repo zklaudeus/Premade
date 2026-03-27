@@ -37,6 +37,7 @@ interface TipologiasProps {
   productsLoading: boolean;
   varsByProduct: Map<string, Variable[]>;
   prodByVariable: Map<string, number>;
+  dispByVariable: Map<string, number>;
   purchaseOrderPrice?: number;
   onToggleStatus: (p: Product) => Promise<void>;
   onDeleteProduct: (p: Product) => Promise<void>;
@@ -52,6 +53,7 @@ export function Tipologias({
   productsLoading,
   varsByProduct,
   prodByVariable,
+  dispByVariable,
   purchaseOrderPrice,
   onToggleStatus,
   onDeleteProduct,
@@ -305,6 +307,7 @@ export function Tipologias({
 
                                   const renderRow = (v: Variable) => {
                                     const fabricated = prodByVariable.get(v.id) ?? 0;
+                                    const dispatched = dispByVariable.get(v.id) ?? 0;
                                     const required = v.requiredPerUnit * product.quantity;
                                     const pct =
                                       required > 0
@@ -323,6 +326,11 @@ export function Tipologias({
                                         </td>
                                         <td className="py-1.5 pr-3 font-medium text-right text-gray-600">
                                           {fabricated}
+                                        </td>
+                                        <td className="py-1.5 pr-3 font-medium text-right">
+                                          <span className="text-gray-600">{dispatched}</span>
+                                          <span className="text-gray-400"> / </span>
+                                          <span className="text-gray-500">{fabricated}</span>
                                         </td>
                                         <td className="py-1.5 pr-3 font-medium text-right text-gray-400">
                                           {required}
@@ -357,6 +365,7 @@ export function Tipologias({
                                               <th className="text-left pb-2 pr-3">Código</th>
                                               <th className="text-right pb-2 pr-3">Req</th>
                                               <th className="text-right pb-2 pr-3">Fab.</th>
+                                              <th className="text-right pb-2 pr-3">Desp.</th>
                                               <th className="text-right pb-2 pr-3">Total</th>
                                               <th className="text-right pb-2 pr-3">%</th>
                                               <th className="text-right pb-2">Precio total</th>
@@ -388,6 +397,11 @@ export function Tipologias({
                                                 className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}
                                               >
                                                 Fab.
+                                              </th>
+                                              <th
+                                                className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}
+                                              >
+                                                Desp.
                                               </th>
                                               <th
                                                 className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}

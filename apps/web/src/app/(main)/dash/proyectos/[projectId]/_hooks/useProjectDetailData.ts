@@ -294,10 +294,15 @@ export function useProjectDetailData(projectId: string) {
       saldoEnStock += inStock * (varPriceMap.get(vid) ?? 0);
     }
 
+    // Stock: only components (materials are purchased, not fabricated)
+    const materialIds = new Set(effectiveVars.filter((v) => v.kind === "material").map((v) => v.id));
+    const compProd = statsProd.filter((e) => !materialIds.has(e.variableId)).reduce((s, e) => s + e.quantity, 0);
+    const compDisp = statsDisp.filter((e) => !materialIds.has(e.variableId)).reduce((s, e) => s + e.quantity, 0);
+
     return {
       totalProducido: totalProd,
       totalDespachado: totalDisp,
-      stock: totalProd - totalDisp,
+      stock: Math.max(0, compProd - compDisp),
       totalInvoicedValue,
       produccionValorizada,
       saldoDespachado,
@@ -382,6 +387,13 @@ export function useProjectDetailData(projectId: string) {
     [statsProd, varWorkTypeIdsMap]
   );
 
+  // Dispatch by variable — ALL-TIME, for detail table
+  const dispByVariable = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of effectiveDispEntries) m.set(e.variableId, (m.get(e.variableId) ?? 0) + e.quantity);
+    return m;
+  }, [effectiveDispEntries]);
+
   // Total production per variable (ALL TIME, no period filter) — for tipología completion calculation
   const totalProdByVariable = useMemo(
     () => computeEffectiveProdByVar(effectiveProdEntries, varWorkTypeIdsMap),
@@ -444,6 +456,7 @@ export function useProjectDetailData(projectId: string) {
     effectiveVars,
     effectiveVarsByProduct,
     prodByVariable,
+    dispByVariable,
     totalProdByVariable,
 
     // Stats

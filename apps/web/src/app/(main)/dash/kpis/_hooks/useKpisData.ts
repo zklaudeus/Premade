@@ -423,7 +423,7 @@ export function useKpisData() {
     return m;
   }, [invoices]);
 
-  const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
+  const [period, setPeriod] = useState<AnalyticsPeriod>("all");
   const [showComparison, setShowComparison] = useState(false);
   const [projectFilter, setProjectFilter] = useState("all");
   const [crewFilter, setCrewFilter] = useState("all");
@@ -597,6 +597,21 @@ export function useKpisData() {
     }
     return { totalInvoicedValue: inv, totalUninvoicedValue: uninv, stockValue: sv };
   }, [periodDisp, varPriceMap, filteredProd, filteredDisp, varWorkTypeMapEffective, invoicedEntryIds, invoicedValueByEntryId]);
+
+  // Valor producido (components only — materials are purchased, not fabricated)
+  const totalProdValue = useMemo(() => {
+    return periodProd
+      .filter((e) => !materialVarIds.has(e.variableId))
+      .reduce((s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0), 0);
+  }, [periodProd, materialVarIds, varPriceMap]);
+
+  // Valor despachado (includes materials)
+  const totalDispValue = useMemo(() => {
+    return periodDisp.reduce(
+      (s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0),
+      0
+    );
+  }, [periodDisp, varPriceMap]);
 
   // ── Comparison ────────────────────────────────────────────
   const prevProd = useMemo(
@@ -1178,20 +1193,9 @@ export function useKpisData() {
         allLabel: "Todos los proyectos",
         options: effectiveProjects.map((p) => ({ id: p.id, label: p.name })),
       },
-      ...(effectiveCrews.length > 0
-        ? [
-            {
-              key: "crew",
-              value: crewFilter,
-              onChange: setCrewFilter,
-              placeholder: "Cuadrilla",
-              allLabel: "Todas las cuadrillas",
-              options: effectiveCrews.map((c) => ({ id: c.id, label: c.name })),
-            },
-          ]
-        : []),
+
     ],
-    [effectiveProjects, effectiveCrews, projectFilter, crewFilter]
+    [effectiveProjects, projectFilter]
   );
 
   return {
@@ -1210,6 +1214,8 @@ export function useKpisData() {
     totalInvoicedValue,
     totalUninvoicedValue,
     stockValue,
+    totalProdValue,
+    totalDispValue,
     // Comparison
     changeDispRatio,
     changeVelocity,
