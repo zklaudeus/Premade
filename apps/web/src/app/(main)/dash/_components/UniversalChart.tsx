@@ -3,7 +3,7 @@
 import { ChartTooltip } from "@/components/ChartTooltip";
 import type { FilterDef } from "@/components/FilterDropdown";
 import { FilterDropdown, FilterTags } from "@/components/FilterDropdown";
-import { type AnalyticsPeriod, PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
+import { type AnalyticsPeriod, PeriodFilter, filterByPeriod, getDateRange } from "@/components/PeriodFilter";
 import { formatDateLong, formatDateShort } from "@/lib/format";
 import type { DispatchEntry, ProductionEntry } from "@premade/types";
 import { Loader2 } from "lucide-react";
@@ -214,6 +214,23 @@ export function UniversalChart({
     return entries;
   }, [dispEntries, period, projectFilter, productFilter, variableFilter]);
 
+  // All-time entries with entity filters only (no period) — for stock calculation
+  const allTimeProd = useMemo(() => {
+    let entries = prodEntries;
+    if (projectFilter !== "all") entries = entries.filter((e) => e.projectId === projectFilter);
+    if (productFilter !== "all") entries = entries.filter((e) => e.productId === productFilter);
+    if (variableFilter !== "all") entries = entries.filter((e) => e.variableId === variableFilter);
+    return entries;
+  }, [prodEntries, projectFilter, productFilter, variableFilter]);
+
+  const allTimeDisp = useMemo(() => {
+    let entries = dispEntries;
+    if (projectFilter !== "all") entries = entries.filter((e) => e.projectId === projectFilter);
+    if (productFilter !== "all") entries = entries.filter((e) => e.productId === productFilter);
+    if (variableFilter !== "all") entries = entries.filter((e) => e.variableId === variableFilter);
+    return entries;
+  }, [dispEntries, projectFilter, productFilter, variableFilter]);
+
   // ─── Build chart data ───────────────────────────────────
   const chartData = useMemo(() => {
     const m = metric as Metric;
@@ -238,16 +255,28 @@ export function UniversalChart({
         map.set(e.date, existing);
       }
     } else {
-      // Stock = producción - despachos per date (cumulative)
+      // Stock = all-time cumulative (prod - disp), displayed within selected period
+      const { start } = getDateRange(period);
+      const startStr = start ? start.toISOString().slice(0, 10) : null;
+      const endStr = new Date().toISOString().slice(0, 10);
+
       const allDates = new Set<string>();
-      for (const e of filteredProd) allDates.add(e.date);
-      for (const e of filteredDisp) allDates.add(e.date);
+      for (const e of allTimeProd) {
+        if (!materialVarIds.has(e.variableId)) allDates.add(e.date);
+      }
+      for (const e of allTimeDisp) {
+        if (!materialVarIds.has(e.variableId)) allDates.add(e.date);
+      }
       const prodByDate = new Map<string, number>();
       const dispByDate = new Map<string, number>();
-      for (const e of filteredProd)
+      for (const e of allTimeProd) {
+        if (materialVarIds.has(e.variableId)) continue;
         prodByDate.set(e.date, (prodByDate.get(e.date) ?? 0) + e.quantity);
-      for (const e of filteredDisp)
+      }
+      for (const e of allTimeDisp) {
+        if (materialVarIds.has(e.variableId)) continue;
         dispByDate.set(e.date, (dispByDate.get(e.date) ?? 0) + e.quantity);
+      }
 
       const sortedDates = Array.from(allDates).sort();
       let cumulProd = 0;
@@ -255,12 +284,15 @@ export function UniversalChart({
       for (const date of sortedDates) {
         cumulProd += prodByDate.get(date) ?? 0;
         cumulDisp += dispByDate.get(date) ?? 0;
-        map.set(date, { date, value: cumulProd - cumulDisp });
+        // Only include dates within the selected period for display
+        if (startStr && date < startStr) continue;
+        if (date > endStr) continue;
+        map.set(date, { date, value: Math.max(0, cumulProd - cumulDisp) });
       }
     }
 
     return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
-  }, [metric, filteredProd, filteredDisp, materialVarIds]);
+  }, [metric, filteredProd, filteredDisp, materialVarIds, allTimeProd, allTimeDisp, period]);
 
   // ─── Filter definitions ─────────────────────────────────
   const filters: FilterDef[] = useMemo(
@@ -309,7 +341,7 @@ export function UniversalChart({
             },
           ]
         : []),
-      ...(crewOptions.length > 0 && metric !== "despachos"
+      ...(crewOptions.length > 0 && metric === "produccion"
         ? [
             {
               key: "crew",
@@ -321,7 +353,7 @@ export function UniversalChart({
             },
           ]
         : []),
-      ...(workTypeOptions.length > 0 && metric !== "despachos"
+      ...(workTypeOptions.length > 0 && metric === "produccion"
         ? [
             {
               key: "workType",

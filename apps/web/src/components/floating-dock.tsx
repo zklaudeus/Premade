@@ -1,6 +1,7 @@
 "use client";
 import { cn } from "@premade/ui/lib/utils";
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from "motion/react";
+import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
 
 export type DockColor = "claro" | "oscuro";
@@ -10,13 +11,14 @@ export function FloatingDock({
   className,
   color,
 }: {
-  items: { title: string; icon: React.ReactNode; href: string }[];
+  items: { title: string; icon: React.ReactNode; activeIcon: React.ReactNode; href: string }[];
   className?: string;
   color?: DockColor;
 }) {
+  const pathname = usePathname();
   return (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-fit">
-      <FloatingDockDesktop items={items} className={className} color={color ?? "claro"} />
+      <FloatingDockDesktop items={items} className={className} color={color ?? "claro"} pathname={pathname} />
     </div>
   );
 }
@@ -25,10 +27,12 @@ function FloatingDockDesktop({
   items,
   className,
   color,
+  pathname,
 }: {
-  items: { title: string; icon: React.ReactNode; href: string }[];
+  items: { title: string; icon: React.ReactNode; activeIcon: React.ReactNode; href: string }[];
   className?: string;
   color: DockColor;
+  pathname: string;
 }) {
   const isDark = color === "oscuro";
   const mouseX = useMotionValue(Number.POSITIVE_INFINITY);
@@ -42,9 +46,14 @@ function FloatingDockDesktop({
         className
       )}
     >
-      {items.map((item) => (
-        <IconContainer mouseX={mouseX} key={item.title} color={color} {...item} />
-      ))}
+      {items.map((item) => {
+        const isActive = item.href === "/dash"
+          ? pathname === "/dash"
+          : pathname.startsWith(item.href);
+        return (
+          <IconContainer mouseX={mouseX} key={item.title} color={color} {...item} active={isActive} />
+        );
+      })}
     </motion.div>
   );
 }
@@ -53,14 +62,18 @@ function IconContainer({
   mouseX,
   title,
   icon,
+  activeIcon,
   href,
   color,
+  active,
 }: {
   mouseX: ReturnType<typeof useMotionValue<number>>;
   title: string;
   icon: React.ReactNode;
+  activeIcon: React.ReactNode;
   href: string;
   color: DockColor;
+  active: boolean;
 }) {
   const isDark = color === "oscuro";
   const ref = useRef<HTMLDivElement>(null);
@@ -111,7 +124,7 @@ function IconContainer({
           style={{ width: widthIcon, height: heightIcon }}
           className="flex items-center justify-center"
         >
-          {icon}
+          {active ? activeIcon : icon}
         </motion.div>
       </motion.div>
     </a>

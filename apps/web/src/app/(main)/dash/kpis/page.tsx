@@ -308,7 +308,7 @@ export default function KPIsPage() {
         {cumulativeData.length > 0 && (
           <div className="space-y-3">
             <h2 className="text-xl font-medium">Producción vs Despacho</h2>
-            <div className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] px-4 w-screen">
+            <div className="w-full overflow-hidden">
               <div className="h-[280px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
