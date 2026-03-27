@@ -95,7 +95,6 @@ const STOCK_TABS = [
   { key: "producido", label: "Producido" },
   { key: "despachado", label: "Despachado" },
   { key: "stock", label: "Stock" },
-  { key: "por-producir", label: "Por producir" },
   { key: "requerido", label: "Requerido" },
 ];
 const CREW_TABS = [
@@ -380,7 +379,7 @@ export default function KPIsPage() {
           <RankingCard
             title="Proyectos"
             tabs={PROJECT_TABS}
-            activeTab={projectTab}
+          activeTab={projectTab}
             onTabChange={setProjectTab}
             items={projectItems}
             maxValue={projectTab === "avance" ? 100 : undefined}

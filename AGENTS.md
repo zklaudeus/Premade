@@ -676,20 +676,25 @@ const totalFacturado = periodDisp.filter(e => invoicedEntryIds.has(e.id))
 ### ⚠️ REGLA CRÍTICA: Facturado usa Invoice objects, NO `invoiced` flag
 El campo `invoiced: boolean` en dispatch entries puede quedar desactualizado.
 - **SIEMPRE** usar `useInvoiceStore` y construir `invoicedEntryIds: Set<string>` desde `Invoice.items[].dispatchEntryId`
-- Esto garantiza consistencia con las facturas reales del sistema
+- **Para valores monetarios facturados**: usar `invoicedValueByEntryId: Map<string, number>` que calcula el valor real de cada dispatch entry incluyendo IVA (desde `item.total × taxMultiplier`)
+- Esto garantiza que el KPI "Facturado" coincida exactamente con la página de Facturación
 
 ```typescript
-// ✅ CORRECTO
-const invoicedEntryIds = useMemo(() => {
-  const ids = new Set<string>();
+// ✅ CORRECTO — Valor real desde invoices (incluye IVA)
+const invoicedValueByEntryId = useMemo(() => {
+  const m = new Map<string, number>();
   for (const inv of invoices) {
-    for (const item of inv.items) ids.add(item.dispatchEntryId);
+    const taxMultiplier = inv.subtotal > 0 ? inv.total / inv.subtotal : 1;
+    for (const item of inv.items) m.set(item.dispatchEntryId, item.total * taxMultiplier);
   }
-  return ids;
+  return m;
 }, [invoices]);
 
 // ❌ INCORRECTO — No confiar en el flag booleano
 const facturado = entries.filter(e => e.invoiced);
+
+// ❌ INCORRECTO — Re-calcular desde precios de variable (no incluye IVA)
+const facturado = invoicedDisp.reduce((s, e) => s + e.quantity * varPrice, 0);
 ```
 
 ### ⚠️ REGLA CRÍTICA: Cálculos de Tipologías Fabricadas
@@ -718,11 +723,12 @@ Los m² producidos por una cuadrilla se atribuyen **completos** a cada trabajado
 | Saldo despachado | `Σ spiTotal` de dispatches del período | ✅ Incluye materiales |
 
 ### Componentes RankingCard — Tabs
-El RankingCard de "Componentes" tiene 5 tabs:
-`producido` (default) · `despachado` · `stock` · `por producir` · `requerido`
+El RankingCard de "Componentes" tiene 4 tabs:
+`producido` (default) · `despachado` · `stock` · `requerido`
 - Todos excluyen materiales
+- `producido` y `requerido` muestran formato `producido / requerido` (ej: "19 / 45")
+- `producido` ordena por mayor producción; `requerido` ordena por mayor requerimiento
 - `stock = producido - despachado` (all-time)
-- `por producir = max(0, requerido - producido)` (all-time)
 
 ### Print Report (PDF)
 - Header muestra: Proyecto (nombre o "Todos los proyectos"), Período, Rango, Filtros activos, Fecha generación

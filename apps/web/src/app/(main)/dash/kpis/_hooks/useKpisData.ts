@@ -82,7 +82,7 @@ function cumulativeDual(
     return {
       date,
       production: cumProd,
-      dispatch: cumDispComp + cumDispMat,
+      dispatch: cumDispComp,
       dispComponents: cumDispComp,
       dispMaterials: cumDispMat,
     };
@@ -218,6 +218,7 @@ export function toStockItems(
     variableName: string;
     variableCode?: string;
     produced: number;
+    dispatched: number;
     stock: number;
     required: number;
     projectName: string;
@@ -233,16 +234,25 @@ export function toStockItems(
         return {
           label,
           value: s.produced,
-          displayValue: s.produced.toLocaleString("es-CL"),
+          displayValue: `${s.produced.toLocaleString("es-CL")} / ${s.required.toLocaleString("es-CL")}`,
+          barMax: s.required > 0 ? s.required : undefined,
+          tooltip: tip,
+        };
+      if (tab === "despachado")
+        return {
+          label,
+          value: s.dispatched,
+          displayValue: s.dispatched.toLocaleString("es-CL"),
           tooltip: tip,
         };
       if (tab === "requerido")
         return {
           label,
           value: s.required,
-          displayValue: s.required.toLocaleString("es-CL"),
+          displayValue: `${s.produced.toLocaleString("es-CL")} / ${s.required.toLocaleString("es-CL")}`,
           tooltip: tip,
         };
+      // stock tab (default)
       return {
         label,
         value: Math.max(s.stock, 0),
@@ -400,6 +410,19 @@ export function useKpisData() {
     return ids;
   }, [invoices]);
 
+  // Map each dispatch entry ID → its actual invoice value (including tax)
+  // This matches what the facturación page shows (invoice.total includes IVA)
+  const invoicedValueByEntryId = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const inv of invoices) {
+      const taxMultiplier = inv.subtotal > 0 ? inv.total / inv.subtotal : 1;
+      for (const item of inv.items) {
+        m.set(item.dispatchEntryId, item.total * taxMultiplier);
+      }
+    }
+    return m;
+  }, [invoices]);
+
   const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
   const [showComparison, setShowComparison] = useState(false);
   const [projectFilter, setProjectFilter] = useState("all");
@@ -552,8 +575,9 @@ export function useKpisData() {
   const { totalInvoicedValue, totalUninvoicedValue, stockValue } = useMemo(() => {
     const invoicedDisp = periodDisp.filter((e) => invoicedEntryIds.has(e.id));
     const uninvoicedDisp = periodDisp.filter((e) => !invoicedEntryIds.has(e.id));
+    // Use actual invoice amounts (includes IVA) — matches facturación page
     const inv = invoicedDisp.reduce(
-      (s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0),
+      (s, e) => s + (invoicedValueByEntryId.get(e.id) ?? 0),
       0
     );
     const uninv = uninvoicedDisp.reduce(
@@ -572,7 +596,7 @@ export function useKpisData() {
       if (stk > 0) sv += stk * (varPriceMap.get(vid) ?? 0);
     }
     return { totalInvoicedValue: inv, totalUninvoicedValue: uninv, stockValue: sv };
-  }, [periodDisp, varPriceMap, filteredProd, filteredDisp, varWorkTypeMapEffective, invoicedEntryIds]);
+  }, [periodDisp, varPriceMap, filteredProd, filteredDisp, varWorkTypeMapEffective, invoicedEntryIds, invoicedValueByEntryId]);
 
   // ── Comparison ────────────────────────────────────────────
   const prevProd = useMemo(
@@ -608,7 +632,7 @@ export function useKpisData() {
     totalInvoicedValue,
     prevDisp
       .filter((e) => invoicedEntryIds.has(e.id))
-      .reduce((s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0), 0)
+      .reduce((s, e) => s + (invoicedValueByEntryId.get(e.id) ?? 0), 0)
   );
 
   // ── Stock table data — components only ─────────────────
@@ -675,12 +699,15 @@ export function useKpisData() {
       }
 
       // Facturado / por facturar (includes materials)
+      // Use actual invoice amounts (with IVA) for consistency with facturación page
       let facturado = 0;
       let saldoPorFacturar = 0;
       for (const e of projDispPeriodAll) {
-        const val = e.quantity * (varPriceMap.get(e.variableId) ?? 0);
-        if (invoicedEntryIds.has(e.id)) facturado += val;
-        else saldoPorFacturar += val;
+        if (invoicedEntryIds.has(e.id)) {
+          facturado += invoicedValueByEntryId.get(e.id) ?? 0;
+        } else {
+          saldoPorFacturar += e.quantity * (varPriceMap.get(e.variableId) ?? 0);
+        }
       }
 
       // All-time prod/disp by variable for this project (work-type-aware)
@@ -755,6 +782,7 @@ export function useKpisData() {
     projectFilter,
     varWorkTypeMapEffective,
     invoicedEntryIds,
+    invoicedValueByEntryId,
     materialVarIds,
   ]);
 
@@ -770,7 +798,7 @@ export function useKpisData() {
     for (const e of periodDisp.filter((d) => invoicedEntryIds.has(d.id)))
       invByProj.set(
         e.projectId,
-        (invByProj.get(e.projectId) ?? 0) + e.quantity * (varPriceMap.get(e.variableId) ?? 0)
+        (invByProj.get(e.projectId) ?? 0) + (invoicedValueByEntryId.get(e.id) ?? 0)
       );
 
     const projs =
@@ -853,6 +881,7 @@ export function useKpisData() {
     productQtyMap,
     varWorkTypeMapEffective,
     invoicedEntryIds,
+    invoicedValueByEntryId,
   ]);
 
   // 2. Typologies: avance % + stock qty + stock value
@@ -932,9 +961,13 @@ export function useKpisData() {
     const inv = new Map<string, number>();
     const uninv = new Map<string, number>();
     for (const e of periodDisp) {
-      const val = e.quantity * (varPriceMap.get(e.variableId) ?? 0);
-      if (invoicedEntryIds.has(e.id)) inv.set(e.projectId, (inv.get(e.projectId) ?? 0) + val);
-      else uninv.set(e.projectId, (uninv.get(e.projectId) ?? 0) + val);
+      if (invoicedEntryIds.has(e.id)) {
+        const val = invoicedValueByEntryId.get(e.id) ?? 0;
+        inv.set(e.projectId, (inv.get(e.projectId) ?? 0) + val);
+      } else {
+        const val = e.quantity * (varPriceMap.get(e.variableId) ?? 0);
+        uninv.set(e.projectId, (uninv.get(e.projectId) ?? 0) + val);
+      }
     }
     const allIds = new Set([...inv.keys(), ...uninv.keys()]);
     return Array.from(allIds).map((id) => ({
@@ -943,7 +976,7 @@ export function useKpisData() {
       unpaid: 0, // Would need invoice status data — placeholder
       uninvoiced: Math.round(uninv.get(id) ?? 0),
     }));
-  }, [periodDisp, varPriceMap, projectMap, invoicedEntryIds]);
+  }, [periodDisp, varPriceMap, projectMap, invoicedEntryIds, invoicedValueByEntryId]);
 
   // 4. Components: stock / produced / required
   // (uses stockData already computed)
