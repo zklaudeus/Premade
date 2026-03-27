@@ -8,6 +8,10 @@ import { openPrintWindow } from "./print-template";
 
 export interface KpiPrintData {
   period: AnalyticsPeriod;
+  /** Active filter labels (e.g. ["Proyecto: Casa Laja", "Cuadrilla: Equipo 1"]) */
+  activeFilters?: string[];
+  /** Name of the project being filtered, or "Todos los proyectos" */
+  projectLabel: string;
   /** Core KPI values */
   avanceGlobal: number;
   stock: number;
@@ -92,12 +96,20 @@ export function printKpiReport(data: KpiPrintData) {
     data.etaDays === null ? "—" : data.etaDays === 0 ? "Listo" : `${data.etaDays} días`;
 
   const meta = [
+    { label: "Proyecto", value: data.projectLabel },
     { label: "Período", value: periodLabel(data.period) },
     { label: "Rango", value: dateRangeLabel(data.period) },
+    ...(data.activeFilters && data.activeFilters.length > 0
+      ? [{ label: "Filtros", value: data.activeFilters.join(" · ") }]
+      : []),
     { label: "Generado", value: dateStr },
   ];
 
-  // ── 1. Resumen ejecutivo ──────────────────────────────────
+  // Compute tipología-level totals from typologyRanking
+  const totalTipFabricadas = data.typologyRanking.reduce((s, t) => s + t.fabricated, 0);
+  const totalTipObjetivo = data.typologyRanking.reduce((s, t) => s + t.objective, 0);
+
+  // ── 1. Resumen ejecutivo ──────────────────────────────────────────
   const kpiSection: PrintSection = {
     title: "Resumen ejecutivo",
     description:
@@ -105,8 +117,9 @@ export function printKpiReport(data: KpiPrintData) {
     columns: [{ header: "Indicador" }, { header: "Valor", align: "right" }],
     rows: [
       { cells: ["Avance global", `${data.avanceGlobal}%`] },
-      { cells: ["Producción período", fmtNum(data.totalProd)] },
-      { cells: ["Despachos período", fmtNum(data.totalDisp)] },
+      { cells: ["Producción tipologías", `${fmtNum(totalTipFabricadas)} / ${fmtNum(totalTipObjetivo)}`] },
+      { cells: ["Producción componentes", fmtNum(data.totalProd)] },
+      { cells: ["Despacho componentes", fmtNum(data.totalDisp)] },
       { cells: ["Stock acumulado", fmtNum(data.stock)] },
       { cells: ["Ratio despacho", `${data.dispatchRatio}%`] },
       { cells: ["Velocidad", `${data.velocity} comp/día`] },

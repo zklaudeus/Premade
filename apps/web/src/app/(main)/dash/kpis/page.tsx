@@ -22,7 +22,6 @@ import type { TooltipProps } from "recharts";
 import { RankingCard } from "./_components/RankingCard";
 import {
   toCrewItems,
-  toFinancialItems,
   toProgressItems,
   toProjectItems,
   toStockItems,
@@ -92,13 +91,11 @@ const TYPOLOGY_TABS = [
   { key: "stock", label: "Stock" },
   { key: "valor", label: "Valor" },
 ];
-const FINANCIAL_TABS = [
-  { key: "facturado", label: "Facturado" },
-  { key: "sin-facturar", label: "Sin facturar" },
-];
 const STOCK_TABS = [
-  { key: "stock", label: "Stock" },
   { key: "producido", label: "Producido" },
+  { key: "despachado", label: "Despachado" },
+  { key: "stock", label: "Stock" },
+  { key: "por-producir", label: "Por producir" },
   { key: "requerido", label: "Requerido" },
 ];
 const CREW_TABS = [
@@ -152,8 +149,7 @@ export default function KPIsPage() {
   // ── Tab states for ranking cards ──────────────────────────
   const [projectTab, setProjectTab] = useState("avance");
   const [typologyTab, setTypologyTab] = useState("avance");
-  const [financialTab, setFinancialTab] = useState("facturado");
-  const [stockTab, setStockTab] = useState("stock");
+  const [stockTab, setStockTab] = useState("producido");
   const [crewTab, setCrewTab] = useState("qty");
   const [workTypeTab, setWorkTypeTab] = useState("tipos");
   const [progressTab, setProgressTab] = useState("tipologia");
@@ -163,7 +159,6 @@ export default function KPIsPage() {
   // ── Ranking card items ────────────────────────────────────
   const projectItems = toProjectItems(projectRanking, projectTab);
   const typologyItems = toTypologyItems(typologyRanking, typologyTab);
-  const financialItems = toFinancialItems(financialRanking, financialTab);
   const stockItems = toStockItems(stockData, stockTab);
   const crewItems = toCrewItems(crewRanking, crewTab);
   const workTypeItems = toWorkTypeItems(workTypeRanking, workTypeTab);
@@ -192,9 +187,22 @@ export default function KPIsPage() {
                 variant="ghost"
                 size="icon"
                 className="size-9 cursor-pointer"
-                onClick={() =>
+                onClick={() => {
+                  const activeFilters: string[] = [];
+                  let projectLabel = "Todos los proyectos";
+                  for (const f of filterDefs) {
+                    if (f.value !== "all") {
+                      const opt = f.options.find((o) => o.id === f.value);
+                      if (opt) {
+                        activeFilters.push(`${f.placeholder}: ${opt.label}`);
+                        if (f.key === "project") projectLabel = opt.label;
+                      }
+                    }
+                  }
                   printKpiReport({
                     period,
+                    activeFilters,
+                    projectLabel,
                     avanceGlobal,
                     stock,
                     dispatchRatio,
@@ -212,8 +220,8 @@ export default function KPIsPage() {
                     workTypeRanking,
                     workerRanking,
                     perProjectStats,
-                  })
-                }
+                  });
+                }}
               >
                 <IconPrinter className="size-5 text-gray-500" />
               </Button>
@@ -387,14 +395,9 @@ export default function KPIsPage() {
             maxValue={typologyTab === "avance" ? 100 : undefined}
             emptyMessage="Sin tipologías registradas"
           />
-          <RankingCard
-            title="Financiero"
-            tabs={FINANCIAL_TABS}
-            activeTab={financialTab}
-            onTabChange={setFinancialTab}
-            items={financialItems}
-            emptyMessage="Sin despachos en el período"
-          />
+          </div>
+                  <div className="grid">
+
           <RankingCard
             title="Componentes"
             tabs={STOCK_TABS}
@@ -403,6 +406,9 @@ export default function KPIsPage() {
             items={stockItems}
             emptyMessage="Sin componentes registrados"
           />
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4">
           <RankingCard
             title="Cuadrillas"
             tabs={CREW_TABS}

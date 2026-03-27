@@ -654,12 +654,51 @@ export const useProjectStore = create<ProjectStore>()(
 
 ## KPI Calculations
 
+### ⚠️ REGLA CRÍTICA: Materiales (`kind === "material"`) — Exclusión de KPIs
+Las variables con `kind === "material"` son insumos comprados, NO fabricados.
+- **NUNCA tienen entries de producción** — solo se despachan
+- **EXCLUIR de**: stock, velocidad, ratio despacho, avance (%), conteos de componentes
+- **INCLUIR en**: cálculos financieros (facturado, saldo despachado, valor total)
+- Construir `materialVarIds: Set<string>` y filtrar en AMBOS lados (producción Y despacho) para KPIs de conteo/stock
+- En `perProjectStats`: usar despachos filtrados (solo componentes) para stock/conteos, y despachos completos para financieros
+
+```typescript
+// ✅ CORRECTO — Filtrar materiales de AMBOS lados
+const periodProdComp = periodProd.filter(e => !materialVarIds.has(e.variableId));
+const periodDispComp = periodDisp.filter(e => !materialVarIds.has(e.variableId));
+// Stock, ratio, velocidad usan periodProdComp y periodDispComp
+
+// ✅ CORRECTO — Financieros incluyen materiales
+const totalFacturado = periodDisp.filter(e => invoicedEntryIds.has(e.id))
+  .reduce((s, e) => s + (e.spiTotal ?? 0), 0);
+```
+
+### ⚠️ REGLA CRÍTICA: Facturado usa Invoice objects, NO `invoiced` flag
+El campo `invoiced: boolean` en dispatch entries puede quedar desactualizado.
+- **SIEMPRE** usar `useInvoiceStore` y construir `invoicedEntryIds: Set<string>` desde `Invoice.items[].dispatchEntryId`
+- Esto garantiza consistencia con las facturas reales del sistema
+
+```typescript
+// ✅ CORRECTO
+const invoicedEntryIds = useMemo(() => {
+  const ids = new Set<string>();
+  for (const inv of invoices) {
+    for (const item of inv.items) ids.add(item.dispatchEntryId);
+  }
+  return ids;
+}, [invoices]);
+
+// ❌ INCORRECTO — No confiar en el flag booleano
+const facturado = entries.filter(e => e.invoiced);
+```
+
 ### ⚠️ REGLA CRÍTICA: Cálculos de Tipologías Fabricadas
 Una tipología se cuenta como "fabricada" SOLO cuando **TODOS** sus componentes cumplen el requerimiento.
 - Se usa el MÍNIMO de `floor(producido / requeridoPorUnidad)` entre TODOS los componentes
 - Si un componente tiene 0 producción → la tipología tiene 0 fabricadas
 - Siempre usar `effectiveVarsByProduct` (mapa directo), NUNCA buscar variables por producción existente
 - La producción de componentes debe usar datos **all-time** (sin filtro de período) para determinar completitud
+- Variables con `kind === "material"` se EXCLUYEN del cálculo de tipologías
 
 ### ⚠️ REGLA: Trabajadores y Cuadrillas
 Los m² producidos por una cuadrilla se atribuyen **completos** a cada trabajador activo de la cuadrilla en esa fecha.
@@ -667,13 +706,28 @@ Los m² producidos por una cuadrilla se atribuyen **completos** a cada trabajado
 - Esto es intencional: en la empresa, el trabajo de la cuadrilla se atribuye al grupo completo
 - Se verifica `startDate` y `endDate` del membership para saber si estaba activo en la fecha de la entrada
 
-| KPI | Fórmula |
-|-----|---------|
-| Tipologías fabricadas | `min(floor(producido[comp] / requerido[comp])) para TODOS los componentes` |
-| Stock | `producido[comp] - despachado[comp]` (acumulado all-time) |
-| % Completado (avance) | `(Σ min(producido, requerido) / Σ requerido) × 100` |
-| Valor prefabricado | `Σ (costoUnitario × cantidadProducida)` |
-| Producción hoy | `entries.filter(e => e.date === today)` |
+| KPI | Fórmula | Incluye materiales? |
+|-----|---------|---------------------|
+| Tipologías fabricadas | `min(floor(producido[comp] / requerido[comp]))` | ❌ Solo componentes |
+| Stock | `producido[comp] - despachado[comp]` (all-time) | ❌ Solo componentes |
+| Ratio despacho | `despachado[comp] / producido[comp]` | ❌ Solo componentes |
+| Velocidad | `cantidad[comp] / días activos` | ❌ Solo componentes |
+| % Completado (avance) | `(Σ min(producido, requerido) / Σ requerido) × 100` | ❌ Solo componentes |
+| Valor prefabricado | `Σ (costoUnitario × cantidadProducida)` | ❌ Solo componentes |
+| Facturado / Sin facturar | `Σ spiTotal` de dispatches con/sin invoice | ✅ Incluye materiales |
+| Saldo despachado | `Σ spiTotal` de dispatches del período | ✅ Incluye materiales |
+
+### Componentes RankingCard — Tabs
+El RankingCard de "Componentes" tiene 5 tabs:
+`producido` (default) · `despachado` · `stock` · `por producir` · `requerido`
+- Todos excluyen materiales
+- `stock = producido - despachado` (all-time)
+- `por producir = max(0, requerido - producido)` (all-time)
+
+### Print Report (PDF)
+- Header muestra: Proyecto (nombre o "Todos los proyectos"), Período, Rango, Filtros activos, Fecha generación
+- Resumen ejecutivo separa: **Producción tipologías** (fabricadas/objetivo) + **Producción componentes** + **Despacho componentes**
+- Sección financiera usa datos con materiales incluidos
 
 ---
 

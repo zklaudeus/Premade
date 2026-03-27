@@ -2,6 +2,7 @@ import type { FilterDef } from "@/components/FilterDropdown";
 import { type AnalyticsPeriod, filterByPeriod, getDateRange } from "@/components/PeriodFilter";
 import { formatCLP } from "@/lib/format";
 import { calculateStock, computeEffectiveProdByVar } from "@/lib/kpi-calculations";
+import { useInvoiceStore } from "@/stores/invoice-store";
 import { useWorkerStore } from "@/stores/worker-store";
 import type { DispatchEntry, ProductionEntry } from "@premade/types";
 import { useEffect, useMemo, useState } from "react";
@@ -379,10 +380,25 @@ export function useKpisData() {
   } = useDashboardData();
 
   const { workers, fetchWorkers } = useWorkerStore();
+  const invoices = useInvoiceStore((s) => s.invoices);
+  const fetchInvoices = useInvoiceStore((s) => s.fetchInvoices);
 
   useEffect(() => {
     fetchWorkers();
-  }, [fetchWorkers]);
+    fetchInvoices();
+  }, [fetchWorkers, fetchInvoices]);
+
+  // Build set of invoiced dispatch entry IDs from actual Invoice objects
+  // This is the source of truth — bypasses potentially stale `invoiced` flags on entries
+  const invoicedEntryIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const inv of invoices) {
+      for (const item of inv.items) {
+        ids.add(item.dispatchEntryId);
+      }
+    }
+    return ids;
+  }, [invoices]);
 
   const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
   const [showComparison, setShowComparison] = useState(false);
@@ -466,9 +482,11 @@ export function useKpisData() {
   const totalDisp = periodDisp.reduce((s, e) => s + e.quantity, 0);
 
   // Stock = inventario real acumulado (all-time), no afectado por período
-  // Exclude material dispatch entries — materials are purchased, not produced
+  // Exclude materials from both sides — materials are purchased, not produced
   const stock = useMemo(() => {
-    const allProd = filteredProd.reduce((s, e) => s + e.quantity, 0);
+    const allProd = filteredProd
+      .filter((e) => !materialVarIds.has(e.variableId))
+      .reduce((s, e) => s + e.quantity, 0);
     const allDisp = filteredDisp
       .filter((e) => !materialVarIds.has(e.variableId))
       .reduce((s, e) => s + e.quantity, 0);
@@ -503,19 +521,23 @@ export function useKpisData() {
 
   // Ratio despacho — compare component dispatches vs component production only
   const dispatchRatio = useMemo(() => {
-    if (totalProd === 0) return 0;
+    const compProd = periodProd
+      .filter((e) => !materialVarIds.has(e.variableId))
+      .reduce((s, e) => s + e.quantity, 0);
+    if (compProd === 0) return 0;
     const compDisp = periodDisp
       .filter((e) => !materialVarIds.has(e.variableId))
       .reduce((s, e) => s + e.quantity, 0);
-    return Math.round((compDisp / totalProd) * 100);
-  }, [periodDisp, totalProd, materialVarIds]);
+    return Math.round((compDisp / compProd) * 100);
+  }, [periodProd, periodDisp, materialVarIds]);
 
-  // Velocidad (componentes/día en el período seleccionado)
+  // Velocidad (componentes/día en el período seleccionado — excluye materiales)
   const velocity = useMemo(() => {
-    if (periodProd.length === 0) return 0;
-    const days = new Set(periodProd.map((e) => e.date)).size;
-    return days > 0 ? Math.round(periodProd.reduce((s, e) => s + e.quantity, 0) / days) : 0;
-  }, [periodProd]);
+    const compProd = periodProd.filter((e) => !materialVarIds.has(e.variableId));
+    if (compProd.length === 0) return 0;
+    const days = new Set(compProd.map((e) => e.date)).size;
+    return days > 0 ? Math.round(compProd.reduce((s, e) => s + e.quantity, 0) / days) : 0;
+  }, [periodProd, materialVarIds]);
 
   // ETA (days to finish at current velocity)
   const etaDays = useMemo(() => {
@@ -528,8 +550,8 @@ export function useKpisData() {
 
   // Financial — from dispatch entries
   const { totalInvoicedValue, totalUninvoicedValue, stockValue } = useMemo(() => {
-    const invoicedDisp = periodDisp.filter((e) => e.invoiced);
-    const uninvoicedDisp = periodDisp.filter((e) => !e.invoiced);
+    const invoicedDisp = periodDisp.filter((e) => invoicedEntryIds.has(e.id));
+    const uninvoicedDisp = periodDisp.filter((e) => !invoicedEntryIds.has(e.id));
     const inv = invoicedDisp.reduce(
       (s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0),
       0
@@ -550,7 +572,7 @@ export function useKpisData() {
       if (stk > 0) sv += stk * (varPriceMap.get(vid) ?? 0);
     }
     return { totalInvoicedValue: inv, totalUninvoicedValue: uninv, stockValue: sv };
-  }, [periodDisp, varPriceMap, filteredProd, filteredDisp, varWorkTypeMapEffective]);
+  }, [periodDisp, varPriceMap, filteredProd, filteredDisp, varWorkTypeMapEffective, invoicedEntryIds]);
 
   // ── Comparison ────────────────────────────────────────────
   const prevProd = useMemo(
@@ -585,7 +607,7 @@ export function useKpisData() {
   const changeInvoiced = calcChange(
     totalInvoicedValue,
     prevDisp
-      .filter((e) => e.invoiced)
+      .filter((e) => invoicedEntryIds.has(e.id))
       .reduce((s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0), 0)
   );
 
@@ -626,12 +648,18 @@ export function useKpisData() {
     return projs.map((proj) => {
       const projVars = effectiveVariables.filter((v) => v.projectId === proj.id);
 
-      // Period production & dispatch for this project
-      const projProdPeriod = periodProd.filter((e) => e.projectId === proj.id);
-      const projDispPeriod = periodDisp.filter((e) => e.projectId === proj.id);
+      // Period production & dispatch for this project (components only for counts/stock)
+      const projProdPeriod = periodProd.filter(
+        (e) => e.projectId === proj.id && !materialVarIds.has(e.variableId)
+      );
+      const projDispPeriodComp = periodDisp.filter(
+        (e) => e.projectId === proj.id && !materialVarIds.has(e.variableId)
+      );
+      // All dispatches (incl. materials) for financial calculations
+      const projDispPeriodAll = periodDisp.filter((e) => e.projectId === proj.id);
 
       const totalProducido = projProdPeriod.reduce((s, e) => s + e.quantity, 0);
-      const totalDespachado = projDispPeriod.reduce((s, e) => s + e.quantity, 0);
+      const totalDespachado = projDispPeriodComp.reduce((s, e) => s + e.quantity, 0);
       const stockQty = totalProducido - totalDespachado;
 
       // Producción valorizada
@@ -640,18 +668,18 @@ export function useKpisData() {
         produccionValorizada += e.quantity * (varPriceMap.get(e.variableId) ?? 0);
       }
 
-      // Saldo despachado
+      // Saldo despachado (includes materials — they cost money)
       let saldoDespachado = 0;
-      for (const e of projDispPeriod) {
+      for (const e of projDispPeriodAll) {
         saldoDespachado += e.quantity * (varPriceMap.get(e.variableId) ?? 0);
       }
 
-      // Facturado / por facturar
+      // Facturado / por facturar (includes materials)
       let facturado = 0;
       let saldoPorFacturar = 0;
-      for (const e of projDispPeriod) {
+      for (const e of projDispPeriodAll) {
         const val = e.quantity * (varPriceMap.get(e.variableId) ?? 0);
-        if (e.invoiced) facturado += val;
+        if (invoicedEntryIds.has(e.id)) facturado += val;
         else saldoPorFacturar += val;
       }
 
@@ -726,6 +754,8 @@ export function useKpisData() {
     productQtyMap,
     projectFilter,
     varWorkTypeMapEffective,
+    invoicedEntryIds,
+    materialVarIds,
   ]);
 
   // ── Rankings ──────────────────────────────────────────────
@@ -737,7 +767,7 @@ export function useKpisData() {
     for (const e of periodDisp)
       dispByProj.set(e.projectId, (dispByProj.get(e.projectId) ?? 0) + e.quantity);
     const invByProj = new Map<string, number>();
-    for (const e of periodDisp.filter((d) => d.invoiced))
+    for (const e of periodDisp.filter((d) => invoicedEntryIds.has(d.id)))
       invByProj.set(
         e.projectId,
         (invByProj.get(e.projectId) ?? 0) + e.quantity * (varPriceMap.get(e.variableId) ?? 0)
@@ -822,6 +852,7 @@ export function useKpisData() {
     productNameMap,
     productQtyMap,
     varWorkTypeMapEffective,
+    invoicedEntryIds,
   ]);
 
   // 2. Typologies: avance % + stock qty + stock value
@@ -902,7 +933,7 @@ export function useKpisData() {
     const uninv = new Map<string, number>();
     for (const e of periodDisp) {
       const val = e.quantity * (varPriceMap.get(e.variableId) ?? 0);
-      if (e.invoiced) inv.set(e.projectId, (inv.get(e.projectId) ?? 0) + val);
+      if (invoicedEntryIds.has(e.id)) inv.set(e.projectId, (inv.get(e.projectId) ?? 0) + val);
       else uninv.set(e.projectId, (uninv.get(e.projectId) ?? 0) + val);
     }
     const allIds = new Set([...inv.keys(), ...uninv.keys()]);
@@ -912,7 +943,7 @@ export function useKpisData() {
       unpaid: 0, // Would need invoice status data — placeholder
       uninvoiced: Math.round(uninv.get(id) ?? 0),
     }));
-  }, [periodDisp, varPriceMap, projectMap]);
+  }, [periodDisp, varPriceMap, projectMap, invoicedEntryIds]);
 
   // 4. Components: stock / produced / required
   // (uses stockData already computed)

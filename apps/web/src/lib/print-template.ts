@@ -168,7 +168,7 @@ const SHARED_CSS = `
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    margin: 16px 0 6px;
+    margin: 28px 0 8px;
   }
   .section-title {
     font-size: 11px;
@@ -187,7 +187,7 @@ const SHARED_CSS = `
   table {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 4px;
+    margin-bottom: 12px;
   }
   thead tr {
     background: #f4f4f4;
