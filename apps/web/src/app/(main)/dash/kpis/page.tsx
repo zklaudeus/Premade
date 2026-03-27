@@ -96,6 +96,7 @@ const STOCK_TABS = [
   { key: "despachado", label: "Despachado" },
   { key: "stock", label: "Stock" },
   { key: "requerido", label: "Requerido" },
+  { key: "saldo", label: "Saldo" },
 ];
 const CREW_TABS = [
   { key: "qty", label: "Componentes" },
@@ -122,7 +123,9 @@ export default function KPIsPage() {
     avanceGlobal,
     stock,
     dispatchRatio,
+    dispatchRatioGlobal,
     velocity,
+    saldoPorProducirGlobal,
     etaDays,
     totalInvoicedValue,
     totalUninvoicedValue,
@@ -207,7 +210,9 @@ export default function KPIsPage() {
                     avanceGlobal,
                     stock,
                     dispatchRatio,
+                    dispatchRatioGlobal,
                     velocity,
+                    saldoPorProducirGlobal,
                     etaDays,
                     totalInvoicedValue,
                     totalUninvoicedValue,
@@ -275,9 +280,14 @@ export default function KPIsPage() {
           <KpiCard
             label="Ratio despacho"
             value={`${dispatchRatio}%`}
-            tooltip="% de producción despachada — si baja, hay acumulación"
+            tooltip="% de componentes producidos que se han despachado"
             change={changeDispRatio}
             showChange={showComparison}
+          />
+          <KpiCard
+            label="Ratio despacho global"
+            value={`${dispatchRatioGlobal}%`}
+            tooltip="% del total requerido del proyecto que se ha despachado (incluye materiales)"
           />
           <KpiCard
             label="Velocidad"
@@ -312,6 +322,11 @@ export default function KPIsPage() {
             label="Valor en stock"
             value={formatCLP(stockValue)}
             tooltip="Valor de componentes en bodega sin despachar"
+          />
+          <KpiCard
+            label="Saldo por producir"
+            value={formatCLP(saldoPorProducirGlobal)}
+            tooltip="Valor de componentes que faltan por fabricar para completar el proyecto"
           />
           <KpiCard
             label="ETA proyecto"

@@ -16,7 +16,9 @@ export interface KpiPrintData {
   avanceGlobal: number;
   stock: number;
   dispatchRatio: number;
+  dispatchRatioGlobal: number;
   velocity: number;
+  saldoPorProducirGlobal: number;
   etaDays: number | null;
   totalInvoicedValue: number;
   totalUninvoicedValue: number;
@@ -58,6 +60,7 @@ export interface KpiPrintData {
     facturado: number;
     saldoPorFacturar: number;
     saldoEnStock: number;
+    ratioDespachoGlobal: number;
     tipFabricadas: number;
     tipObjetivo: number;
     typologies: Array<{
@@ -142,6 +145,7 @@ export function printKpiReport(data: KpiPrintData) {
       { cells: ["Despacho componentes", fmtNum(data.totalDisp)] },
       { cells: ["Stock acumulado", fmtNum(data.stock)] },
       { cells: ["Ratio despacho", `${data.dispatchRatio}%`] },
+      { cells: ["Ratio despacho global", `${data.dispatchRatioGlobal}%`] },
       { cells: ["Velocidad", `${data.velocity} comp/día`] },
       { cells: ["ETA proyecto", etaDisplay] },
     ],
@@ -159,6 +163,7 @@ export function printKpiReport(data: KpiPrintData) {
       { cells: ["Valor producido", formatCLP(data.totalProdValue)] },
       { cells: ["Valor despachado", formatCLP(data.totalDispValue)] },
       { cells: ["Valor en stock", formatCLP(data.stockValue)] },
+      { cells: ["Saldo por producir", formatCLP(data.saldoPorProducirGlobal)] },
       {
         cells: ["Total despachado", formatCLP(data.totalInvoicedValue + data.totalUninvoicedValue)],
         isSummary: true,
@@ -337,6 +342,7 @@ export function printKpiReport(data: KpiPrintData) {
         { cells: ["Facturado", formatCLP(p.facturado)] },
         { cells: ["Saldo por facturar", formatCLP(p.saldoPorFacturar)] },
         { cells: ["Saldo en stock", formatCLP(p.saldoEnStock)] },
+        { cells: ["Ratio despacho global", `${p.ratioDespachoGlobal}%`] },
       ],
     });
 

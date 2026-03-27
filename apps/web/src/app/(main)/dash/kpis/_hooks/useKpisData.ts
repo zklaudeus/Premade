@@ -223,6 +223,8 @@ export function toStockItems(
     required: number;
     projectName: string;
     productName: string;
+    price: number;
+    saldo: number;
   }>,
   tab: string
 ): RankingItem[] {
@@ -251,6 +253,13 @@ export function toStockItems(
           value: s.required,
           displayValue: `${s.produced.toLocaleString("es-CL")} / ${s.required.toLocaleString("es-CL")}`,
           tooltip: tip,
+        };
+      if (tab === "saldo")
+        return {
+          label,
+          value: s.saldo,
+          displayValue: formatCLP(s.saldo),
+          tooltip: `${tip} — faltan ${Math.max(0, s.required - s.produced).toLocaleString("es-CL")} uds × ${formatCLP(s.price)}`,
         };
       // stock tab (default)
       return {
@@ -554,6 +563,21 @@ export function useKpisData() {
     return Math.round((compDisp / compProd) * 100);
   }, [periodProd, periodDisp, materialVarIds]);
 
+  // Ratio despacho global — dispatched (all, incl materials) vs total required (all-time)
+  // "Del total del proyecto, ¿cuánto se ha despachado?"
+  const dispatchRatioGlobal = useMemo(() => {
+    // Total required = sum of (requiredPerUnit × productQty) for ALL variables (components + materials)
+    let totalReqAll = 0;
+    for (const v of filteredVars) {
+      const productQty = productQtyMap.get(v.productId) ?? 0;
+      totalReqAll += v.requiredPerUnit * productQty;
+    }
+    if (totalReqAll === 0) return 0;
+    // Total dispatched (all-time, incl materials) — uses filteredDisp (respects project filter)
+    const totalDispAll = filteredDisp.reduce((s, e) => s + e.quantity, 0);
+    return Math.round((totalDispAll / totalReqAll) * 100);
+  }, [filteredVars, productQtyMap, filteredDisp]);
+
   // Velocidad (componentes/día en el período seleccionado — excluye materiales)
   const velocity = useMemo(() => {
     const compProd = periodProd.filter((e) => !materialVarIds.has(e.variableId));
@@ -613,6 +637,20 @@ export function useKpisData() {
     );
   }, [periodDisp, varPriceMap]);
 
+  // Saldo por producir global (components only — sum across all filtered projects)
+  const saldoPorProducirGlobal = useMemo(() => {
+    const prodByVar = computeEffectiveProdByVar(filteredProd, varWorkTypeMapEffective);
+    let total = 0;
+    for (const v of filteredVars) {
+      if (v.kind === "material") continue;
+      const productQty = productQtyMap.get(v.productId) ?? 0;
+      const required = v.requiredPerUnit * productQty;
+      const produced = prodByVar.get(v.id) ?? 0;
+      total += Math.max(0, required - produced) * (v.price ?? 0);
+    }
+    return Math.round(total);
+  }, [filteredProd, filteredVars, productQtyMap, varWorkTypeMapEffective]);
+
   // ── Comparison ────────────────────────────────────────────
   const prevProd = useMemo(
     () => getPreviousPeriodEntries(filteredProd, period),
@@ -664,12 +702,18 @@ export function useKpisData() {
         productName: productNameMap.get(v.productId) ?? "—",
       });
     }
-    return stockData.map((s) => ({
-      ...s,
-      projectName: varCtx.get(s.variableId)?.projectName ?? "—",
-      productName: varCtx.get(s.variableId)?.productName ?? "—",
-    }));
-  }, [stockData, filteredVars, projectMap, productNameMap]);
+    return stockData.map((s) => {
+      const price = varPriceMap.get(s.variableId) ?? 0;
+      const saldo = Math.max(0, s.required - s.produced) * price;
+      return {
+        ...s,
+        projectName: varCtx.get(s.variableId)?.projectName ?? "—",
+        productName: varCtx.get(s.variableId)?.productName ?? "—",
+        price,
+        saldo,
+      };
+    });
+  }, [stockData, filteredVars, projectMap, productNameMap, varPriceMap]);
 
   // ── Dual cumulative chart ─────────────────────────────────
   const cumulativeData = useMemo(
@@ -748,6 +792,16 @@ export function useKpisData() {
         const dispatched = atDispByVar.get(vid) ?? 0;
         saldoEnStock += Math.max(0, produced - dispatched) * (varPriceMap.get(vid) ?? 0);
       }
+
+      // Ratio despacho global per project (all-time dispatched / total required, incl materials)
+      let projTotalReqAll = 0;
+      let projTotalDispAll = 0;
+      for (const v of projVars) {
+        const prodQty = productQtyMap.get(v.productId) ?? 0;
+        projTotalReqAll += v.requiredPerUnit * prodQty;
+        projTotalDispAll += atDispByVar.get(v.id) ?? 0;
+      }
+      const ratioDespachoGlobal = projTotalReqAll > 0 ? Math.round((projTotalDispAll / projTotalReqAll) * 100) : 0;
 
       // Tipologías fabricadas (reuse atProdByVar — same all-time effective production)
       const projProducts = effectiveProducts.get(proj.id) ?? [];
@@ -836,6 +890,7 @@ export function useKpisData() {
         facturado: Math.round(facturado),
         saldoPorFacturar: Math.round(saldoPorFacturar),
         saldoEnStock: Math.round(saldoEnStock),
+        ratioDespachoGlobal,
         tipFabricadas,
         tipObjetivo,
         typologies,
@@ -1266,7 +1321,9 @@ export function useKpisData() {
     avanceGlobal,
     stock,
     dispatchRatio,
+    dispatchRatioGlobal,
     velocity,
+    saldoPorProducirGlobal,
     etaDays,
     totalInvoicedValue,
     totalUninvoicedValue,
