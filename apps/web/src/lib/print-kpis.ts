@@ -60,6 +60,24 @@ export interface KpiPrintData {
     saldoEnStock: number;
     tipFabricadas: number;
     tipObjetivo: number;
+    typologies: Array<{
+      name: string;
+      code: string;
+      fabricated: number;
+      quantity: number;
+      priceTotal: number;
+      variables: Array<{
+        name: string;
+        code: string;
+        kind: string;
+        requiredPerUnit: number;
+        fabricated: number;
+        dispatched: number;
+        totalRequired: number;
+        pct: number;
+        priceTotal: number;
+      }>;
+    }>;
   }>;
 }
 
@@ -287,36 +305,88 @@ export function printKpiReport(data: KpiPrintData) {
 
   // ── 9. Detalle completo por proyecto ──────────────────────
   const projectDetailHeader: PrintSection = {
-    title: "── Resumen individual por proyecto activo ──",
+    title: "Detalle por proyecto",
+    isMajorHeading: true,
     description:
-      "A continuación se presenta el estado completo de cada proyecto activo: tipologías fabricadas, producción, despacho, stock, valorización y facturación. Esto permite evaluar el estado de cada obra de forma independiente.",
+      "Estado completo de cada proyecto activo: tipologías fabricadas, componentes, materiales, producción, despacho, stock, valorización y facturación.",
     columns: [],
     rows: [],
   };
 
-  const projectDetailSections: PrintSection[] = data.perProjectStats
-    .filter((p) => p.totalProducido > 0 || p.totalDespachado > 0 || p.tipObjetivo > 0)
-    .map((p) => {
-      const avance = p.tipObjetivo > 0 ? Math.round((p.tipFabricadas / p.tipObjetivo) * 100) : 0;
-      return {
-        title: `Estadísticas — ${p.projectName}`,
-        description: `Indicadores operativos y financieros de ${p.projectName} en el período seleccionado.`,
-        columns: [{ header: "Indicador" }, { header: "Valor", align: "right" as const }],
-        rows: [
-          { cells: ["Tip. fabricadas", `${fmtNum(p.tipFabricadas)} / ${fmtNum(p.tipObjetivo)}`] },
-          { cells: ["Avance", `${avance}%`] },
-          { cells: ["Fabricados (período)", fmtNum(p.totalProducido)] },
-          { cells: ["Despachados (período)", fmtNum(p.totalDespachado)] },
-          { cells: ["Stock", fmtNum(p.stock)] },
-          { cells: ["Producción valorizada", formatCLP(p.produccionValorizada)] },
-          { cells: ["Saldo despachado", formatCLP(p.saldoDespachado)] },
-          { cells: ["Saldo por producir", formatCLP(p.saldoPorProducir)] },
-          { cells: ["Facturado", formatCLP(p.facturado)] },
-          { cells: ["Saldo por facturar", formatCLP(p.saldoPorFacturar)] },
-          { cells: ["Saldo en stock", formatCLP(p.saldoEnStock)] },
-        ],
-      };
+  const activeProjects = data.perProjectStats
+    .filter((p) => p.totalProducido > 0 || p.totalDespachado > 0 || p.tipObjetivo > 0);
+
+  const projectDetailSections: PrintSection[] = [];
+  for (const p of activeProjects) {
+    const avance = p.tipObjetivo > 0 ? Math.round((p.tipFabricadas / p.tipObjetivo) * 100) : 0;
+
+    // Stats table for this project
+    projectDetailSections.push({
+      title: p.projectName,
+      description: "Indicadores operativos y financieros en el período seleccionado.",
+      columns: [{ header: "Indicador" }, { header: "Valor", align: "right" as const }],
+      rows: [
+        { cells: ["Tip. fabricadas", `${fmtNum(p.tipFabricadas)} / ${fmtNum(p.tipObjetivo)}`] },
+        { cells: ["Avance", `${avance}%`] },
+        { cells: ["Fabricados (período)", fmtNum(p.totalProducido)] },
+        { cells: ["Despachados (período)", fmtNum(p.totalDespachado)] },
+        { cells: ["Stock", fmtNum(p.stock)] },
+        { cells: ["Producción valorizada", formatCLP(p.produccionValorizada)] },
+        { cells: ["Saldo despachado", formatCLP(p.saldoDespachado)] },
+        { cells: ["Saldo por producir", formatCLP(p.saldoPorProducir)] },
+        { cells: ["Facturado", formatCLP(p.facturado)] },
+        { cells: ["Saldo por facturar", formatCLP(p.saldoPorFacturar)] },
+        { cells: ["Saldo en stock", formatCLP(p.saldoEnStock)] },
+      ],
     });
+
+    // Typology breakdown tables for this project
+    for (const typ of p.typologies) {
+      const components = typ.variables.filter((v) => v.kind !== "material");
+      const materials = typ.variables.filter((v) => v.kind === "material");
+      const varCols = [
+        { header: "Nombre" },
+        { header: "Código" },
+        { header: "Req", align: "right" as const },
+        { header: "Fab.", align: "right" as const },
+        { header: "Desp.", align: "right" as const },
+        { header: "Total", align: "right" as const },
+        { header: "%", align: "right" as const },
+        { header: "Precio total", align: "right" as const },
+      ];
+
+      const mapVarRow = (v: typeof typ.variables[number]) => ({
+        cells: [
+          v.name,
+          v.code,
+          fmtNum(v.requiredPerUnit),
+          fmtNum(v.fabricated),
+          `${fmtNum(v.dispatched)} / ${fmtNum(v.fabricated)}`,
+          fmtNum(v.totalRequired),
+          `${v.pct}%`,
+          formatCLP(v.priceTotal),
+        ],
+      });
+
+      const rows = [
+        ...(components.length > 0
+          ? [{ cells: ["COMPONENTES", "", "", "", "", "", "", ""], isSummary: true as const }, ...components.map(mapVarRow)]
+          : []),
+        ...(materials.length > 0
+          ? [{ cells: ["MATERIALES", "", "", "", "", "", "", ""], isSummary: true as const }, ...materials.map(mapVarRow)]
+          : []),
+      ];
+
+      if (rows.length > 0) {
+        projectDetailSections.push({
+          title: `${typ.name} (${typ.code})`,
+          titleRight: `${fmtNum(typ.fabricated)} / ${fmtNum(typ.quantity)} — ${formatCLP(typ.priceTotal)}`,
+          columns: varCols,
+          rows,
+        });
+      }
+    }
+  }
 
   // ── Totals ────────────────────────────────────────────────
   const totalInv = data.financialRanking.reduce((s, f) => s + f.invoiced, 0);

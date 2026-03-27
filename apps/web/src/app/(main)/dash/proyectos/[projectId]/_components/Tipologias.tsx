@@ -327,11 +327,6 @@ export function Tipologias({
                                         <td className="py-1.5 pr-3 font-medium text-right text-gray-600">
                                           {fabricated}
                                         </td>
-                                        <td className="py-1.5 pr-3 font-medium text-right">
-                                          <span className="text-gray-600">{dispatched}</span>
-                                          <span className="text-gray-400"> / </span>
-                                          <span className="text-gray-500">{fabricated}</span>
-                                        </td>
                                         <td className="py-1.5 pr-3 font-medium text-right text-gray-400">
                                           {required}
                                         </td>
@@ -347,6 +342,11 @@ export function Tipologias({
                                           >
                                             {pct}%
                                           </span>
+                                        </td>
+                                        <td className="py-1.5 pr-3 font-medium text-right">
+                                          <span className="text-gray-600">{dispatched}</span>
+                                          <span className="text-gray-400"> / </span>
+                                          <span className="text-gray-500">{fabricated}</span>
                                         </td>
                                         <td className="py-1.5 font-medium text-right text-gray-600">
                                           {formatCLP((v.price ?? 0) * v.requiredPerUnit)}
@@ -365,9 +365,9 @@ export function Tipologias({
                                               <th className="text-left pb-2 pr-3">Código</th>
                                               <th className="text-right pb-2 pr-3">Req</th>
                                               <th className="text-right pb-2 pr-3">Fab.</th>
-                                              <th className="text-right pb-2 pr-3">Desp.</th>
                                               <th className="text-right pb-2 pr-3">Total</th>
                                               <th className="text-right pb-2 pr-3">%</th>
+                                              <th className="text-right pb-2 pr-3">Desp.</th>
                                               <th className="text-right pb-2">Precio total</th>
                                             </tr>
                                           </thead>
@@ -401,17 +401,17 @@ export function Tipologias({
                                               <th
                                                 className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}
                                               >
-                                                Desp.
-                                              </th>
-                                              <th
-                                                className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}
-                                              >
                                                 Total
                                               </th>
                                               <th
                                                 className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}
                                               >
                                                 %
+                                              </th>
+                                              <th
+                                                className={`text-right pb-2 pr-3 ${components.length > 0 ? "pt-4" : ""}`}
+                                              >
+                                                Despachos
                                               </th>
                                               <th
                                                 className={`text-right pb-2 ${components.length > 0 ? "pt-4" : ""}`}

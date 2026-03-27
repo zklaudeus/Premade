@@ -753,20 +753,76 @@ export function useKpisData() {
       const projProducts = effectiveProducts.get(proj.id) ?? [];
       let tipFabricadas = 0;
       let tipObjetivo = 0;
+
+      // Build detailed typology breakdown for print report
+      const typologies: Array<{
+        name: string;
+        code: string;
+        fabricated: number;
+        quantity: number;
+        priceTotal: number;
+        variables: Array<{
+          name: string;
+          code: string;
+          kind: string;
+          requiredPerUnit: number;
+          fabricated: number;
+          dispatched: number;
+          totalRequired: number;
+          pct: number;
+          priceTotal: number;
+        }>;
+      }> = [];
+
       for (const product of projProducts) {
-        const pVars = projVars.filter((v) => v.productId === product.id && v.kind !== "material");
-        if (pVars.length === 0) continue;
+        const pVars = projVars.filter((v) => v.productId === product.id);
+        const componentVars = pVars.filter((v) => v.kind !== "material");
+
+        // Fabricated = min(floor(produced / requiredPerUnit)) across components only
         let minCasas = Number.POSITIVE_INFINITY;
-        for (const v of pVars) {
-          const produced = atProdByVar.get(v.id) ?? 0;
-          minCasas = Math.min(
-            minCasas,
-            v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0
-          );
+        if (componentVars.length > 0) {
+          for (const v of componentVars) {
+            const produced = atProdByVar.get(v.id) ?? 0;
+            minCasas = Math.min(
+              minCasas,
+              v.requiredPerUnit > 0 ? Math.floor(produced / v.requiredPerUnit) : 0
+            );
+          }
         }
         if (minCasas === Number.POSITIVE_INFINITY) minCasas = 0;
         tipFabricadas += minCasas;
         tipObjetivo += product.quantity;
+
+        // Build variable details (both components & materials)
+        let productPriceTotal = 0;
+        const variables = pVars.map((v) => {
+          const fabricated = atProdByVar.get(v.id) ?? 0;
+          const dispatched = atDispByVar.get(v.id) ?? 0;
+          const totalRequired = v.requiredPerUnit * product.quantity;
+          const pct = totalRequired > 0 ? Math.min(100, Math.round((fabricated / totalRequired) * 100)) : 0;
+          const priceTotal = (v.price ?? 0) * v.requiredPerUnit;
+          productPriceTotal += priceTotal;
+          return {
+            name: v.name,
+            code: v.code ?? "",
+            kind: v.kind ?? "component",
+            requiredPerUnit: v.requiredPerUnit,
+            fabricated,
+            dispatched,
+            totalRequired,
+            pct,
+            priceTotal,
+          };
+        });
+
+        typologies.push({
+          name: product.name,
+          code: product.code ?? "",
+          fabricated: minCasas,
+          quantity: product.quantity,
+          priceTotal: productPriceTotal * product.quantity,
+          variables,
+        });
       }
 
       return {
@@ -782,6 +838,7 @@ export function useKpisData() {
         saldoEnStock: Math.round(saldoEnStock),
         tipFabricadas,
         tipObjetivo,
+        typologies,
       };
     });
   }, [

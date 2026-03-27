@@ -29,6 +29,8 @@ export interface PrintSection {
   titleRight?: string;
   /** Optional description paragraph below the title */
   description?: string;
+  /** If true, renders as a major divider heading (larger, with border) */
+  isMajorHeading?: boolean;
   columns: PrintColumn[];
   rows: PrintRow[];
 }
@@ -183,6 +185,35 @@ const SHARED_CSS = `
     color: #888;
   }
 
+  /* ── Major heading (divider between global and per-project) */
+  .major-heading {
+    margin: 40px 0 6px;
+    padding: 10px 0 8px;
+    border-top: 2px solid #333;
+  }
+  .major-heading .section-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #222;
+    letter-spacing: 0.8px;
+  }
+
+  /* ── Sub-section header (tipología name inside project) */
+  .sub-section-header {
+    margin: 16px 0 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #444;
+  }
+  .sub-section-label {
+    font-size: 9px;
+    font-weight: 700;
+    color: #999;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin: 10px 0 2px;
+  }
+
   /* ── Table ───────────────────────────────────────────── */
   table {
     width: 100%;
@@ -276,8 +307,9 @@ function resolveAlign(col: PrintColumn, idx: number, total: number): string {
 
 function renderSection(section: PrintSection): string {
   const colCount = section.columns.length;
+  const headerClass = section.isMajorHeading ? "section-header major-heading" : "section-header";
   const titleHtml = section.title
-    ? `<div class="section-header">
+    ? `<div class="${headerClass}">
         <div class="section-title">${section.title}</div>
         ${section.titleRight ? `<div class="section-right">${section.titleRight}</div>` : ""}
        </div>`
