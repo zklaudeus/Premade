@@ -82,7 +82,7 @@ function cumulativeDual(
     return {
       date,
       production: cumProd,
-      dispatch: cumDispComp,
+      dispatch: cumDispComp + cumDispMat,
       dispComponents: cumDispComp,
       dispMaterials: cumDispMat,
     };

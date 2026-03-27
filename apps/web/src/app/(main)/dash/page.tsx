@@ -5,7 +5,7 @@ import { DayDetailDialog } from "@/components/DayDetailDialog";
 import { EntryWizardDialog } from "@/components/EntryWizardDialog";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { format } from "date-fns";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { KpiSection } from "./_components/KpiSection";
 import { UniversalChart } from "./_components/UniversalChart";
 import { useDashboardData } from "./_hooks/useDashboardData";
@@ -28,6 +28,12 @@ export default function DashPage() {
     fetchProdEntries,
     fetchDispEntries,
   } = useDashboardData();
+
+  // Material variable IDs for component/material breakdown in charts
+  const materialVarIds = useMemo(
+    () => new Set(effectiveVariables.filter((v) => v.kind === "material").map((v) => v.id)),
+    [effectiveVariables]
+  );
 
   // ─── UI state ─────────────────────────────────────────────
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -90,6 +96,7 @@ export default function DashPage() {
         variableCodeMap={variableCodeMap}
         crewMap={crewMap}
         workTypeMap={workTypeMap}
+        materialVarIds={materialVarIds}
       />
 
       {/* Dialogs */}

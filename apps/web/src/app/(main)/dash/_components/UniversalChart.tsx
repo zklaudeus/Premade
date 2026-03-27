@@ -4,7 +4,7 @@ import { ChartTooltip } from "@/components/ChartTooltip";
 import type { FilterDef } from "@/components/FilterDropdown";
 import { FilterDropdown, FilterTags } from "@/components/FilterDropdown";
 import { type AnalyticsPeriod, PeriodFilter, filterByPeriod } from "@/components/PeriodFilter";
-import { formatDateShort } from "@/lib/format";
+import { formatDateLong, formatDateShort } from "@/lib/format";
 import type { DispatchEntry, ProductionEntry } from "@premade/types";
 import { Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -18,6 +18,7 @@ import {
   Tooltip,
   XAxis,
 } from "recharts";
+import type { TooltipProps } from "recharts";
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -39,6 +40,8 @@ interface Props {
   variableCodeMap: Map<string, string>;
   crewMap: Map<string, string>;
   workTypeMap: Map<string, string>;
+  /** Set of variableIds with kind === "material" */
+  materialVarIds: Set<string>;
 }
 
 // ─── Constants ──────────────────────────────────────────────
@@ -74,6 +77,47 @@ function ensureSelectedInOptions(
   return [...options, { id: selectedId, label: map.get(selectedId) ?? selectedId }];
 }
 
+// ─── Despacho Tooltip (with component/material breakdown) ───
+
+function DespachoTooltip({ active, payload, label }: TooltipProps<number, string>) {
+  if (!active || !payload || payload.length === 0) return null;
+  const formattedLabel =
+    typeof label === "string" && /^\d{4}-\d{2}-\d{2}$/.test(label)
+      ? formatDateLong(label)
+      : label;
+  const row = payload[0]?.payload as
+    | { value: number; components: number; materials: number }
+    | undefined;
+  return (
+    <div className="bg-white border border-gray-100 rounded-lg shadow-lg px-3 py-2">
+      <p className="text-xs font-medium text-gray-700 mb-1">{formattedLabel}</p>
+      <div className="flex items-center gap-2 text-xs font-medium">
+        <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
+        <span className="text-gray-500">Despachos</span>
+        <span className="text-gray-900 ml-auto">{row?.value?.toLocaleString("es-CL")}</span>
+      </div>
+      {row && row.materials > 0 && (
+        <div className="mt-1 pt-1 border-t border-gray-100 space-y-0.5">
+          <div className="flex items-center gap-2 text-[11px] font-medium">
+            <span className="w-1 h-1 rounded-full bg-sky-400 ml-0.5" />
+            <span className="text-gray-400">Componentes</span>
+            <span className="text-gray-600 ml-auto">
+              {row.components.toLocaleString("es-CL")}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 text-[11px] font-medium">
+            <span className="w-1 h-1 rounded-full bg-sky-300 ml-0.5" />
+            <span className="text-gray-400">Materiales</span>
+            <span className="text-gray-600 ml-auto">
+              {row.materials.toLocaleString("es-CL")}
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Component ──────────────────────────────────────────────
 
 export function UniversalChart({
@@ -86,6 +130,7 @@ export function UniversalChart({
   variableCodeMap,
   crewMap,
   workTypeMap,
+  materialVarIds,
 }: Props) {
   // ─── Filter state ───────────────────────────────────────
   const [period, setPeriod] = useState<AnalyticsPeriod>("30d");
@@ -182,8 +227,14 @@ export function UniversalChart({
       }
     } else if (m === "despachos") {
       for (const e of filteredDisp) {
-        const existing = map.get(e.date) ?? { date: e.date, value: 0 };
+        const existing = map.get(e.date) ?? { date: e.date, value: 0, components: 0, materials: 0 };
         existing.value += e.quantity;
+        const ext = existing as { date: string; value: number; components: number; materials: number };
+        if (materialVarIds.has(e.variableId)) {
+          ext.materials += e.quantity;
+        } else {
+          ext.components += e.quantity;
+        }
         map.set(e.date, existing);
       }
     } else {
@@ -209,7 +260,7 @@ export function UniversalChart({
     }
 
     return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
-  }, [metric, filteredProd, filteredDisp]);
+  }, [metric, filteredProd, filteredDisp, materialVarIds]);
 
   // ─── Filter definitions ─────────────────────────────────
   const filters: FilterDef[] = useMemo(
@@ -384,7 +435,7 @@ export function UniversalChart({
                     interval="preserveStartEnd"
                     tickFormatter={formatDateShort}
                   />
-                  <Tooltip content={<ChartTooltip />} />
+                  <Tooltip content={metric === "despachos" ? <DespachoTooltip /> : <ChartTooltip />} />
                   <Area
                     type="monotone"
                     dataKey="value"
@@ -408,7 +459,7 @@ export function UniversalChart({
                     interval="preserveStartEnd"
                     tickFormatter={formatDateShort}
                   />
-                  <Tooltip content={<ChartTooltip />} />
+                  <Tooltip content={metric === "despachos" ? <DespachoTooltip /> : <ChartTooltip />} />
                   <Bar
                     dataKey="value"
                     name={metricLabel}
