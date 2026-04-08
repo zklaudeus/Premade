@@ -192,7 +192,7 @@ export default function ProduccionPage() {
     ]
   );
 
-  // ─── Loading ──────────────────────────────────────────────
+  // ─── Loadingg ──────────────────────────────────────────────
   if (loading && entries.length === 0) return <PageSkeleton showTitle showAction kpiCount={4} />;
 
   // ─── Render ───────────────────────────────────────────────
