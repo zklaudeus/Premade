@@ -349,33 +349,43 @@ export function printKpiReport(data: KpiPrintData) {
       const varCols = [
         { header: "Nombre" },
         { header: "Código" },
-        { header: "Req", align: "right" as const },
-        { header: "Fab.", align: "right" as const },
-        { header: "Desp.", align: "right" as const },
-        { header: "Total", align: "right" as const },
-        { header: "%", align: "right" as const },
+        { header: "Requerimiento unitario", align: "right" as const },
+        { header: "Requerimiento total", align: "right" as const },
+        { header: "Fabricación", align: "right" as const },
+        { header: "Despacho", align: "right" as const },
+        { header: "Stock", align: "right" as const },
+        { header: "Saldo por producir", align: "right" as const },
+        { header: "Avance fabricación", align: "right" as const },
         { header: "Precio total", align: "right" as const },
       ];
 
-      const mapVarRow = (v: typeof typ.variables[number]) => ({
-        cells: [
-          v.name,
-          v.code,
-          fmtNum(v.requiredPerUnit),
-          fmtNum(v.fabricated),
-          `${fmtNum(v.dispatched)} / ${fmtNum(v.fabricated)}`,
-          fmtNum(v.totalRequired),
-          `${v.pct}%`,
-          formatCLP(v.priceTotal),
-        ],
-      });
+      const mapVarRow = (v: typeof typ.variables[number]) => {
+        // Cap dispatched at fabricated so stock is never negative
+        const cappedDisp = Math.min(v.dispatched, v.fabricated);
+        const stock = v.fabricated - cappedDisp;
+        const saldoPorProducir = Math.max(0, v.totalRequired - v.fabricated);
+        return {
+          cells: [
+            v.name,
+            v.code,
+            fmtNum(v.requiredPerUnit),
+            fmtNum(v.totalRequired),
+            fmtNum(v.fabricated),
+            fmtNum(v.dispatched),
+            fmtNum(stock),
+            fmtNum(saldoPorProducir),
+            `${v.pct}%`,
+            formatCLP(v.priceTotal),
+          ],
+        };
+      };
 
       const rows = [
         ...(components.length > 0
-          ? [{ cells: ["COMPONENTES", "", "", "", "", "", "", ""], isSummary: true as const }, ...components.map(mapVarRow)]
+          ? [{ cells: ["COMPONENTES", "", "", "", "", "", "", "", "", ""], isSummary: true as const }, ...components.map(mapVarRow)]
           : []),
         ...(materials.length > 0
-          ? [{ cells: ["MATERIALES", "", "", "", "", "", "", ""], isSummary: true as const }, ...materials.map(mapVarRow)]
+          ? [{ cells: ["MATERIALES", "", "", "", "", "", "", "", "", ""], isSummary: true as const }, ...materials.map(mapVarRow)]
           : []),
       ];
 
