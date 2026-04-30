@@ -208,15 +208,16 @@ export function useProjectDetailData(projectId: string) {
     const totalDisp = statsDisp.reduce((s, e) => s + e.quantity, 0);
 
     // Price maps
-    const varPriceMap = new Map<string, number>();
-    for (const v of effectiveVars) {
-      if (v.price) varPriceMap.set(v.id, v.price);
-    }
     const productPriceMap = new Map<string, number>();
     const productQtyMap = new Map<string, number>();
     for (const p of effectiveProducts) {
       if (p.price) productPriceMap.set(p.id, p.price);
       productQtyMap.set(p.id, p.quantity ?? 0);
+    }
+    // varPriceMap: variable.price ?? product.price ?? 0 (same fallback as useKpisData)
+    const varPriceMap = new Map<string, number>();
+    for (const v of effectiveVars) {
+      varPriceMap.set(v.id, v.price ?? productPriceMap.get(v.productId) ?? 0);
     }
     function getPrice(entry: { variableId: string; productId: string }) {
       return varPriceMap.get(entry.variableId) ?? productPriceMap.get(entry.productId) ?? 0;
@@ -283,7 +284,7 @@ export function useProjectDetailData(projectId: string) {
       const required = (v.requiredPerUnit ?? 0) * prodQty;
       const produced = allTimeProdByVar.get(v.id) ?? 0;
       const remaining = Math.max(0, required - produced);
-      saldoPorProducir += remaining * (v.price ?? 0);
+      saldoPorProducir += remaining * (varPriceMap.get(v.id) ?? 0);
     }
 
     // Saldo en stock — ALL-TIME current inventory value (produced - dispatched)

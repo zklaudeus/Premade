@@ -646,7 +646,7 @@ export function useKpisData() {
       const productQty = productQtyMap.get(v.productId) ?? 0;
       const required = v.requiredPerUnit * productQty;
       const produced = prodByVar.get(v.id) ?? 0;
-      total += Math.max(0, required - produced) * (v.price ?? 0);
+      total += Math.max(0, required - produced) * (varPriceMap.get(v.id) ?? 0);
     }
     return Math.round(total);
   }, [filteredProd, filteredVars, productQtyMap, varWorkTypeMapEffective]);
@@ -783,7 +783,7 @@ export function useKpisData() {
         const prodQty = productQtyMap.get(v.productId) ?? 0;
         const required = v.requiredPerUnit * prodQty;
         const produced = atProdByVar.get(v.id) ?? 0;
-        saldoPorProducir += Math.max(0, required - produced) * (v.price ?? 0);
+        saldoPorProducir += Math.max(0, required - produced) * (varPriceMap.get(v.id) ?? 0);
       }
 
       // Saldo en stock

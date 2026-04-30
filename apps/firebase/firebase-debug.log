@@ -1,0 +1,54 @@
+[debug] [2026-04-13T03:34:26.288Z] ----------------------------------------------------------------------
+[debug] [2026-04-13T03:34:26.291Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\emily\Documents\premade-produccion\apps\firebase\node_modules\firebase-tools\lib\bin\firebase.js emulators:start --only auth,firestore,functions --import=./data --export-on-exit
+[debug] [2026-04-13T03:34:26.291Z] CLI Version:   15.10.1
+[debug] [2026-04-13T03:34:26.292Z] Platform:      win32
+[debug] [2026-04-13T03:34:26.292Z] Node Version:  v24.11.1
+[debug] [2026-04-13T03:34:26.292Z] Time:          Sun Apr 12 2026 23:34:26 GMT-0400 (Eastern Daylight Time)
+[debug] [2026-04-13T03:34:26.292Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-04-13T03:34:30.739Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-04-13T03:34:30.741Z] > authorizing via signed-in user (vickx2000@gmail.com)
+[debug] [2026-04-13T03:34:30.975Z] openjdk version "21.0.9" 2025-10-21 LTS
+
+[debug] [2026-04-13T03:34:30.976Z] OpenJDK Runtime Environment Microsoft-12574459 (build 21.0.9+10-LTS)
+OpenJDK 64-Bit Server VM Microsoft-12574459 (build 21.0.9+10-LTS, mixed mode, sharing)
+
+[debug] [2026-04-13T03:34:31.008Z] Parsed Java major version: 21
+[info] i  emulators: Starting emulators: auth, functions, firestore {"metadata":{"emulator":{"name":"hub"},"message":"Starting emulators: auth, functions, firestore"}}
+[debug] [2026-04-13T03:34:31.033Z] [logging] Logging Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-04-13T03:34:31.033Z] [auth] Authentication Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-04-13T03:34:31.033Z] [firestore] Firestore Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-04-13T03:34:31.033Z] [firestore.websocket] websocket server for firestore only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-04-13T03:34:31.033Z] assigned listening specs for emulators {"user":{"hub":[{"address":"127.0.0.1","family":"IPv4","port":4400},{"address":"::1","family":"IPv6","port":4400}],"ui":[{"address":"127.0.0.1","family":"IPv4","port":4000},{"address":"::1","family":"IPv6","port":4000}],"logging":[{"address":"127.0.0.1","family":"IPv4","port":4500}],"auth":[{"address":"127.0.0.1","family":"IPv4","port":9099}],"firestore":[{"address":"127.0.0.1","family":"IPv4","port":8080}],"firestore.websocket":[{"address":"127.0.0.1","family":"IPv4","port":9150}]},"metadata":{"message":"assigned listening specs for emulators"}}
+[debug] [2026-04-13T03:34:31.038Z] Write emulator hub locator at C:\Users\emily\AppData\Local\Temp\hub-premad-e743b.json
+[warn] !  emulators: Could not find import/export metadata file, skipping data import! {"metadata":{"emulator":{"name":"hub"},"message":"Could not find import/export metadata file, \u001b[1mskipping data import!\u001b[22m"}}
+[debug] [2026-04-13T03:34:31.061Z] [functions] Functions Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-04-13T03:34:31.062Z] [eventarc] Eventarc Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-04-13T03:34:31.062Z] [tasks] Cloud Tasks Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-04-13T03:34:31.062Z] late-assigned ports for functions and eventarc emulators {"user":{"hub":[{"address":"127.0.0.1","family":"IPv4","port":4400},{"address":"::1","family":"IPv6","port":4400}],"ui":[{"address":"127.0.0.1","family":"IPv4","port":4000},{"address":"::1","family":"IPv6","port":4000}],"logging":[{"address":"127.0.0.1","family":"IPv4","port":4500}],"auth":[{"address":"127.0.0.1","family":"IPv4","port":9099}],"firestore":[{"address":"127.0.0.1","family":"IPv4","port":8080}],"firestore.websocket":[{"address":"127.0.0.1","family":"IPv4","port":9150}],"functions":[{"address":"127.0.0.1","family":"IPv4","port":5001}],"eventarc":[{"address":"127.0.0.1","family":"IPv4","port":9299}],"tasks":[{"address":"127.0.0.1","family":"IPv4","port":9499}]},"metadata":{"message":"late-assigned ports for functions and eventarc emulators"}}
+[warn] !  functions: The following emulators are not running, calls to these services from the Functions emulator will affect production: apphosting, database, hosting, pubsub, storage, dataconnect {"metadata":{"emulator":{"name":"functions"},"message":"The following emulators are not running, calls to these services from the Functions emulator will affect production: \u001b[1mapphosting, database, hosting, pubsub, storage, dataconnect\u001b[22m"}}
+[debug] [2026-04-13T03:34:31.098Z] defaultcredentials: writing to file C:\Users\emily\AppData\Roaming\firebase\vickx2000_gmail_com_application_default_credentials.json
+[debug] [2026-04-13T03:34:31.102Z] Setting GAC to C:\Users\emily\AppData\Roaming\firebase\vickx2000_gmail_com_application_default_credentials.json {"metadata":{"emulator":{"name":"functions"},"message":"Setting GAC to C:\\Users\\emily\\AppData\\Roaming\\firebase\\vickx2000_gmail_com_application_default_credentials.json"}}
+[debug] [2026-04-13T03:34:31.104Z] Checked if tokens are valid: false, expires at: 1776043661992
+[debug] [2026-04-13T03:34:31.105Z] Checked if tokens are valid: false, expires at: 1776043661992
+[debug] [2026-04-13T03:34:31.106Z] > refreshing access token with scopes: []
+[debug] [2026-04-13T03:34:31.110Z] >>> [apiv2][query] POST https://www.googleapis.com/oauth2/v3/token [none]
+[debug] [2026-04-13T03:34:31.110Z] >>> [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-04-13T03:34:31.249Z] <<< [apiv2][status] POST https://www.googleapis.com/oauth2/v3/token 200
+[debug] [2026-04-13T03:34:31.249Z] <<< [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-04-13T03:34:31.260Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/premad-e743b/adminSdkConfig [none]
+[debug] [2026-04-13T03:34:31.661Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/premad-e743b/adminSdkConfig 200
+[debug] [2026-04-13T03:34:31.661Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/premad-e743b/adminSdkConfig {"projectId":"premad-e743b","storageBucket":"premad-e743b.firebasestorage.app"}
+[debug] [2026-04-13T03:34:31.681Z] Ignoring unsupported arg: auto_download {"metadata":{"emulator":{"name":"firestore"},"message":"Ignoring unsupported arg: auto_download"}}
+[debug] [2026-04-13T03:34:31.681Z] Ignoring unsupported arg: single_project_mode_error {"metadata":{"emulator":{"name":"firestore"},"message":"Ignoring unsupported arg: single_project_mode_error"}}
+[debug] [2026-04-13T03:34:31.681Z] Starting Firestore Emulator with command {"binary":"java","args":["-Dgoogle.cloud_firestore.debug_log_level=FINE","-Duser.language=en","-jar","C:\\Users\\emily\\.cache\\firebase\\emulators\\cloud-firestore-emulator-v1.20.2.jar","--host","127.0.0.1","--port",8080,"--websocket_port",9150,"--project_id","premad-e743b","--rules","C:\\Users\\emily\\Documents\\premade-produccion\\firestore.rules","--single_project_mode",true,"--functions_emulator","127.0.0.1:5001"],"optionalArgs":["port","webchannel_port","host","rules","websocket_port","functions_emulator","seed_from_export","project_id","single_project_mode"],"joinArgs":false,"shell":false,"port":8080} {"metadata":{"emulator":{"name":"firestore"},"message":"Starting Firestore Emulator with command {\"binary\":\"java\",\"args\":[\"-Dgoogle.cloud_firestore.debug_log_level=FINE\",\"-Duser.language=en\",\"-jar\",\"C:\\\\Users\\\\emily\\\\.cache\\\\firebase\\\\emulators\\\\cloud-firestore-emulator-v1.20.2.jar\",\"--host\",\"127.0.0.1\",\"--port\",8080,\"--websocket_port\",9150,\"--project_id\",\"premad-e743b\",\"--rules\",\"C:\\\\Users\\\\emily\\\\Documents\\\\premade-produccion\\\\firestore.rules\",\"--single_project_mode\",true,\"--functions_emulator\",\"127.0.0.1:5001\"],\"optionalArgs\":[\"port\",\"webchannel_port\",\"host\",\"rules\",\"websocket_port\",\"functions_emulator\",\"seed_from_export\",\"project_id\",\"single_project_mode\"],\"joinArgs\":false,\"shell\":false,\"port\":8080}"}}
+[info] i  firestore: Firestore Emulator logging to firestore-debug.log {"metadata":{"emulator":{"name":"firestore"},"message":"Firestore Emulator logging to \u001b[1mfirestore-debug.log\u001b[22m"}}
+[debug] [2026-04-13T03:34:34.225Z] Received signal SIGINT (Ctrl-C) 1
+[info]  
+[info] i  emulators: Received SIGINT (Ctrl-C) for the first time. Starting a clean shutdown. 
+[info] i  emulators: Please wait for a clean shutdown or send the SIGINT (Ctrl-C) signal again to stop right now. 
+[info] i  Automatically exporting data using --export-on-exit "./data" please wait for the export to finish... 
+[debug] [2026-04-13T03:34:34.227Z] Found emulator hub locator: {"version":"15.10.1","origins":["http://127.0.0.1:4400","http://[::1]:4400"],"pid":14824}
+[debug] [2026-04-13T03:34:34.244Z] >>> [apiv2][query] GET http://127.0.0.1:4400/ [none]
+[debug] [2026-04-13T03:34:34.246Z] Found emulator hub locator: {"version":"15.10.1","origins":["http://127.0.0.1:4400","http://[::1]:4400"],"pid":14824}
+[debug] [2026-04-13T03:34:34.247Z] Delete emulator hub locator file: C:\Users\emily\AppData\Local\Temp\hub-premad-e743b.json
