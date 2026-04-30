@@ -467,10 +467,19 @@ export async function generateWorkerBillingReport(
       periods: Array<{ startDate: string; endDate?: string }>;
     }> = [];
 
+    // Also store ALL members of each crew (to count active members per entry date)
+    const crewAllMembersMap = new Map<
+      string,
+      Array<{ workerId: string; startDate: string; endDate?: string }>
+    >();
+
     for (const crewDoc of crewsSnap.docs) {
       const crew = crewDoc.data();
       const members: Array<{ workerId: string; startDate: string; endDate?: string }> =
         crew.members ?? [];
+
+      // Store all members for this crew (used to count active members per entry date)
+      crewAllMembersMap.set(crewDoc.id, members);
 
       // Collect all membership periods for this worker that overlap with the month
       const periods = members.filter(
@@ -531,25 +540,34 @@ export async function generateWorkerBillingReport(
     }
 
     // Aggregate by projectId + variableId + workTypeId
-    // If a worker belongs to a crew during ANY part of the month,
-    // ALL of that crew's production in the month is attributed to the worker.
-    // This matches the business rule: crew production is attributed fully to each member.
+    // Each worker receives their proportional share: quantity / activeMembers on that date
+    // Rounded up (Math.ceil) to avoid losing fractions.
     const aggMap = new Map<
       string,
       { projectId: string; variableId: string; workTypeId?: string; quantity: number }
     >();
     for (const doc of productionDocs) {
       const entry = doc.data();
+
+      // Count how many crew members were active on this entry's specific date
+      const allMembers = crewAllMembersMap.get(entry.crewId) ?? [];
+      const activeMemberCount = allMembers.filter(
+        (m) =>
+          entry.date >= m.startDate && (!m.endDate || entry.date <= m.endDate)
+      ).length;
+      const divisor = Math.max(activeMemberCount, 1);
+      const workerQuantity = Math.ceil(entry.quantity / divisor);
+
       const key = `${entry.projectId}__${entry.variableId}__${entry.workTypeId ?? "none"}`;
       const existing = aggMap.get(key);
       if (existing) {
-        existing.quantity += entry.quantity;
+        existing.quantity += workerQuantity;
       } else {
         aggMap.set(key, {
           projectId: entry.projectId,
           variableId: entry.variableId,
           workTypeId: entry.workTypeId,
-          quantity: entry.quantity,
+          quantity: workerQuantity,
         });
       }
     }
@@ -618,7 +636,7 @@ export async function generateWorkerBillingReport(
         if (firstWt) ratePerM2 = workTypeRateMap.get(firstWt) ?? 0;
       }
 
-      // Full crew quantity for entries during worker's active dates (no division)
+      // Worker's proportional quantity (already divided by active member count per entry)
       const subtotal = agg.quantity * m2 * ratePerM2;
       items.push({
         variableId: agg.variableId,

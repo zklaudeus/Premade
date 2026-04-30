@@ -95,21 +95,18 @@ Ahora hay que cambiarlas para que digan:
 
 ---
 
-## Preguntas importantes antes de hacer los cambios
+## Decisiones tomadas ✅
 
-Antes de tocar el código, hay que decidir estas cosas:
+### ✅ ¿Qué pasa con los pagos que ya están guardados?
+**Fácil de regenerar.** En la pantalla de Pagos, se elimina el informe viejo y se hace clic en "Generar informe" otra vez. El sistema bloquea duplicados, así que primero hay que borrar el viejo. No se requiere ninguna migración de base de datos.
 
-### ❓ ¿Qué pasa con los pagos que ya están guardados?
-Los recibos de pago que ya existen en la base de datos tienen los números viejos (inflados). No se actualizan solos. ¿Los dejamos como están o los regeneramos todos?
+### ✅ ¿Qué hacemos con los decimales?
+**Redondeamos hacia arriba** (`Math.ceil`). Si la cuadrilla hizo 100 m² y hay 3 personas, cada uno recibe 34 m² (no 33). Así nadie queda con menos de lo que le corresponde.
 
-### ❓ ¿Qué hacemos con los decimales?
-90 m² ÷ 3 trabajadores = 30 m² exacto. Pero si son por ejemplo 100 m² ÷ 3 = 33.333...
-¿Guardamos 33.33 o redondeamos a 33?
+### ✅ ¿Aplica este cambio al recibo de la cuadrilla también?
+**No.** El recibo de la cuadrilla completa sigue mostrando el total del equipo. Solo cambia el recibo individual de cada trabajador.
 
-### ❓ ¿Aplica este cambio al recibo de la cuadrilla también?
-El recibo de la **cuadrilla completa** (no de un trabajador individual) muestra el total de lo que hizo la cuadrilla. Ese **no debería cambiar** porque sigue siendo el total del equipo.
-
-### ❓ Si la cuadrilla tiene solo 1 miembro, ¿cambia algo?
+### ✅ Si la cuadrilla tiene solo 1 miembro, ¿cambia algo?
 No. 90 m² ÷ 1 = 90 m². Igual que antes.
 
 ---

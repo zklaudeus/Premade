@@ -215,9 +215,13 @@ export function useProjectDetailData(projectId: string) {
       productQtyMap.set(p.id, p.quantity ?? 0);
     }
     // varPriceMap: variable.price ?? product.price ?? 0 (same fallback as useKpisData)
+    // Use effectiveVarsByProduct to resolve product price without needing v.productId
     const varPriceMap = new Map<string, number>();
-    for (const v of effectiveVars) {
-      varPriceMap.set(v.id, v.price ?? productPriceMap.get(v.productId) ?? 0);
+    for (const [productId, vars] of effectiveVarsByProduct) {
+      const productPrice = productPriceMap.get(productId) ?? 0;
+      for (const v of vars) {
+        varPriceMap.set(v.id, v.price ?? productPrice);
+      }
     }
     function getPrice(entry: { variableId: string; productId: string }) {
       return varPriceMap.get(entry.variableId) ?? productPriceMap.get(entry.productId) ?? 0;
@@ -225,10 +229,12 @@ export function useProjectDetailData(projectId: string) {
 
     // ── Period-scoped KPIs (respect time + product/variable filters) ──
 
-    // Producción valorizada = Σ(producido_en_periodo × precio)
+    // Producción valorizada — work-type-aware (only fully completed components count)
+    const wtMap = new Map(effectiveVars.map((v) => [v.id, v.workTypeIds ?? []]));
+    const statsProdByVar = computeEffectiveProdByVar(statsProd, wtMap);
     let produccionValorizada = 0;
-    for (const e of statsProd) {
-      produccionValorizada += e.quantity * (varPriceMap.get(e.variableId) ?? 0);
+    for (const [vid, qty] of statsProdByVar) {
+      produccionValorizada += qty * (varPriceMap.get(vid) ?? 0);
     }
 
     // Saldo despachado = Σ(despachado_en_periodo × precio)

@@ -706,10 +706,11 @@ Una tipología se cuenta como "fabricada" SOLO cuando **TODOS** sus componentes 
 - Variables con `kind === "material"` se EXCLUYEN del cálculo de tipologías
 
 ### ⚠️ REGLA: Trabajadores y Cuadrillas
-Los m² producidos por una cuadrilla se atribuyen **completos** a cada trabajador activo de la cuadrilla en esa fecha.
-- NO se divide entre los miembros — cada trabajador recibe el total de m² de la cuadrilla
-- Esto es intencional: en la empresa, el trabajo de la cuadrilla se atribuye al grupo completo
+Los m² producidos por una cuadrilla se **dividen** entre el número de miembros activos en esa fecha específica.
+- `m²_trabajador = Math.ceil(m²_entrada / activeMembersCount)` — cada trabajador recibe su parte proporcional
 - Se verifica `startDate` y `endDate` del membership para saber si estaba activo en la fecha de la entrada
+- Si la cuadrilla tiene 1 solo miembro, el resultado es idéntico al total (÷1 = sin cambio)
+- El informe de pago **por cuadrilla** (`generateMonthlyBillingReport`) NO se divide — sigue mostrando el total del equipo
 
 | KPI | Fórmula | Incluye materiales? |
 |-----|---------|---------------------|

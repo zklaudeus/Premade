@@ -622,12 +622,16 @@ export function useKpisData() {
     return { totalInvoicedValue: inv, totalUninvoicedValue: uninv, stockValue: sv };
   }, [periodDisp, varPriceMap, filteredProd, filteredDisp, varWorkTypeMapEffective, invoicedEntryIds, invoicedValueByEntryId]);
 
-  // Valor producido (components only — materials are purchased, not fabricated)
+  // Valor producido (components only — work-type-aware, excludes materials)
   const totalProdValue = useMemo(() => {
-    return periodProd
-      .filter((e) => !materialVarIds.has(e.variableId))
-      .reduce((s, e) => s + e.quantity * (varPriceMap.get(e.variableId) ?? 0), 0);
-  }, [periodProd, materialVarIds, varPriceMap]);
+    const periodProdComp = periodProd.filter((e) => !materialVarIds.has(e.variableId));
+    const effectiveByVar = computeEffectiveProdByVar(periodProdComp, varWorkTypeMapEffective);
+    let total = 0;
+    for (const [vid, qty] of effectiveByVar) {
+      total += qty * (varPriceMap.get(vid) ?? 0);
+    }
+    return total;
+  }, [periodProd, materialVarIds, varPriceMap, varWorkTypeMapEffective]);
 
   // Valor despachado (includes materials)
   const totalDispValue = useMemo(() => {
@@ -1260,21 +1264,20 @@ export function useKpisData() {
         const entryM2 = entry.quantity * (varM2Map.get(entry.variableId) ?? 0);
         if (entryM2 === 0) continue;
 
-        // Active members (no endDate) get ALL crew production
-        // Past members only get production within their date range
+        // Active members on this specific entry date
         const activeMembers = members.filter((m) => {
           if (!m.endDate) return true;
           return entry.date >= m.startDate && entry.date <= m.endDate;
         });
         if (activeMembers.length === 0) continue;
 
-        // Each active worker gets the FULL m² of the crew (not divided)
-        // This is the business rule: crew work is attributed entirely to each member
+        // Divide m² equally among active members on this date (rounded up)
+        const share = Math.ceil((entryM2 / activeMembers.length) * 10) / 10;
         for (const m of activeMembers) {
           const prev = map.get(m.workerId) ?? { m2: 0, crewM2: new Map() };
-          prev.m2 += entryM2;
+          prev.m2 += share;
           const crewName = crew.name;
-          prev.crewM2.set(crewName, (prev.crewM2.get(crewName) ?? 0) + entryM2);
+          prev.crewM2.set(crewName, (prev.crewM2.get(crewName) ?? 0) + share);
           map.set(m.workerId, prev);
         }
       }

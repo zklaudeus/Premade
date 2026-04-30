@@ -271,7 +271,7 @@ export function printKpiReport(data: KpiPrintData) {
       ? {
           title: "Rendimiento por trabajador",
           description:
-            "Producción individual atribuida a cada trabajador según su cuadrilla activa. Los m² se atribuyen completos a cada miembro de la cuadrilla.",
+            "Producción individual atribuida a cada trabajador según su cuadrilla activa. Los m² se distribuyen en partes iguales entre los miembros activos de la cuadrilla en cada fecha.",
           columns: [{ header: "Trabajador" }, { header: "m² producidos", align: "right" }],
           rows: topWorkers.map((w) => ({
             cells: [w.label, `${fmtNum(w.m2)} m²`],
