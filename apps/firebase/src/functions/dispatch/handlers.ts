@@ -253,7 +253,7 @@ export async function getDispatchEntries(
     if (startDate) query = query.where("date", ">=", startDate);
     if (endDate) query = query.where("date", "<=", endDate);
 
-    query = query.orderBy("date", "desc").limit(500);
+    query = query.orderBy("date", "desc").limit(2000);
 
     const snapshot = await query.get();
     const entries = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));

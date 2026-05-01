@@ -294,8 +294,17 @@ export function useProjectDetailData(projectId: string) {
     }
 
     // Saldo en stock — ALL-TIME current inventory value (produced - dispatched)
+    // Use work-type-aware quantities so multi-step components aren't double-counted
+    const allTimeProdByVarEffective = computeEffectiveProdByVar(
+      [...effectiveProdEntries].filter((e) => {
+        if (statsProductFilter !== "all" && e.productId !== statsProductFilter) return false;
+        if (statsVariableFilter !== "all" && e.variableId !== statsVariableFilter) return false;
+        return true;
+      }),
+      wtMap
+    );
     let saldoEnStock = 0;
-    for (const [vid, produced] of allTimeProdByVar) {
+    for (const [vid, produced] of allTimeProdByVarEffective) {
       const dispatched = allTimeDispByVar.get(vid) ?? 0;
       const inStock = Math.max(0, produced - dispatched);
       saldoEnStock += inStock * (varPriceMap.get(vid) ?? 0);
